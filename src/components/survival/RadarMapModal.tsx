@@ -32,10 +32,18 @@ import {
 } from '@/lib/survival/radar';
 import { distanceM, offsetM } from '@/lib/survival/geo';
 import { nodeDef, creatureDef } from '@/lib/survival/entities';
+import { generateWorld } from '@/lib/survival/world';
+import { eggSpawnsNear } from '@/lib/survival/dinoEggs';
 import { ITEMS, type ItemId } from '@/lib/survival/items';
 import type { Favorite } from '@/hooks/useSurvivalFavorites';
 import type { LatLng, WorldEntity } from '@/lib/survival/types';
 import type { Landmark } from '@/lib/survival/landmarks';
+import type { TerrainZone } from '@/lib/survival/terrainZone';
+
+/** Lightweight 200m scan radius for [찾는물품] red-dot radar blips */
+export const ITEM_RADAR_SCAN_RADIUS_M = 200;
+/** Max red-dot blips rendered at once to guarantee zero DOM/CPU overload */
+export const MAX_ITEM_RADAR_BLIPS = 36;
 
 export interface SearchItemOption {
   id: string;
@@ -97,6 +105,10 @@ interface Props {
   landmarks?: Landmark[];
   explored?: LatLng[];
   civilizationTechs?: string[];
+  terrainZones?: Record<string, TerrainZone>;
+  parkCells?: Record<string, boolean>;
+  playerLevel?: number;
+  isNight?: boolean;
   onToggleFavorite: (fav: Favorite) => void;
   onRemoveFavorite: (id: string) => void;
   onTrack: (id: string | null) => void;
@@ -146,6 +158,10 @@ export default function RadarMapModal({
   landmarks = [],
   explored = [],
   civilizationTechs = [],
+  terrainZones,
+  parkCells,
+  playerLevel = 1,
+  isNight = false,
   onToggleFavorite,
   onRemoveFavorite,
   onTrack,
@@ -232,25 +248,78 @@ export default function RadarMapModal({
 
   const visibleHotspots = hotspots.filter(h => filters[h.kind]);
 
-  // Specific item search filter matching actual entities in the world
+  // Lightweight 200m on-demand radar scan when a specific material is chosen in [찾는물품].
+  // Generates deterministic entities within 200m in memory ONLY when open && selectedItemId !== 'all',
+  // capped at MAX_ITEM_RADAR_BLIPS (36) so there is zero data/storage/render overhead.
   const matchedEntities = useMemo(() => {
-    if (selectedItemId === 'all') return [];
-    return entities.filter(e => {
-      if (depleted[e.id]) return false;
-      if (selectedItemId === 'dino_egg') {
-        return (e.type as string).includes('egg');
-      }
+    if (!open || selectedItemId === 'all') return [];
+    const now = Date.now();
+
+    if (selectedItemId === 'dino_egg') {
+      return eggSpawnsNear(center, depleted, now)
+        .map(egg => ({
+          id: egg.id,
+          name: '야생 공룡 알',
+          lat: egg.lat,
+          lng: egg.lng,
+          distM: Math.round(distanceM(center, egg)),
+        }))
+        .filter(b => b.distM <= ITEM_RADAR_SCAN_RADIUS_M)
+        .sort((a, b) => a.distM - b.distM)
+        .slice(0, MAX_ITEM_RADAR_BLIPS);
+    }
+
+    // Merge live nearby entities with deterministic 200m world scan (deduplicated by ID)
+    const scanned200m = generateWorld({
+      center,
+      radiusM: ITEM_RADAR_SCAN_RADIUS_M,
+      now,
+      isNight,
+      depleted,
+      terrainZones,
+      parkCells,
+      playerLevel,
+    });
+
+    const byId = new Map<string, WorldEntity>();
+    for (const e of entities) byId.set(e.id, e);
+    for (const e of scanned200m) {
+      if (!byId.has(e.id)) byId.set(e.id, e);
+    }
+
+    const blips: { id: string; name: string; lat: number; lng: number; distM: number }[] = [];
+    for (const e of byId.values()) {
+      if (depleted[e.id]) continue;
+      const distM = Math.round(distanceM(center, e));
+      if (distM > ITEM_RADAR_SCAN_RADIUS_M) continue;
+
       if (e.kind === 'node') {
         const def = nodeDef(e.type);
-        return def?.loot?.some(l => l.itemId === selectedItemId);
-      }
-      if (e.kind === 'creature') {
+        if (def?.loot?.some(l => l.itemId === selectedItemId)) {
+          blips.push({ id: e.id, name: def.name, lat: e.lat, lng: e.lng, distM });
+        }
+      } else if (e.kind === 'creature') {
         const def = creatureDef(e.type);
-        return def?.loot?.some(l => l.itemId === selectedItemId);
+        if (def?.loot?.some(l => l.itemId === selectedItemId)) {
+          blips.push({ id: e.id, name: def.name, lat: e.lat, lng: e.lng, distM });
+        }
       }
-      return false;
-    });
-  }, [entities, depleted, selectedItemId]);
+    }
+
+    blips.sort((a, b) => a.distM - b.distM);
+    return blips.slice(0, MAX_ITEM_RADAR_BLIPS);
+  }, [
+    open,
+    selectedItemId,
+    center.lat,
+    center.lng,
+    depleted,
+    entities,
+    isNight,
+    terrainZones,
+    parkCells,
+    playerLevel,
+  ]);
 
   const hasCompass = civilizationTechs.includes('tech_magnetic_compass');
   const baseScanRadius = hasCompass ? 3000 : RADAR_SCAN_RADIUS_M;
@@ -735,9 +804,17 @@ export default function RadarMapModal({
             <button
               type="button"
               onClick={() => setItemDropdownOpen(o => !o)}
-              className="pixel-btn flex items-center gap-1.5 py-1 px-2.5 text-xs rounded border-2 border-emerald-400 bg-[#162a1d] text-emerald-100 font-bold shadow-lg hover:bg-[#1f3827]"
+              className={`pixel-btn flex items-center gap-1.5 py-1 px-2.5 text-xs rounded border-2 font-bold shadow-lg transition-colors ${
+                selectedItemMeta
+                  ? 'border-rose-400 bg-rose-950/90 text-rose-100 ring-1 ring-rose-400/70'
+                  : 'border-emerald-400 bg-[#162a1d] text-emerald-100 hover:bg-[#1f3827]'
+              }`}
             >
-              <span>{selectedItemMeta ? `${selectedItemMeta.icon} ${selectedItemMeta.name}` : '🔍 찾는물품'}</span>
+              <span>
+                {selectedItemMeta
+                  ? `🔴 ${selectedItemMeta.name} (${matchedEntities.length})`
+                  : '🔍 찾는물품'}
+              </span>
               <ChevronDown className={`!h-3.5 !w-3.5 transition-transform ${itemDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -762,7 +839,7 @@ export default function RadarMapModal({
                 {groupedItems.map(([groupLabel, items]) => (
                   <div key={groupLabel} className="pt-1.5 pb-1">
                     <div className="px-2 py-0.5 text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
-                      {groupLabel}
+                      {groupLabel} (반경 200m 스캔)
                     </div>
                     {items.map(item => (
                       <button
@@ -771,10 +848,13 @@ export default function RadarMapModal({
                         onClick={() => {
                           setSelectedItemId(item.id);
                           setItemDropdownOpen(false);
+                          // Auto-zoom into 200m readable view if currently zoomed way out
+                          setZoomScale(z => Math.max(z, 2.2));
+                          setPanM({ x: 0, y: 0 });
                         }}
                         className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs ${
                           selectedItemId === item.id
-                            ? 'bg-emerald-600 text-white font-bold ring-1 ring-emerald-300'
+                            ? 'bg-rose-600 text-white font-bold ring-1 ring-rose-300'
                             : 'text-emerald-100 hover:bg-[#172d1f]'
                         }`}
                       >
@@ -789,6 +869,11 @@ export default function RadarMapModal({
               </div>
             )}
           </div>
+          {selectedItemMeta && (
+            <span className="rounded border border-rose-500/60 bg-rose-950/80 px-2 py-0.5 text-[10px] font-bold text-rose-200 shadow">
+              반경 200m 내 <b className="text-rose-400">{matchedEntities.length}곳</b> 붉은 점 감지 중
+            </span>
+          )}
         </div>
       </div>
 
@@ -925,39 +1010,44 @@ export default function RadarMapModal({
           );
         })}
 
-        {/* Searching Item Highlighted Drops / Nodes from Searchable Dropdown */}
+        {/* Searching Item Highlighted Drops / Nodes (Lightweight Blinking Red Radar Dots within 200m) */}
         {matchedEntities.map(e => {
           const { xPct, yPct } = toMapPct(e);
           if (xPct < -5 || xPct > 105 || yPct < -5 || yPct > 105) return null;
-          const isNode = e.kind === 'node';
-          const name = isNode ? nodeDef(e.type)?.name ?? e.type : creatureDef(e.type)?.name ?? e.type;
-          const icon = selectedItemMeta?.icon ?? '🔍';
+          const isSelected = selectedSpot?.id === e.id;
           return (
             <button
               key={e.id}
               type="button"
+              data-radar-item-blip={selectedItemId}
+              aria-label={`${e.name} (${e.distM}m)`}
               onClick={(ev) => {
                 ev.stopPropagation();
                 if (touchStateRef.current.hasDragged || hasMouseDraggedRef.current) return;
                 setSelectedSpot({
                   id: e.id,
-                  name,
+                  name: `${e.name} (${selectedItemMeta?.name})`,
                   lat: e.lat,
                   lng: e.lng,
-                  kindLabel: `🔍 실시간 감지: ${selectedItemMeta?.name}`,
+                  kindLabel: `🔴 반경 200m 자원 감지 · ${selectedItemMeta?.name}`,
                   probabilityPct: 100,
-                  distanceM: Math.round(distanceM(center, e)),
+                  distanceM: e.distM,
                 });
               }}
-              className="absolute z-30 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer transition-transform hover:scale-125"
+              className="absolute z-35 -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center cursor-pointer group"
               style={{ left: `${xPct}%`, top: `${yPct}%` }}
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/90 border-2 border-emerald-300 text-xs shadow-[0_0_8px_rgba(52,211,153,0.8)]">
-                {icon}
-              </span>
-              <span className="rounded border border-emerald-700 bg-[#0d1911]/90 px-1 py-0.2 text-[8px] font-bold text-emerald-200 whitespace-nowrap mt-0.5 shadow">
-                {name}
-              </span>
+              {/* Outer pulsing red sonar ring */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute h-4 w-4 rounded-full bg-red-500/75 animate-ping"
+              />
+              {/* Crisp glowing red core dot */}
+              <span
+                className={`relative h-2.5 w-2.5 rounded-full bg-red-500 ring-1 ring-white/90 shadow-[0_0_10px_#ef4444,0_0_18px_#dc2626] transition-transform ${
+                  isSelected ? 'scale-150 ring-2 ring-yellow-300' : 'group-hover:scale-125'
+                }`}
+              />
             </button>
           );
         })}
