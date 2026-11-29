@@ -100,7 +100,7 @@ export default function CharacterSprite({
           fps={anim.fps}
           height={scaledHeight}
           fallback={fallback}
-          once={
+          loop={!(
             action === 'gather' ||
             action === 'attack' ||
             action === 'chop' ||
@@ -109,7 +109,7 @@ export default function CharacterSprite({
             action === 'pick_nose' ||
             action === 'nose_pick' ||
             action === 'hurt'
-          }
+          )}
         />
       ) : (baseLoading || tierLoading) ? (
         <div aria-hidden style={{ width: Math.round(scaledHeight * 0.85), height: scaledHeight }} />

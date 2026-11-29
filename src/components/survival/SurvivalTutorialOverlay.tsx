@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import shamanArt from '@/assets/survival/npc-shaman.png';
 import mercArt from '@/assets/survival/npc-mercenary.png';
 import TribeSprite from './TribeSprite';
-import CharacterSprite from './CharacterSprite';
+import { TutorialDialogue } from './TutorialDialogue';
 import { toast } from 'sonner';
 import type { LatLng } from '@/lib/survival/types';
 
@@ -160,7 +160,7 @@ export function SurvivalTutorialOverlay({
   return (
     <Dialog open={isModalOpen} onOpenChange={() => {}}>
       <DialogContent
-        className="pixel-panel max-h-[90dvh] max-w-sm overflow-hidden p-4"
+        className="pixel-panel !bg-background/90 text-foreground max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto p-4 [&>button]:hidden"
         onClick={e => e.stopPropagation()}
         onPointerDownOutside={e => e.preventDefault()}
       >
@@ -184,101 +184,11 @@ export function SurvivalTutorialOverlay({
           </button>
         </div>
 
-        {/* Phase 1: Meet (주술사와의 첫 만남) */}
         {step === 'phase1_meet' && (
-          <div className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base text-primary">
-                <span>🧙</span>
-                <span>떠돌이 주술사와의 첫 만남</span>
-              </DialogTitle>
-            </DialogHeader>
-
-            <div className="flex items-end gap-3 pt-2">
-              <motion.img
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                src={shamanArt}
-                alt="떠돌이 주술사"
-                className="pixelated h-28 w-auto shrink-0 drop-shadow-md"
-              />
-              <div className="pixel-box flex-1 min-w-0 bg-background/90 p-3 text-xs leading-relaxed border border-border">
-                <p className="font-bold text-amber-400 mb-1">떠돌이 주술사</p>
-                <p className="text-foreground leading-snug">
-                  "허허… 험상궂은 원시의 숲에서 꽤나 <b>강해 보이는 젊은이</b>를 만났군."
-                </p>
-                <p className="text-foreground leading-snug mt-2">
-                  "보아하니 자네도 둥지가 없는 모양인데… 뼈마디가 시려 그러니, 자네가 피운 이 <b>모닥불 곁에 잠시 머물러도 되겠나?</b>"
-                </p>
-              </div>
-            </div>
-
-            <Button
-              className={`${pixelBtn} bg-amber-600 hover:bg-amber-500 text-white`}
-              onClick={() => onSetStep('phase1_mute')}
-            >
-              우우우…? (고개를 끄덕인다) ➡️
-            </Button>
-          </div>
+          <TutorialDialogue key={step} phase={step} onFinish={() => onSetStep('phase1_mute')} />
         )}
-
-        {/* Phase 1: Mute (말을 하지 못함 & 언어 학습 복선) */}
         {step === 'phase1_mute' && (
-          <div className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base text-sky-400">
-                <span>💬</span>
-                <span>잃어버린 기억과 말</span>
-              </DialogTitle>
-            </DialogHeader>
-
-            <div className="space-y-3 pt-1">
-              {/* Hero / Player */}
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col items-center justify-center rounded border border-sky-500/40 bg-sky-950/20 p-1.5 shrink-0">
-                  <CharacterSprite action="idle" height={52} />
-                  <span className="text-[10px] font-bold text-sky-400">나 (생존자)</span>
-                </div>
-                <div className="pixel-box flex-1 min-w-0 bg-sky-950/20 border border-sky-500/30 p-2.5 text-xs">
-                  <p className="italic text-sky-200">
-                    "우우우…? 크르르…!"
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    (목소리가 나오지 않는다. 아무런 단어도 떠오르지 않는다…)
-                  </p>
-                </div>
-              </div>
-
-              {/* Shaman Reaction */}
-              <div className="flex items-start gap-3">
-                <img
-                  src={shamanArt}
-                  alt="떠돌이 주술사"
-                  className="pixelated h-16 w-auto shrink-0 drop-shadow"
-                />
-                <div className="pixel-box flex-1 min-w-0 bg-background/90 p-2.5 text-xs leading-relaxed border border-border">
-                  <p className="font-bold text-amber-400 text-[11px] mb-0.5">떠돌이 주술사</p>
-                  <p className="text-foreground leading-snug">
-                    "응? 자네… <b>아직 말을 하지 못하는 겐가?</b> 혀가 굳은 게 아니라 기억마저 잃고 낯선 시대에 떨어진 모양이로군."
-                  </p>
-                  <p className="text-amber-300 font-medium leading-snug mt-1.5">
-                    "허허, 잘됐네! 곁에 머무는 값으로 자네에게 <b>말과 도구, 그리고 이 험한 세상에서 살아남는 법</b>을 하나씩 가르쳐 주지."
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded bg-primary/10 border border-primary/30 p-2 text-[11px] text-muted-foreground">
-              💡 <b>언어 학습 힌트</b>: 주술사 천막의 생존 퀘스트를 수행하면 잃어버린 언어와 문명 기술을 하나씩 깨우칠 수 있습니다.
-            </div>
-
-            <Button
-              className={`${pixelBtn} bg-primary hover:bg-primary/90 text-primary-foreground`}
-              onClick={() => onSetStep('phase1_intro')}
-            >
-              주술사의 제안 수락하기 ➡️
-            </Button>
-          </div>
+          <TutorialDialogue key={step} phase={step} onFinish={() => onSetStep('phase1_intro')} />
         )}
 
         {/* Phase 1: Intro */}
@@ -302,12 +212,12 @@ export function SurvivalTutorialOverlay({
               <div className="pixel-box flex-1 bg-background/90 p-3 text-xs leading-relaxed border border-border">
                 <p className="font-bold text-amber-400 mb-1">떠돌이 주술사</p>
                 <p className="text-foreground">
-                  "기억을 잃고 낯선 시대에 떨어진 개척자여... 일단 이 자리에 <b>임시 모닥불</b>을 피웠네."
+                  "신비한 기운을 품은 젊은이여… 일단 이 자리에 <b>임시 모닥불</b>을 피웠네."
                 </p>
               </div>
             </div>
 
-            <div className="rounded bg-amber-950/20 border border-amber-600/40 p-2.5 text-[11px] text-amber-200">
+            <div className="rounded bg-muted border border-border p-2.5 text-sm text-foreground">
               💡 주술사가 눈앞 땅바닥에 <b>[나뭇가지 3개]</b>를 놓아두었습니다. 맵에서 직접 터치하여 주워 보세요!
             </div>
 
@@ -357,43 +267,8 @@ export function SurvivalTutorialOverlay({
           </div>
         )}
 
-        {/* Phase 2: Huhakacha Walk-in */}
         {step === 'phase2_huhakacha' && (
-          <div className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base text-amber-400">
-                <span>🛡️</span>
-                <span>용병 교관 '후하카차'의 등장</span>
-              </DialogTitle>
-            </DialogHeader>
-
-            <div className="flex items-end gap-3 pt-2">
-              <motion.img
-                initial={{ x: 50, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                transition={{ duration: 0.4 }}
-                src={mercArt}
-                alt="후하카차"
-                className="pixelated h-28 w-auto shrink-0 drop-shadow-md"
-              />
-              <div className="pixel-box flex-1 bg-background/90 p-3 text-xs leading-relaxed border border-border">
-                <p className="font-bold text-amber-500 mb-1">용병 교관 '후하카차'</p>
-                <p className="text-foreground">
-                  "아! 이거 새로운 얼굴들이군 반갑네, 나는 용병들을 이끌고 훈련시키는 <b>'후하카차'</b>라고 한다."
-                </p>
-                <p className="text-foreground mt-2">
-                  "자네가 거점에 혼자 있을 때, 누군가 주변에서 대신 사냥을 하고 채집을 해준다면 너무 좋겠지? 내가 마침 자네에게 딱 필요한 친구를 소개시켜 주겠네."
-                </p>
-              </div>
-            </div>
-
-            <Button
-              className={`${pixelBtn} bg-amber-600 hover:bg-amber-500 text-white`}
-              onClick={() => onSetStep('phase2_ambacho_enter')}
-            >
-              친구 소개받기 ➡️
-            </Button>
-          </div>
+          <TutorialDialogue key={step} phase={step} onFinish={() => onSetStep('phase2_ambacho_enter')} />
         )}
 
         {/* Phase 2: Ambacho Enters */}

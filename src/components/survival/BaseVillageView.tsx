@@ -189,8 +189,8 @@ function getTribeDialogueLines(
   playerLevel: number,
   languageLearned?: boolean
 ) {
-  const stage = getSpeechStageInfo(playerLevel, languageLearned).stage;
-  if (stage < 2) {
+  const { canSpeak } = getSpeechStageInfo(playerLevel, languageLearned);
+  if (!canSpeak) {
     return {
       heroPrompt: '우가? 마을 지키는 중인가?',
       npcReply: '"우가차차! 성벽 튼튼! 맹수 오면 몽둥이로 쫓아낸다!"',
@@ -427,7 +427,7 @@ export default function BaseVillageView({
         kind: 'class_npc',
         role: 'class_npc',
         label: `${classCfg.npc.name} (${classCfg.npc.role})`,
-        classNpc: classCfg.npc,
+        classNpc: { ...classCfg.npc, id: `shaman-class-npc-${canonicalClass}` },
       });
     }
 

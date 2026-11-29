@@ -552,8 +552,7 @@ export default function VillageCanvas({
           props.selectedBuildId,
           gx,
           gy,
-          props.baseLevel,
-          gSize
+          props.baseLevel
         );
         const cells = buildingFootprintCells(props.selectedBuildId, gx, gy);
         for (const c of cells) {
@@ -1154,8 +1153,7 @@ export default function VillageCanvas({
             selectedBuildId,
             ghostTile.x,
             ghostTile.y,
-            baseLevel,
-            gridSize
+            baseLevel
           ),
           synergy: evaluateBuildingSynergy(
             selectedBuildId,

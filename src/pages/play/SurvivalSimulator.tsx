@@ -48,7 +48,8 @@ import { useDeviceHeading } from '@/hooks/useDeviceHeading';
 import { useSurvivalGps } from '@/hooks/useSurvivalGps';
 import { Button } from '@/components/ui/button';
 import { ColonionOpening, PIONEER_NAME_KEY } from '@/components/survival/ColonionOpening';
-import { hasSeenStoryTutorial, STORY_TUTORIAL_SEEN_KEY, StoryTutorialModal } from '@/components/survival/StoryTutorial';
+import { STORY_TUTORIAL_SEEN_KEY, StoryTutorialModal } from '@/components/survival/StoryTutorial';
+import { shouldShowStoryIntro, storySeenKey } from '@/lib/survival/tutorialEntry';
 import { ContextThemeWrapper, type ContextMode } from '@/components/survival/ContextThemeWrapper';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import {
@@ -492,8 +493,32 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const [baseTab, setBaseTab] = useState<'village' | 'lab' | 'craft' | 'storage' | 'expedition' | 'pets'>('village');
   const [craftCat, setCraftCat] = useState<CraftCat>('all');
 
-  // Strict First-Time Boot Priority: Shaman Tutorial Step 1 is the #1 overlay (StoryTutorial deferred)
+  // Resolve the account-scoped intro before mounting any other onboarding dialog.
   const [showStoryTutorial, setShowStoryTutorial] = useState(false);
+  const [freshGuestStart] = useState(() => isGuest && sessionStorage.getItem('colonion.forceTutorial') === '1');
+  const storyKey = storySeenKey(isGuest ? null : user?.id ?? null);
+  const [checkedStoryKey, setCheckedStoryKey] = useState<string | null>(null);
+  const introPending = authLoading || checkedStoryKey !== storyKey;
+
+  useEffect(() => {
+    if (authLoading || checkedStoryKey === storyKey) return;
+    let storySeen = false;
+    try {
+      storySeen = (isGuest ? sessionStorage : localStorage).getItem(storyKey) === '1';
+    } catch { /* Show the intro if storage is unavailable. */ }
+    setShowStoryTutorial(shouldShowStoryIntro({
+      tutorialCompleted: isTutorialCompleted,
+      storySeen,
+      freshGuestStart: isGuest && freshGuestStart,
+    }));
+    setCheckedStoryKey(storyKey);
+  }, [authLoading, checkedStoryKey, storyKey, isGuest, isTutorialCompleted, freshGuestStart]);
+
+  const finishStoryIntro = () => {
+    try { (isGuest ? sessionStorage : localStorage).setItem(storyKey, '1'); }
+    catch { /* Continue even if browser storage is unavailable. */ }
+    setShowStoryTutorial(false);
+  };
 
   // 3-Phase Interactive Survival Tutorial State
   const [tutorialStep, setTutorialStepState] = useState<TutorialStep | null>(() => {
@@ -610,12 +635,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         localStorage.removeItem(TUTORIAL_STEP_STORAGE_KEY);
         localStorage.removeItem(TUTORIAL_COMPLETED_KEY);
         localStorage.removeItem(STORY_TUTORIAL_SEEN_KEY);
+        (isGuest ? sessionStorage : localStorage).removeItem(storyKey);
         sessionStorage.removeItem('colonion.storyTutorialSeenSession');
       } catch { /* ignore */ }
       setCollectedBranches(0);
       setTutorialBranches(generateTutorialGroundBranches(s.pos));
       setTutorialStepState('phase1_meet');
       setTutorialCompletedOverride(false);
+      setShowStoryTutorial(true);
       g.updateTutorialState?.('phase1_meet', false);
       toast.info('📖 초보자 튜토리얼을 다시 시작합니다.');
     } else {
@@ -635,7 +662,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       setTutorialCompletedOverride(true);
       toast.success('초보자 튜토리얼을 건너뛰고 완료 처리했습니다.');
     }
-  }, [user, TUTORIAL_STEP_STORAGE_KEY, s.pos, g]);
+  }, [user, TUTORIAL_STEP_STORAGE_KEY, s.pos, g, isGuest, storyKey]);
 
   const handleReplayTutorial = () => {
     handleToggleTutorial(true);
@@ -1423,17 +1450,17 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       </div>}
       <StoryTutorialModal
         open={showStoryTutorial}
-        onComplete={() => setShowStoryTutorial(false)}
-        onSkip={() => setShowStoryTutorial(false)}
+        onComplete={finishStoryIntro}
+        onSkip={finishStoryIntro}
         finishLabel="콜로니온 월드 입장하기"
       />
       <NicknameSetupModal
-        open={showNicknameModal}
+        open={!introPending && !showStoryTutorial && showNicknameModal}
         defaultName={chiefName}
         onConfirm={handleConfirmNickname}
       />
       <SurvivalTutorialOverlay
-        open={!showNicknameModal && !isTutorialCompleted && tutorialStep !== null && tutorialStep !== 'completed'}
+        open={!introPending && !showStoryTutorial && !showNicknameModal && !isTutorialCompleted && tutorialStep !== null && tutorialStep !== 'completed'}
         step={tutorialStep ?? 'phase1_meet'}
         collectedBranches={collectedBranches}
         onSetStep={setTutorialStep}
@@ -1441,7 +1468,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         onRecruitAmbacho={g.recruitAmbacho}
         onCompleteTutorial={handleCompleteTutorial}
       />
-      <AnimatePresence>{showOpening && <ColonionOpening onEnter={enterWorld} />}</AnimatePresence>
+      <AnimatePresence>{!introPending && !showStoryTutorial && showOpening && <ColonionOpening onEnter={enterWorld} />}</AnimatePresence>
       {(() => {
         const activeMapCenter = viewFocus(view, baseSite, { pos: s.pos, base: s.base, outpost: s.outpost, crew: crew?.pos });
         return (
