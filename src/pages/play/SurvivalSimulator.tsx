@@ -75,7 +75,7 @@ import SurvivalObjectives from '@/components/survival/SurvivalObjectives';
 import { toast } from 'sonner';
 import TerrainMap from '@/components/survival/TerrainMap';
 import { MapFoliageOverlay } from '@/components/survival/MapFoliageOverlay';
-import { computeEntityZIndex } from '@/utils/depthSorting';
+import { computeEntityZIndex, computeWorldZoomScale } from '@/utils/depthSorting';
 import { useSurvivalWorld } from '@/hooks/useSurvivalWorld';
 import { zoneCellKey } from '@/lib/survival/terrainZone';
 import { gearEffect, isGearItem, ITEMS, requiredRangedAmmo, findAvailableAmmo, computeRangedReach, type ItemId } from '@/lib/survival/items';
@@ -1158,6 +1158,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const [mobPositions, setMobPositions] = useState<Record<string, LatLng>>({});
   const mobPositionsRef = useRef<Record<string, LatLng>>({});
   mobPositionsRef.current = mobPositions;
+  const [mobFacings, setMobFacings] = useState<Record<string, 'left' | 'right'>>({});
+  const mobRoamRef = useRef<Record<string, { target: LatLng; waitUntil: number; angle: number }>>({});
   const lastBeastStrike = useRef(0);
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -1166,8 +1168,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       if (realGps && !gpsReadyRef.current) return;
       const curPosMap = mobPositionsRef.current;
       const nextPosMap: Record<string, LatLng> = {};
+      const nextFacings: Record<string, 'left' | 'right'> = {};
       const hostile: Extract<WorldEntity, { kind: 'creature' }>[] = [];
       let posChanged = false;
+      let facingChanged = false;
+
+      // 1 meter in lat/lng degrees
+      const mLat = 1 / 111_320;
+      const mLng = 1 / (111_320 * Math.max(0.2, Math.cos((p.pos.lat * Math.PI) / 180)));
 
       for (const e of w.entities) {
         if (e.kind !== 'creature' || p.depleted[e.id]) continue;
@@ -1181,29 +1189,79 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         });
         if (isAggro) {
           hostile.push(e);
-          // Chase toward player up to ~1.5m melee range (especially fast when hit by ranged bow/sling!)
+          // Chase toward player up to ~1.5m melee range
           if (dist > 1.5) {
             const stepM = engaged ? Math.min(dist - 1.4, 3.6) : Math.min(dist - 1.5, 2.0);
             const ratio = stepM / Math.max(1, dist);
             const nextLat = curPos.lat + (p.pos.lat - curPos.lat) * ratio;
             const nextLng = curPos.lng + (p.pos.lng - curPos.lng) * ratio;
             nextPosMap[e.id] = { lat: nextLat, lng: nextLng };
+            nextFacings[e.id] = p.pos.lng < curPos.lng ? 'left' : 'right';
             if (!curPosMap[e.id] || Math.abs(curPosMap[e.id].lat - nextLat) > 1e-8 || Math.abs(curPosMap[e.id].lng - nextLng) > 1e-8) {
               posChanged = true;
+              facingChanged = true;
             }
           } else {
             nextPosMap[e.id] = curPos;
+            nextFacings[e.id] = p.pos.lng < curPos.lng ? 'left' : 'right';
           }
         } else {
-          // Keep mobs firmly anchored at their original spawn coordinates on the map so they don't drift or wander
-          nextPosMap[e.id] = { lat: e.lat, lng: e.lng };
-          if (curPosMap[e.id] && (Math.abs(curPosMap[e.id].lat - e.lat) > 1e-8 || Math.abs(curPosMap[e.id].lng - e.lng) > 1e-8)) {
-            posChanged = true;
+          // Natural perimeter roaming around spawn point (e.lat, e.lng) within a 3.5m ~ 6.5m territory boundary
+          let roam = mobRoamRef.current[e.id];
+          if (!roam) {
+            // Deterministic initial angle from entity ID so mobs start at varied positions around their perimeter
+            let seed = 0;
+            for (let i = 0; i < e.id.length; i++) seed = (seed * 31 + e.id.charCodeAt(i)) >>> 0;
+            const initAngle = ((seed % 360) * Math.PI) / 180;
+            const radiusM = 3.8 + (seed % 25) * 0.1;
+            roam = {
+              angle: initAngle,
+              target: {
+                lat: e.lat + Math.sin(initAngle) * radiusM * mLat,
+                lng: e.lng + Math.cos(initAngle) * radiusM * mLng,
+              },
+              waitUntil: t + (seed % 1800),
+            };
+            mobRoamRef.current[e.id] = roam;
+          }
+
+          if (t < roam.waitUntil) {
+            nextPosMap[e.id] = curPos;
+          } else {
+            const distToTarget = distanceM(curPos, roam.target);
+            if (distToTarget <= 0.65) {
+              // Pick the next waypoint along the spawn perimeter boundary and pause briefly (1.2s ~ 2.8s)
+              const deltaAngle = (0.55 + Math.random() * 0.75) * (Math.random() < 0.25 ? -1 : 1);
+              const nextAngle = roam.angle + deltaAngle;
+              const radiusM = 3.4 + Math.random() * 3.0;
+              roam.angle = nextAngle;
+              roam.target = {
+                lat: e.lat + Math.sin(nextAngle) * radiusM * mLat,
+                lng: e.lng + Math.cos(nextAngle) * radiusM * mLng,
+              };
+              roam.waitUntil = t + 1100 + Math.floor(Math.random() * 1700);
+              nextPosMap[e.id] = curPos;
+            } else {
+              // Smoothly walk toward perimeter waypoint (~0.95m per tick)
+              const stepM = Math.min(distToTarget, 0.95);
+              const ratio = stepM / Math.max(0.1, distToTarget);
+              const nextLat = curPos.lat + (roam.target.lat - curPos.lat) * ratio;
+              const nextLng = curPos.lng + (roam.target.lng - curPos.lng) * ratio;
+              nextPosMap[e.id] = { lat: nextLat, lng: nextLng };
+              nextFacings[e.id] = roam.target.lng < curPos.lng ? 'left' : 'right';
+              if (!curPosMap[e.id] || Math.abs(curPosMap[e.id].lat - nextLat) > 1e-8 || Math.abs(curPosMap[e.id].lng - nextLng) > 1e-8) {
+                posChanged = true;
+                facingChanged = true;
+              }
+            }
           }
         }
       }
       if (posChanged) {
         setMobPositions(nextPosMap);
+      }
+      if (facingChanged) {
+        setMobFacings(prev => ({ ...prev, ...nextFacings }));
       }
 
       setAggroIds(prev => { const n = new Set(hostile.map(e => e.id)); return n.size === prev.size && [...n].every(x => prev.has(x)) ? prev : n; });
@@ -1473,22 +1531,30 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         const activeMapCenter = viewFocus(view, baseSite, { pos: s.pos, base: s.base, outpost: s.outpost, crew: crew?.pos });
         return (
           <TerrainMap center={activeMapCenter} visionM={g.vision} explored={s.explored} onTap={onTap} zone={zone} onSurfaceZone={onSurfaceZone} onSurfacePark={onSurfacePark} onLandmarks={setLandmarks} bearing={compassOn && heading !== null ? heading : 0}>
-            {(project, mpp) => (
+            {(project, mpp) => {
+              // Unified 0.8x base world scale locked proportionally to map zoom (metersPerPx)
+              const worldScale = computeWorldZoomScale(mpp);
+              const liveMobCoords = visibleEntities
+                .filter(e => e.kind === 'creature')
+                .map(e => mobPositions[e.id] ?? { lat: e.lat, lng: e.lng });
+              return (
               <>
                 <MapFoliageOverlay
                   center={activeMapCenter}
                   playerPos={s.pos}
                   basePos={s.base}
+                  mobCoords={liveMobCoords}
                   project={project}
                   metersPerPx={mpp}
                 />
-                {crew && <ExpeditionMarker crew={crew} project={project} members={crew.members ?? s.tribe?.count ?? 1} tribeClass={activeTribeClassId} />}
+                {crew && <ExpeditionMarker crew={crew} project={project} members={crew.members ?? s.tribe?.count ?? 1} tribeClass={activeTribeClassId} worldScale={worldScale} centerLat={activeMapCenter.lat} />}
                 {crew && view === 'expedition' && <ExpeditionJoystick crew={crew} candidates={g.crewNearby} project={project} onManual={g.setCrewManual} onSteer={g.steerCrew} onCommand={g.commandCrew} onAct={g.crewAct} onHeal={g.healCrew} />}
                 {view === 'user' && (
                   <TutorialGroundBranches
                     project={project}
                     branches={tutorialBranches}
                     onPick={handlePickTutorialBranch}
+                    worldScale={worldScale}
                   />
                 )}
                 {view === 'user' && eggSpawns.map(egg => {
@@ -1496,8 +1562,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   const eggZIndex = computeEntityZIndex(egg.lat, activeMapCenter.lat);
                   return (
                     <button key={egg.id} type="button" aria-label="신비한 픽셀 공룡 알" onClick={ev => { ev.stopPropagation(); g.pickEgg(egg); }}
-                      className="pointer-events-auto absolute flex min-h-11 min-w-11 -translate-x-1/2 -translate-y-full items-center justify-center group cursor-pointer"
-                      style={{ left: p.x, top: p.y, zIndex: eggZIndex }}>
+                      className="pointer-events-auto absolute flex min-h-11 min-w-11 items-center justify-center group cursor-pointer"
+                      style={{ left: p.x, top: p.y, zIndex: eggZIndex, transform: `translate(-50%, -100%) scale(${worldScale})`, transformOrigin: 'center bottom' }}>
                       {/* Ground circular golden glow aura matching reference image */}
                       <div aria-hidden className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 w-8 h-3 rounded-full bg-amber-400/50 blur-[3px] animate-pulse" />
                       {/* Sparkle stars */}
@@ -1558,8 +1624,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
             })()}
             {s.base && g.baseDef && (() => {
               const p = project(s.base); const r = 10 / mpp;
+              const baseZIndex = computeEntityZIndex(s.base.lat, activeMapCenter.lat);
               return (
-                <div className="pointer-events-none absolute" style={{ left: p.x, top: p.y, transform: 'translate(-50%,-50%)' }}>
+                <div className="pointer-events-none absolute" style={{ left: p.x, top: p.y, transform: 'translate(-50%,-50%)', zIndex: baseZIndex }}>
                   <div className="rounded-full border-2 border-dashed border-primary/70 bg-primary/10 shadow-[0_0_12px_hsl(var(--primary)/0.2)]" style={{ width: r * 2, height: r * 2 }} />
                   <button
                     type="button"
@@ -1569,7 +1636,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       setBaseTab('village');
                       setPanel('base');
                     }}
-                    className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                    className="pointer-events-auto absolute left-1/2 top-1/2 cursor-pointer transition-transform hover:brightness-110"
+                    style={{ transform: `translate(-50%, -50%) scale(${worldScale})`, transformOrigin: 'center center' }}
                   >
                     <BaseFortressOverlay baseLevel={s.base.level} hasPalisade={!!s.palisade} hasAltar={!!s.altar} />
                   </button>
@@ -1580,7 +1648,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               const p = project(s.outpost);
               const zIndex = computeEntityZIndex(s.outpost.lat, activeMapCenter.lat);
               return (
-                <div className="pointer-events-none absolute flex flex-col items-center" style={{ left: p.x, top: p.y, transform: 'translate(-50%,-100%)', zIndex }}>
+                <div className="pointer-events-none absolute flex flex-col items-center" style={{ left: p.x, top: p.y, transform: `translate(-50%,-100%) scale(${worldScale})`, transformOrigin: 'center bottom', zIndex }}>
                   <div className="relative">
                     <div aria-hidden className="pointer-events-none absolute left-1/2 bottom-0 h-2 w-8 -translate-x-1/2 translate-y-1/2 rounded-full bg-foreground/30 blur-[2px]" />
                     <Sprite k="base-outpost" scale={1.2} />
@@ -1601,7 +1669,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                 <div key={sh.id} className="absolute" style={{ left: p.x, top: p.y, transform: 'translate(-50%,-50%)', zIndex: shrineZIndex }}>
                   <div aria-hidden className={`pointer-events-none rounded-full border-[3px] border-[hsl(var(--sacred))] bg-[hsl(var(--sacred)/0.18)] shadow-[0_0_28px_hsl(var(--sacred)/0.8)] ${awake ? 'animate-pulse' : 'opacity-60'}`} style={{ width: r * 2, height: r * 2 }} />
                   <button type="button" aria-label={sh.name} onClick={(ev) => { ev.stopPropagation(); setShrineWords(null); setSelShrine(sh); }}
-                    className="pointer-events-auto absolute left-1/2 top-1/2 flex w-max -translate-x-1/2 -translate-y-full flex-col items-center">
+                    className="pointer-events-auto absolute left-1/2 top-1/2 flex w-max flex-col items-center"
+                    style={{ transform: `translate(-50%, -100%) scale(${worldScale})`, transformOrigin: 'center bottom' }}>
                     <div className="relative">
                       <div aria-hidden className="absolute bottom-1 left-1/2 h-3 w-20 -translate-x-1/2 rounded-full bg-foreground/30 blur-[3px]" />
                       <img src={dolmenShrine} alt="" width={96} height={85} className="relative w-28 max-w-none [image-rendering:pixelated]" />
@@ -1618,7 +1687,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               return (
                 <button key={l.id} type="button" aria-label={info.name} data-landmark={l.kind} onClick={(ev) => { ev.stopPropagation(); setShamanWords(null); setSelLandmark(l); }}
                   className="pointer-events-auto absolute flex min-h-11 min-w-11 flex-col items-center opacity-40 hover:opacity-100 transition-opacity"
-                  style={{ left: p.x, top: p.y, transform: 'translate(-50%,-100%)', zIndex: landmarkZIndex }}>
+                  style={{ left: p.x, top: p.y, transform: `translate(-50%,-100%) scale(${worldScale})`, transformOrigin: 'center bottom', zIndex: landmarkZIndex }}>
                   <div className="rounded-full bg-primary/30 p-0.5 shadow-[0_0_12px_hsl(var(--primary))]"><Sprite k={info.sprite} scale={l.kind === 'shaman' || l.kind === 'trader' ? LANDMARK_FEATURE_SCALE : 1} /></div>
                   <span className="whitespace-nowrap rounded bg-primary/80 px-1 text-[10px] text-primary-foreground">{l.origin ?? info.name}</span>
                 </button>
@@ -1707,14 +1776,21 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               const boss = e.kind === 'creature' && !!creatureDef(e.type).boss;
               const isHeadbutting = e.kind === 'creature' && beastStrike?.id === e.id && Date.now() - beastStrike.at < 950;
               const mePt = project(s.pos);
-              const faceLeft = e.kind === 'creature' && mePt.x < p.x;
+              const isAggroOrHit = aggroIds.has(e.id) || engaged || (dmg ?? 0) > 0;
+              const faceLeft =
+                e.kind === 'creature' &&
+                (isAggroOrHit
+                  ? mePt.x < p.x
+                  : mobFacings[e.id]
+                    ? mobFacings[e.id] === 'left'
+                    : mePt.x < p.x);
               return (
                 <button key={e.id} type="button" aria-label={name} onClick={(ev) => { ev.stopPropagation(); tapEntity(e); }}
                   data-resource-id={e.id} data-lat={liveCoord.lat} data-lng={liveCoord.lng}
-                  className="pointer-events-auto absolute flex min-h-11 min-w-11 flex-col items-center"
-                  style={{ left: p.x, top: p.y, transform: 'translate(-50%,-100%)', zIndex: entityZIndex }}>
+                  className={`pointer-events-auto absolute flex min-h-11 min-w-11 flex-col items-center ${e.kind === 'creature' && !combatHit && !isHeadbutting ? 'transition-[left,top] duration-500 ease-linear' : ''}`}
+                  style={{ left: p.x, top: p.y, transform: `translate(-50%,-100%) scale(${worldScale})`, transformOrigin: 'center bottom', zIndex: entityZIndex }}>
                   <div className="relative">
-                  {creature && (creature.temper !== 'passive' || engaged || (dmg ?? 0) > 0) && <div data-creature-ring={e.id} aria-hidden className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed ${aggroIds.has(e.id) || engaged || (dmg ?? 0) > 0 ? 'border-destructive bg-destructive/10' : 'border-destructive/40'}`} style={{ width: (CREATURE_RING_RADIUS_M / mpp) * 2, height: (CREATURE_RING_RADIUS_M / mpp) * 2 }} />}
+                  {creature && (creature.temper !== 'passive' || engaged || (dmg ?? 0) > 0) && <div data-creature-ring={e.id} aria-hidden className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed ${aggroIds.has(e.id) || engaged || (dmg ?? 0) > 0 ? 'border-destructive bg-destructive/10' : 'border-destructive/40'}`} style={{ width: (CREATURE_RING_RADIUS_M / (mpp * worldScale)) * 2, height: (CREATURE_RING_RADIUS_M / (mpp * worldScale)) * 2 }} />}
                   <div aria-hidden className="pointer-events-none absolute left-1/2 bottom-0 h-2 w-8 -translate-x-1/2 translate-y-1/2 rounded-full bg-foreground/30 blur-[2px]" /><motion.div key={`${e.id}:${combatHit?.at ?? (isHeadbutting ? beastStrike?.at : dmg ?? 0)}`} data-creature-strike={combatHit?.at ?? (isHeadbutting ? beastStrike?.at : undefined)} className={g.isNight ? '' : 'brightness-110 contrast-110 drop-shadow-[0_0_3px_hsl(var(--background))]'}
                     animate={(() => {
                       if (reducedMotion) return { x: 0, y: 0, rotate: 0, scale: 1 };
@@ -1760,11 +1836,12 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                         };
                       }
                       if (dmg) return { x: [0, -5, 5, -3, 3, 0], y: 0, rotate: [0, -12, 12, 0], scale: 1 };
-                      return { x: e.kind === 'creature' ? [0, 3, -3, 0] : 0, y: e.kind === 'creature' ? [0, -4, 0] : 0, rotate: 0, scale: 1 };
+                      // No artificial in-place shaking! Mobs roam naturally along their territory perimeter via liveCoord.
+                      return { x: 0, y: 0, rotate: 0, scale: 1 };
                     })()}
-                    transition={combatHit || isHeadbutting ? { duration: 0.68, times: [0, 0.22, 0.58, 1], ease: 'easeInOut' } : aggroIds.has(e.id) && !reducedMotion ? { repeat: Infinity, duration: 1.05 } : dmg ? { duration: 0.35 } : { repeat: reducedMotion ? 0 : Infinity, duration: 1.4 }}>
+                    transition={combatHit || isHeadbutting ? { duration: 0.68, times: [0, 0.22, 0.58, 1], ease: 'easeInOut' } : aggroIds.has(e.id) && !reducedMotion ? { repeat: Infinity, duration: 1.05 } : dmg ? { duration: 0.35 } : { duration: 0.2 }}>
                     <HitReactionWrapper hit={!!(combatHit || isHeadbutting || (dmg && dmg > 0))}>
-                      <div className={boss ? 'scale-150 rounded-full ring-2 ring-destructive shadow-[0_0_18px_hsl(var(--destructive))]' : ''} style={{ transform: faceLeft ? 'scaleX(-1)' : 'translateY(3px)' }}>
+                      <div className={boss ? 'scale-150 rounded-full ring-2 ring-destructive shadow-[0_0_18px_hsl(var(--destructive))]' : ''} style={{ transform: faceLeft ? 'scaleX(-1)' : e.kind === 'node' ? 'translateY(3px)' : undefined }}>
                         {e.kind === 'creature'
                           ? <CreatureSprite key={e.type} type={e.type} fallbackUrl={url(sprite)} width={SPRITE_META[sprite].w} height={SPRITE_META[sprite].h}
                               attacking={!!combatHit?.counterDamage || !!petHit?.counterDamage || isHeadbutting} />
@@ -1797,7 +1874,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               return (
                 <button key={pr.id} type="button" aria-label={`${pr.name} 상호작용`} onClick={(ev) => { ev.stopPropagation(); setSelPeerId(pr.id); }}
                   className="pointer-events-auto absolute flex min-h-11 min-w-11 flex-col items-center"
-                  style={{ left: p.x, top: p.y, transform: 'translate(-50%,-100%)', zIndex: prZIndex }}>
+                  style={{ left: p.x, top: p.y, transform: `translate(-50%,-100%) scale(${worldScale})`, transformOrigin: 'center bottom', zIndex: prZIndex }}>
                   {bubbles[pr.id] && <span className="whitespace-nowrap rounded bg-card px-1.5 text-[11px]">{bubbleView(bubbles[pr.id])}</span>}
                   <div className="relative"><div aria-hidden className="pointer-events-none absolute left-1/2 bottom-0 h-2 w-8 -translate-x-1/2 translate-y-1/2 rounded-full bg-foreground/30 blur-[2px]" /><CharacterSprite height={PLAYER_SPRITE_HEIGHT} className="opacity-90 hue-rotate-90" /></div>
                   <span className={`rounded px-1 text-[10px] ${ally ? 'bg-primary text-primary-foreground' : 'bg-background/80'}`}>{pr.name}</span>
@@ -1810,7 +1887,6 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               return (
                 <div className="pointer-events-none absolute" style={{ left: p.x, top: p.y, transform: 'translate(-50%,-50%)', zIndex: playerZIndex }}>
                   {g.skillEffect && Date.now() - g.skillEffect.at < 1200 && <div className="absolute left-1/2 top-1/2"><SkillEffect id={g.skillEffect.id} stamp={g.skillEffect.at} radius={r} /></div>}
-                  {(s.companions ?? []).some(c => c.kind === 'wolf') && <div className="absolute left-1/2 top-1/2 translate-x-5"><Sprite k="mob-wolf" scale={0.7} /></div>}
                   <div className="rounded-full border border-primary/60" style={{ width: r * 2, height: r * 2 }} />
                   {(() => {
                     // Visual-only reach offset: subtle step towards target so character strikes without flying wildly
@@ -1822,7 +1898,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     const dy = actorTarget ? (len > maxReach ? (rawDy / len) * maxReach : rawDy) : 0;
                     const isFacingLeft = actorTarget ? rawDx < -1 : playerFacing === 'left';
                     return (
-                      <div className="absolute left-1/2 top-1/2">
+                      <div className="absolute left-1/2 top-1/2" style={{ transform: `scale(${worldScale})`, transformOrigin: 'center center' }}>
+                        {(s.companions ?? []).some(c => c.kind === 'wolf') && <div className="absolute left-1/2 top-1/2 translate-x-5"><Sprite k="mob-wolf" scale={0.7} /></div>}
                         <div className="-translate-x-1/2 -translate-y-full">
                           {auto.job && (() => {
                             const tgt = g.entities.find(x => x.id === auto.job!.id);
@@ -1918,7 +1995,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               );
             })()}
           </>
-        )}
+        );
+      }}
       </TerrainMap>
         );
       })()}

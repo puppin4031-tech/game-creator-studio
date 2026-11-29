@@ -12,10 +12,13 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { CombatImpact, expeditionActorPoint, freshCombatHit } from './ExpeditionCombat';
 import { bundledSpriteUrl } from '@/hooks/useItemCatalog';
 
+import { computeEntityZIndex } from '@/utils/depthSorting';
+
 const SQUAD_CLASSES: TribeClassId[] = ['tank', 'ranged', 'gatherer', 'assassin'];
 
-export function ExpeditionMarker({ crew, project, members = 1, tribeClass }: { crew: ObservedExpedition; project: (p: LatLng) => { x: number; y: number }; members?: number; tribeClass?: TribeClassId }) {
+export function ExpeditionMarker({ crew, project, members = 1, tribeClass, worldScale = 0.8, centerLat }: { crew: ObservedExpedition; project: (p: LatLng) => { x: number; y: number }; members?: number; tribeClass?: TribeClassId; worldScale?: number; centerLat?: number }) {
   const pos = expeditionActorPoint(crew, project);
+  const markerZIndex = centerLat !== undefined ? computeEntityZIndex(crew.pos.lat, centerLat) : 500;
   const hit = freshCombatHit(crew);
   const reduced = useReducedMotion();
   const isAmbacho = crew.mercenary === '암바초' || crew.mercenary?.includes('암바초');
@@ -39,7 +42,7 @@ export function ExpeditionMarker({ crew, project, members = 1, tribeClass }: { c
   const tribeAct = since < 220 ? 'attack' : crew.target && (!crew.manual || distanceM(crew.pos, crew.target) <= engageRadius) ? (crew.target.kind === 'node' ? (isWoodNode ? 'chop' : 'gather') : 'attack') : 'walk';
   const rapidStrike = cls?.id === 'assassin';
   return <>
-  <div data-expedition-marker className={`pointer-events-none absolute z-10 flex w-28 -translate-x-1/2 -translate-y-full flex-col items-center ${target ? '' : 'transition-[left,top] duration-1000 ease-linear motion-reduce:transition-none'}`} style={{ left: pos.x, top: pos.y }}>
+  <div data-expedition-marker className={`pointer-events-none absolute flex w-28 -translate-x-1/2 -translate-y-full flex-col items-center ${target ? '' : 'transition-[left,top] duration-1000 ease-linear motion-reduce:transition-none'}`} style={{ left: pos.x, top: pos.y, zIndex: markerZIndex, transform: `translate(-50%, -100%) scale(${worldScale})`, transformOrigin: 'center bottom' }}>
     <span className="absolute -top-5 whitespace-nowrap rounded bg-card/90 border border-border px-1.5 py-0.5 text-[10px] font-bold shadow-sm">
       {crew.mercenary ? `${cls ? `${cls.icon} ${cls.name}` : `부족민 ${crew.mercenary}`}` : '원정'} · HP {crew.hp}
     </span>

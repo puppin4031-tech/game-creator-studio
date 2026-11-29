@@ -8,12 +8,17 @@ import palmTreeArt from '@/assets/props/prop_palm_tree.webp.asset.json';
 import bushArt from '@/assets/props/prop_bush.webp.asset.json';
 import grassTuftArt from '@/assets/props/prop_grass_tuft.webp.asset.json';
 import mossyRockArt from '@/assets/props/prop_mossy_rock.webp.asset.json';
-import { computeEntityZIndex, isOccludedByCanopy } from '@/utils/depthSorting';
+import {
+  computeEntityZIndex,
+  computeWorldZoomScale,
+  isAnyEntityOccludedByProp,
+} from '@/utils/depthSorting';
 
 interface MapFoliageOverlayProps {
   center: LatLng;
   playerPos?: LatLng | null;
   basePos?: LatLng | null;
+  mobCoords?: LatLng[];
   project: (p: LatLng) => { x: number; y: number };
   metersPerPx: number;
 }
@@ -440,6 +445,7 @@ export function MapFoliageOverlay({
   center,
   playerPos,
   basePos,
+  mobCoords = [],
   project,
   metersPerPx,
 }: MapFoliageOverlayProps) {
@@ -463,8 +469,8 @@ export function MapFoliageOverlay({
     return getNearbyDecorativeProps(center, basePos, 150, 35);
   }, [center.lat, center.lng, basePos?.lat, basePos?.lng]);
 
-  // Dynamic scale adjustment according to zoom
-  const zoomScale = Math.max(0.8, Math.min(1.4, 0.55 / Math.max(0.1, metersPerPx)));
+  // Unified 0.8x base world scale locked proportionally to map zoom (metersPerPx)
+  const zoomScale = computeWorldZoomScale(metersPerPx);
 
   return (
     <div
@@ -486,8 +492,16 @@ export function MapFoliageOverlay({
 
         const finalScale = prop.scale * zoomScale;
         const zIndex = computeEntityZIndex(prop.pos.lat, center.lat);
-        const isTree = prop.type === 'jungle_tree' || prop.type === 'palm_tree';
-        const isOccluded = isTree && isOccludedByCanopy(playerPos, prop.pos);
+        const isTallProp =
+          prop.type === 'jungle_tree' || prop.type === 'palm_tree' || prop.type === 'bush';
+        const isOccluded =
+          isTallProp &&
+          isAnyEntityOccludedByProp(
+            playerPos,
+            mobCoords,
+            prop.pos,
+            prop.type === 'bush' ? 9 : 16
+          );
 
         return (
           <div
@@ -499,7 +513,9 @@ export function MapFoliageOverlay({
               transform: prop.flip ? 'translate(-50%, -100%) scaleX(-1)' : 'translate(-50%, -100%)',
               transformOrigin: 'center bottom',
               zIndex,
-              opacity: isOccluded ? 0.45 : 1,
+              // Default 85% opacity (0.85) so decorative props blend naturally and never obscure mobs/items;
+              // fades further to 0.42 when a player or mob stands directly behind a canopy.
+              opacity: isOccluded ? 0.42 : 0.85,
             }}
           >
             <PropVisual

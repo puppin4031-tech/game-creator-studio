@@ -499,10 +499,12 @@ export function TutorialGroundBranches({
   project,
   branches,
   onPick,
+  worldScale = 0.8,
 }: {
   project: (pos: LatLng) => { x: number; y: number };
   branches: TutorialGroundBranch[];
   onPick: (branchId: string) => void;
+  worldScale?: number;
 }) {
   if (!branches.length) return null;
 
@@ -519,8 +521,13 @@ export function TutorialGroundBranches({
               ev.stopPropagation();
               onPick(branch.id);
             }}
-            className="pointer-events-auto absolute z-30 flex min-h-12 min-w-12 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center cursor-pointer group"
-            style={{ left: p.x, top: p.y }}
+            className="pointer-events-auto absolute z-30 flex min-h-12 min-w-12 flex-col items-center justify-center cursor-pointer group"
+            style={{
+              left: p.x,
+              top: p.y,
+              transform: `translate(-50%, -50%) scale(${worldScale})`,
+              transformOrigin: 'center center',
+            }}
           >
             <div className="relative flex items-center justify-center">
               <span className="absolute -inset-3 rounded-full bg-emerald-400/40 animate-ping duration-1000" />
