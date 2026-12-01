@@ -19,6 +19,7 @@ import UserManagement from "./pages/admin/UserManagement";
 import SpriteAssets from "./pages/admin/SpriteAssets";
 import ImageLibrary from "./pages/admin/ImageLibrary";
 import PetMobStudio from "./pages/admin/PetMobStudio";
+import MobBalanceManager from "./pages/admin/MobBalanceManager";
 import ItemCatalog from "./pages/admin/ItemCatalog";
 import SupportInbox from "./pages/admin/SupportInbox";
 import ApprovalManagement from "./pages/admin/ApprovalManagement";
@@ -83,6 +84,7 @@ function AdminRoutes() {
           <Route path="users" element={<UserManagement />} />
           <Route path="sprites" element={<SpriteAssets />} />
           <Route path="images" element={<ImageLibrary />} />
+          <Route path="mobs" element={<MobBalanceManager />} />
           <Route path="pets-mobs" element={<PetMobStudio />} />
           <Route path="items" element={<ItemCatalog />} />
           <Route path="support" element={<SupportInbox />} />

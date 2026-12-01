@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CUSTOM_CATALOG_KEY, useCustomCatalog } from '@/hooks/useCustomCatalog';
+import { isBuiltinMobId } from '@/lib/survival/customMobs';
 import { STRIDE_M } from '@/lib/survival/dinoEggs';
 import { ActionCard, ScaleControl } from './SpriteAssets';
 
@@ -122,7 +123,7 @@ export default function PetMobStudio() {
         </TabsContent>
         <TabsContent value="mobs" className="space-y-4">
           <MobForm />
-          {data?.mobs.map(m => (
+          {data?.mobs.filter(m => !isBuiltinMobId(m.mob_id)).map(m => (
             <Row key={m.mob_id} title={m.name} active={m.is_active} target={`mob:custom_${m.mob_id}`}
               desc={`체력 ${m.hp} · 공격 ${m.atk} · 경험치 ${m.xp} · 비중 ${m.spawn_weight}`}
               onToggle={v => run(() => supabase.from('survival_custom_mobs').update({ is_active: v }).eq('mob_id', m.mob_id), '변경했어요.')}
