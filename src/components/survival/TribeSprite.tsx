@@ -7,6 +7,18 @@ import walk1 from '@/assets/survival/tribe-walk1.png';
 import walk2 from '@/assets/survival/tribe-walk2.png';
 import attack from '@/assets/survival/tribe-attack.png';
 import gather from '@/assets/survival/tribe-gather.png';
+import tankArt from '@/assets/survival/tribe/tank.png';
+import gathererArt from '@/assets/survival/tribe/gatherer.png';
+import rangedArt from '@/assets/survival/tribe/ranged.png';
+import assassinArt from '@/assets/survival/tribe/assassin.png';
+
+/** Bundled per-class look; beats the generic tribe sheet so the four classes never look identical. */
+const CLASS_ART: Record<TribeClassId, string> = {
+  tank: tankArt,
+  gatherer: gathererArt,
+  ranged: rangedArt,
+  assassin: assassinArt,
+};
 
 const WALK_FRAMES = [walk1, idle, walk2, idle];
 const RAPID_ATTACK_FRAMES = [walk1, attack, walk2, attack];
@@ -123,13 +135,34 @@ export default function TribeSprite({
     baseSheets?.walk ??
     baseSheets?.idle;
 
-  const sheet = customClassSheet ?? fallbackAdminSheet;
+  const classArt = tribeClass ? CLASS_ART[tribeClass] : undefined;
+  const sheet = customClassSheet ?? (classArt ? undefined : fallbackAdminSheet);
   const hasCustomClassArt = !!customClassSheet;
 
   const memberFilter = memberIndex !== undefined ? MEMBER_VARIATION_FILTERS[memberIndex % MEMBER_VARIATION_FILTERS.length] : '';
-  const combinedFilter = [cls?.spriteFilter, memberFilter, customFilter].filter(Boolean).join(' ');
+  const combinedFilter = [classArt ? '' : cls?.spriteFilter, memberFilter, customFilter].filter(Boolean).join(' ');
 
-  const fallback = (
+  // Single-pose class art gets motion from transforms: walk bob, attack lunge, gather/chop swing.
+  const odd = activeFrame % 2 === 1;
+  const classMotion =
+    normalizedAction === 'walk'
+      ? `translateY(${odd ? -2 : 0}px)`
+      : normalizedAction === 'attack'
+        ? `translateX(${odd ? 4 : -1}px) rotate(${odd ? 6 : 0}deg)`
+        : normalizedAction === 'gather' || normalizedAction === 'chop'
+          ? `rotate(${odd ? 8 : -2}deg)`
+          : `translateY(${activeFrame === 2 ? -1 : 0}px)`;
+
+  const classArtImg = classArt ? (
+    <img
+      src={classArt}
+      alt=""
+      className="pixelated w-auto object-contain transition-transform duration-100"
+      style={{ height: scaledHeight, filter: combinedFilter || undefined, transform: classMotion, transformOrigin: '50% 100%' }}
+    />
+  ) : null;
+
+  const fallback = classArtImg ?? (
     <img
       src={src}
       alt=""
@@ -166,7 +199,7 @@ export default function TribeSprite({
             height={scaledHeight}
             fallback={fallback}
           />
-        ) : (classLoading || baseLoading) ? (
+        ) : !classArt && (classLoading || baseLoading) ? (
           <span aria-hidden className="inline-block" style={{ width: Math.round(scaledHeight * 0.85), height: scaledHeight }} />
         ) : (
           fallback

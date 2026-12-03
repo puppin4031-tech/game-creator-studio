@@ -58,6 +58,8 @@ import {
 
 // Bundled image assets under src/assets/survival/
 const bundledSprites = import.meta.glob('/src/assets/survival/*.png', { eager: true, import: 'default' }) as Record<string, string>;
+const bundledFacilityArt = import.meta.glob('/src/assets/survival/buildings/*.png', { eager: true, import: 'default' }) as Record<string, string>;
+const bundledTribeArt = import.meta.glob('/src/assets/survival/tribe/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 export const ALL_PRESET_SPRITES = Object.keys(bundledSprites)
   .map(p => p.replace('/src/assets/survival/', '').replace('.png', ''))
   .sort();
@@ -80,6 +82,8 @@ const PROP_DEFAULT_URLS: Record<string, string> = {
 export const getBundledSpriteUrl = (key: string): string | undefined => {
   if (PROP_DEFAULT_URLS[key]) return PROP_DEFAULT_URLS[key];
 
+  if (key.startsWith('bld-')) return bundledFacilityArt[`/src/assets/survival/buildings/${key.slice(4)}.png`];
+  if (key.startsWith('tribe:') && bundledTribeArt[`/src/assets/survival/tribe/${key.slice(6)}.png`]) return bundledTribeArt[`/src/assets/survival/tribe/${key.slice(6)}.png`];
   let mappedKey = key;
   if (key === 'hunter' || key.startsWith('hunter')) mappedKey = 'char-hunter';
   else if (key === 'tribe' || key === 'tribe:gatherer') mappedKey = 'char-gatherer';

@@ -41,6 +41,19 @@ import raptorImg from '@/assets/survival/mob-raptor.png';
 import mammothImg from '@/assets/survival/mob-mammoth.png';
 import oakImg from '@/assets/survival/node-oak.png';
 import quartzImg from '@/assets/survival/node-quartz.png';
+import tavernArt from '@/assets/survival/buildings/tavern.png';
+import smokehouseArt from '@/assets/survival/buildings/smokehouse.png';
+import storageArt from '@/assets/survival/buildings/storage.png';
+import smelteryArt from '@/assets/survival/buildings/smeltery.png';
+import workshopArt from '@/assets/survival/buildings/workshop.png';
+import barracksArt from '@/assets/survival/buildings/barracks.png';
+import altarArt from '@/assets/survival/buildings/altar.png';
+import { useSpriteAnimations } from '@/hooks/useSpriteAnimations';
+import tribeTankArt from '@/assets/survival/tribe/tank.png';
+import tribeGathererArt from '@/assets/survival/tribe/gatherer.png';
+import tribeRangedArt from '@/assets/survival/tribe/ranged.png';
+import tribeAssassinArt from '@/assets/survival/tribe/assassin.png';
+import { FACILITY_ART_KEYS } from '@/data/spriteRegistry';
 
 export type TerrainToolKind = 'none' | 'path' | 'clear';
 
@@ -92,7 +105,31 @@ const IMAGE_URLS: Record<string, string> = {
   mammoth: mammothImg,
   oak: oakImg,
   quartz: quartzImg,
+  tribe_tank: tribeTankArt,
+  tribe_gatherer: tribeGathererArt,
+  tribe_ranged: tribeRangedArt,
+  tribe_assassin: tribeAssassinArt,
+  bld_tavern: tavernArt,
+  bld_smokehouse: smokehouseArt,
+  bld_storage: storageArt,
+  bld_smeltery: smelteryArt,
+  bld_workshop: workshopArt,
+  bld_barracks: barracksArt,
+  bld_altar: altarArt,
 };
+
+/** Admin uploads (idle sheet, first frame) override bundled facility art per key. */
+function useFacilityArtOverrides(): Record<string, { url: string; frames: number }> {
+  const out: Record<string, { url: string; frames: number }> = {};
+  for (const [imgKey, spriteKey] of FACILITY_ART_KEYS) {
+    // FACILITY_ART_KEYS is a fixed constant list, so hook order is stable.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const { data } = useSpriteAnimations(spriteKey);
+    const sheet = data?.idle;
+    if (sheet?.url && !sheet.url.startsWith('local://')) out[imgKey] = { url: sheet.url, frames: Math.max(1, sheet.frame_count || 1) };
+  }
+  return out;
+}
 
 function imageKeyForBuilding(id: VillageBuildingId): string {
   switch (id) {
@@ -110,17 +147,23 @@ function imageKeyForBuilding(id: VillageBuildingId): string {
     case 'marble_wall':
       return 'wall_marble';
     case 'tribe_shelter':
-    case 'primitive_tavern':
-    case 'smokehouse':
       return 'hut';
+    case 'primitive_tavern':
+      return 'bld_tavern';
+    case 'smokehouse':
+      return 'bld_smokehouse';
     case 'primitive_storage':
+      return 'bld_storage';
     case 'stone_smeltery':
-      return 'cave';
+      return 'bld_smeltery';
     case 'lumber_hut':
-    case 'build_workshop':
-    case 'expedition_barracks':
       return 'outpost';
+    case 'build_workshop':
+      return 'bld_workshop';
+    case 'expedition_barracks':
+      return 'bld_barracks';
     case 'ancient_altar':
+      return 'bld_altar';
     case 'golden_totem':
     case 'rex_skull':
       return 'altar';
@@ -241,6 +284,35 @@ export default function VillageCanvas({
     }
     imagesRef.current = map;
   }, []);
+
+  const facilityOverrides = useFacilityArtOverrides();
+  const overrideSig = Object.entries(facilityOverrides).map(([k, v]) => `${k}:${v.url}:${v.frames}`).join('|');
+  useEffect(() => {
+    for (const [k, { url, frames }] of Object.entries(facilityOverrides)) {
+      const sheet = new Image();
+      sheet.crossOrigin = 'anonymous';
+      sheet.onload = () => {
+        if (frames <= 1) {
+          imagesRef.current[k] = sheet;
+          return;
+        }
+        try {
+          const fw = Math.floor(sheet.naturalWidth / frames);
+          const c = document.createElement('canvas');
+          c.width = fw;
+          c.height = sheet.naturalHeight;
+          c.getContext('2d')?.drawImage(sheet, 0, 0, fw, sheet.naturalHeight, 0, 0, fw, sheet.naturalHeight);
+          const first = new Image();
+          first.onload = () => { imagesRef.current[k] = first; };
+          first.src = c.toDataURL();
+        } catch {
+          // Keep bundled art when the sheet cannot be cropped.
+        }
+      };
+      sheet.src = url;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overrideSig]);
 
   // Coordinate conversions between Inner Village Grid (x, y) and Canvas CSS Pixels (px, py)
   const getTransformMetrics = useCallback(
@@ -791,7 +863,12 @@ export default function VillageCanvas({
           draw: () => {
             const pt = gridToScreen(r.x, r.y, w, h);
             const bounce = r.moving ? Math.abs(Math.sin(performance.now() / 120)) * 3.5 : 0;
-            const img = r.kind === 'shaman' ? imgs.shaman : r.kind === 'pet' ? imgs.raptor : imgs.merc;
+            const img =
+              r.kind === 'shaman'
+                ? imgs.shaman
+                : r.kind === 'pet'
+                  ? imgs.raptor
+                  : (r.tribeClass && imgs[`tribe_${r.tribeClass}`]) || imgs.merc;
             const size = tileW * (r.kind === 'pet' ? 0.58 : 0.7);
 
             ctx.save();
@@ -805,7 +882,9 @@ export default function VillageCanvas({
               ctx.save();
               ctx.translate(pt.x, pt.y - bounce);
               if (r.facing === -1) ctx.scale(-1, 1);
-              ctx.drawImage(img, -size / 2, -size * 0.92, size, size);
+              const ratio = img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+              const dw = ratio < 1 ? size * ratio : size;
+              ctx.drawImage(img, -dw / 2, -size * 0.92, dw, size);
               ctx.restore();
             }
 

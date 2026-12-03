@@ -39,6 +39,8 @@ interface FacilityDrawerProps {
   damagedWallCount: number;
   onRepairAllWalls: () => void;
   onTriggerNightSiege: () => void;
+  /** Facilities not yet built; shown with a lock badge. */
+  lockedFacilities?: readonly UnifiedFacilityModal[];
 }
 
 export default function FacilityDrawer({
@@ -54,7 +56,13 @@ export default function FacilityDrawer({
   damagedWallCount,
   onRepairAllWalls,
   onTriggerNightSiege,
+  lockedFacilities = [],
 }: FacilityDrawerProps) {
+  const lockBadge = (m: UnifiedFacilityModal) =>
+    lockedFacilities.includes(m) ? (
+      <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[9px] text-amber-200">🔒 미건축</span>
+    ) : null;
+  const lockCls = (m: UnifiedFacilityModal) => (lockedFacilities.includes(m) ? ' opacity-50 grayscale' : '');
   if (activeTab === 'facility') {
     return (
       <div className="space-y-2">
@@ -73,17 +81,18 @@ export default function FacilityDrawer({
           <button
             type="button"
             onClick={() => onOpenModal('armory')}
-            className="pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60"
+            className={`relative pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('armory')}`}
           >
             <span className="text-base">⚒️</span>
             <b className="text-[11px] text-amber-200">무기공방</b>
             <span className="text-[9px] text-amber-400/70">장비 단조·강화</span>
+            {lockBadge('armory')}
           </button>
 
           <button
             type="button"
             onClick={() => onOpenModal('smokehouse')}
-            className="pixel-btn relative flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60"
+            className={`pixel-btn relative flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('smokehouse')}`}
           >
             <span className="text-base">♨️</span>
             <b className="text-[11px] text-amber-200">훈제보관</b>
@@ -91,26 +100,29 @@ export default function FacilityDrawer({
             {spoiledCount > 0 && (
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-lime-400" />
             )}
+            {lockBadge('smokehouse')}
           </button>
 
           <button
             type="button"
             onClick={() => onOpenModal('tavern')}
-            className="pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60"
+            className={`relative pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('tavern')}`}
           >
             <span className="text-base">🍖</span>
             <b className="text-[11px] text-amber-200">원시주막</b>
             <span className="text-[9px] text-amber-400/70">전투 버프 요리</span>
+            {lockBadge('tavern')}
           </button>
 
           <button
             type="button"
             onClick={() => onOpenModal('altar')}
-            className="pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60"
+            className={`relative pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('altar')}`}
           >
             <span className="text-base">🗿</span>
             <b className="text-[11px] text-amber-200">고대제단</b>
             <span className="text-[9px] text-amber-400/70">고대 발명·각성</span>
+            {lockBadge('altar')}
           </button>
 
           <button

@@ -143,6 +143,24 @@ export const BUILDING_TARGETS: SpriteTargetEntry[] = [
   { key: 'wall-stone-fence', label: '🪨 방벽 · 돌 울타리', category: 'building' },
   { key: 'wall-wood-pillar', label: '🪵 방벽 · 목재 기둥', category: 'building' },
   { key: 'wall-marble-wall', label: '🏛️ 방벽 · 대리석 성벽', category: 'building' },
+  { key: 'bld-tavern', label: '🍖 시설 · 원시 주막', category: 'building' },
+  { key: 'bld-smokehouse', label: '♨️ 시설 · 원시 훈제소', category: 'building' },
+  { key: 'bld-storage', label: '📦 시설 · 원시 저장소', category: 'building' },
+  { key: 'bld-smeltery', label: '⚒️ 시설 · 석재 제련로', category: 'building' },
+  { key: 'bld-workshop', label: '🔨 시설 · 건축 공방', category: 'building' },
+  { key: 'bld-barracks', label: '⚔️ 시설 · 원정대 막사', category: 'building' },
+  { key: 'bld-altar', label: '🗿 시설 · 고대 제단', category: 'building' },
+];
+
+/** Village canvas image key -> admin sprite key for per-facility art. */
+export const FACILITY_ART_KEYS: ReadonlyArray<readonly [string, string]> = [
+  ['bld_tavern', 'bld-tavern'],
+  ['bld_smokehouse', 'bld-smokehouse'],
+  ['bld_storage', 'bld-storage'],
+  ['bld_smeltery', 'bld-smeltery'],
+  ['bld_workshop', 'bld-workshop'],
+  ['bld_barracks', 'bld-barracks'],
+  ['bld_altar', 'bld-altar'],
 ];
 
 export const NODE_TARGETS: SpriteTargetEntry[] = [

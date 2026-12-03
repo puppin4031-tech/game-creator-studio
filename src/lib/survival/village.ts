@@ -1149,3 +1149,30 @@ export function blueprintResearchCost(buildingId: VillageBuildingId): Stack[] {
   if (def.blueprintCost) return def.blueprintCost;
   return def.cost.map(c => ({ itemId: c.itemId, count: Math.max(1, Math.ceil(c.count * 0.6)) }));
 }
+
+/** Facility menus that need a built structure before they open; shaman, tribal hall and the build workshop menu are always available. */
+export type LockableFacility = 'armory' | 'smokehouse' | 'tavern' | 'altar';
+
+export const FACILITY_REQUIRED_BUILDINGS: Record<LockableFacility, VillageBuildingId[]> = {
+  armory: ['stone_smeltery', 'brazier'],
+  smokehouse: ['smokehouse'],
+  tavern: ['primitive_tavern'],
+  altar: ['ancient_altar'],
+};
+
+export function isLockableFacility(id: string): id is LockableFacility {
+  return id in FACILITY_REQUIRED_BUILDINGS;
+}
+
+/** True when the facility menu may open: a required building is placed (stored altars keep access). */
+export function isFacilityUnlocked(state: VillageState, facility: string, hasAltar = false): boolean {
+  if (!isLockableFacility(facility)) return true;
+  if (facility === 'altar' && hasAltar) return true;
+  const need = FACILITY_REQUIRED_BUILDINGS[facility];
+  return state.buildings.some(b => need.includes(b.buildingId));
+}
+
+export function facilityLockHint(facility: LockableFacility): string {
+  const name = VILLAGE_BUILDINGS[FACILITY_REQUIRED_BUILDINGS[facility][0]].name;
+  return `건축 모드에서 [${name}]을(를) 먼저 지어야 이용할 수 있습니다.`;
+}

@@ -9,6 +9,9 @@ import {
   computeVillageBonuses,
   computeVillagePopulationCapacity,
   ensureVillageState,
+  isFacilityUnlocked,
+  isLockableFacility,
+  facilityLockHint,
   getVillageGridSize,
   VILLAGE_BUILDINGS,
   type PlacedVillageBuilding,
@@ -526,6 +529,17 @@ export default function BaseVillageView({
     }
   };
 
+  const openFacility = (modal: UnifiedFacilityModal) => {
+    if (isLockableFacility(modal) && !isFacilityUnlocked(vState, modal, hasAltar)) {
+      toast.info(`🔒 ${facilityLockHint(modal)}`);
+      return;
+    }
+    setActiveModal(modal);
+  };
+  const lockedFacilities = (['armory', 'smokehouse', 'tavern', 'altar'] as const).filter(
+    f => !isFacilityUnlocked(vState, f, hasAltar)
+  );
+
   const handleOpenBuildingFacility = (placed: PlacedVillageBuilding) => {
     const modal = modalForBuilding(placed.buildingId);
     if (modal) {
@@ -717,7 +731,7 @@ export default function BaseVillageView({
         foodCount={foodCount}
         freshnessPct={freshnessPct}
         spoiledCount={spoiledCount}
-        onOpenSmokehouse={() => setActiveModal('smokehouse')}
+        onOpenSmokehouse={() => openFacility('smokehouse')}
         totalWallHp={bonuses.totalWallHp}
         residentCount={popCap.totalResidentDisplay}
         happinessPct={simRef.current.needs.happinessPct}
@@ -943,8 +957,9 @@ export default function BaseVillageView({
           activeTab={bottomTab}
           onOpenModal={(modal, intentTab) => {
             if (intentTab) setIntentCraftingTab(intentTab);
-            setActiveModal(modal);
+            openFacility(modal);
           }}
+          lockedFacilities={lockedFacilities}
           spoiledCount={spoiledCount}
           questAlert={questAlert}
           residents={simRef.current.residents}
@@ -1106,7 +1121,7 @@ export default function BaseVillageView({
                     type="button"
                     onClick={() => {
                       setBuildingPopup(null);
-                      setActiveModal('smokehouse');
+                      openFacility('smokehouse');
                     }}
                     className="pixel-btn min-h-10 flex-1 bg-primary text-xs font-bold text-primary-foreground"
                   >
@@ -1117,7 +1132,7 @@ export default function BaseVillageView({
                     variant="outline"
                     onClick={() => {
                       setBuildingPopup(null);
-                      setActiveModal('tavern');
+                      openFacility('tavern');
                     }}
                     className="pixel-btn min-h-10 flex-1 text-xs font-bold"
                   >
