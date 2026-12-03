@@ -954,6 +954,7 @@ export function wallConnections(state: VillageState, x: number, y: number) {
 }
 
 export const STARTER_BLUEPRINTS: VillageBuildingId[] = [
+  'build_workshop',
   'campfire',
   'tribal_hall',
   'wandering_shaman',
@@ -1127,7 +1128,9 @@ export function buildingArtisanRequirement(buildingId: VillageBuildingId): { ski
   if (buildingId === 'log_palisade' || buildingId === 'tribe_shelter' || buildingId === 'expedition_barracks') {
     return { skill: 'wood_artisan', level: 2 };
   }
-  if (buildingId === 'build_workshop' || buildingId === 'shaman_tent') {
+  // The workshop cannot require training that is only offered inside itself.
+  if (buildingId === 'build_workshop') return { skill: 'wood_artisan', level: 0 };
+  if (buildingId === 'shaman_tent') {
     return { skill: 'wood_artisan', level: 3 };
   }
   if (buildingId === 'stone_smeltery') {
@@ -1150,10 +1153,12 @@ export function blueprintResearchCost(buildingId: VillageBuildingId): Stack[] {
   return def.cost.map(c => ({ itemId: c.itemId, count: Math.max(1, Math.ceil(c.count * 0.6)) }));
 }
 
-/** Facility menus that need a built structure before they open; shaman, tribal hall and the build workshop menu are always available. */
-export type LockableFacility = 'armory' | 'smokehouse' | 'tavern' | 'altar';
+/** Facility menus that need a built structure before they open; shaman and tribal hall are always available; initial construction uses the build toolbar. */
+export type LockableFacility = 'armory' | 'smokehouse' | 'tavern' | 'altar' | 'workshop' | 'cuisine';
 
 export const FACILITY_REQUIRED_BUILDINGS: Record<LockableFacility, VillageBuildingId[]> = {
+  workshop: ['build_workshop'],
+  cuisine: ['primitive_tavern'],
   armory: ['stone_smeltery', 'brazier'],
   smokehouse: ['smokehouse'],
   tavern: ['primitive_tavern'],

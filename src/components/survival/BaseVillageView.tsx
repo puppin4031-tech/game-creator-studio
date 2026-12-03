@@ -1,3 +1,4 @@
+import type { ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -83,6 +84,9 @@ interface Props {
   shamanLevel?: ShamanLevel;
   shamanClass?: ShamanClassId | null;
   affinityState?: AffinityState;
+  shamanHiddenQuests?: ShamanQuestRecord;
+  onAcceptJourney?: (id: string) => boolean;
+  onClaimJourney?: (id: string) => boolean;
   classResource?: number;
   onTriggerUltimate?: () => void;
   onSelectShamanClass?: (classId: ShamanClassId) => boolean;
@@ -234,7 +238,7 @@ export default function BaseVillageView({
   playerLevel = 1,
   shamanLevel = 1,
   shamanClass = 'NONE',
-  affinityState,
+  affinityState, shamanHiddenQuests, onAcceptJourney, onClaimJourney,
   classResource = 100,
   onTriggerUltimate,
   expeditionDistanceM = 0,
@@ -487,6 +491,7 @@ export default function BaseVillageView({
 
   // Unified single entry mapping for buildings
   const modalForBuilding = (buildingId: VillageBuildingId): FacilityModalKind => {
+    if (buildingId === 'campfire') return 'civ_tech';
     if (buildingId === 'build_workshop') return 'workshop';
     if (buildingId === 'stone_smeltery' || buildingId === 'brazier') return 'armory';
     if (buildingId === 'ancient_altar') return 'altar';
@@ -530,20 +535,21 @@ export default function BaseVillageView({
   };
 
   const openFacility = (modal: UnifiedFacilityModal) => {
+    if (modal === 'intent_crafting' && !isFacilityUnlocked(vState, intentCraftingTab === 'architecture' ? 'workshop' : 'armory', hasAltar)) { toast.info('해당 공방을 먼저 건축해 주세요.'); return; }
     if (isLockableFacility(modal) && !isFacilityUnlocked(vState, modal, hasAltar)) {
       toast.info(`🔒 ${facilityLockHint(modal)}`);
       return;
     }
     setActiveModal(modal);
   };
-  const lockedFacilities = (['armory', 'smokehouse', 'tavern', 'altar'] as const).filter(
+  const lockedFacilities = (['workshop', 'cuisine', 'armory', 'smokehouse', 'tavern', 'altar'] as const).filter(
     f => !isFacilityUnlocked(vState, f, hasAltar)
   );
 
   const handleOpenBuildingFacility = (placed: PlacedVillageBuilding) => {
     const modal = modalForBuilding(placed.buildingId);
     if (modal) {
-      setActiveModal(modal);
+      openFacility(modal);
       return;
     }
     setBuildingPopup(placed);
@@ -1261,7 +1267,7 @@ export default function BaseVillageView({
 
       {/* Facility Fullscreen Modals (Unified Single Entry Points) */}
       <ArchitectureWorkshopModal
-        open={activeModal === 'workshop'}
+        open={activeModal === 'workshop' && isFacilityUnlocked(vState, 'workshop', hasAltar)}
         onClose={() => setActiveModal(null)}
         village={vState}
         baseLevel={baseLevel}
@@ -1270,14 +1276,14 @@ export default function BaseVillageView({
         backpack={backpack}
         onResearchBlueprint={id => (onResearchBlueprint ? onResearchBlueprint(id) : false)}
         onConstructBuilding={onPlace}
-        onOpenShaman={() => setActiveModal('shaman')}
+        onTrainSkill={id => onTrainShamanSkill?.(id) ?? false}
         onOpenIntentCrafting={() => {
           setIntentCraftingTab('architecture');
           setActiveModal('intent_crafting');
         }}
       />
       <PrimitiveArmoryModal
-        open={activeModal === 'armory'}
+        open={activeModal === 'armory' && isFacilityUnlocked(vState, 'armory', hasAltar)}
         onClose={() => setActiveModal(null)}
         gear={gear}
         storage={storage}
@@ -1297,7 +1303,7 @@ export default function BaseVillageView({
         }}
       />
       <AncientAltarModal
-        open={activeModal === 'altar'}
+        open={activeModal === 'altar' && isFacilityUnlocked(vState, 'altar', hasAltar)}
         onClose={() => setActiveModal(null)}
         storage={storage}
         backpack={backpack}
@@ -1306,15 +1312,11 @@ export default function BaseVillageView({
       />
       <WanderingShamanModal
         open={activeModal === 'shaman'}
+        journey={{ civilizationTechs, affinityState, village: vState, crafted: questState?.stats.crafted ?? {}, kills: questState?.stats.kills ?? 0, shamanHiddenQuests }}
+        onAcceptJourney={onAcceptJourney}
+        onClaimJourney={onClaimJourney}
         onClose={() => setActiveModal(null)}
-        shamanSkills={vState.shamanSkills}
-        storage={storage}
-        backpack={backpack}
-        onTrainSkill={id => (onTrainShamanSkill ? onTrainShamanSkill(id) : false)}
-        onOpenWorkshop={() => setActiveModal('workshop')}
         onOpenShamanQuest={() => setActiveModal('shaman_quest')}
-        onOpenCivTech={() => setActiveModal('civ_tech')}
-        onOpenCuisine={() => setActiveModal('cuisine')}
         questState={questState}
         canClaimQuest={canClaimQuest}
         onClaimQuest={onClaimQuest}
@@ -1345,9 +1347,6 @@ export default function BaseVillageView({
           onPerformShamanRitual ? onPerformShamanRitual(targetLevel) : false
         }
         onOpenEvolutionModal={() => setActiveModal('shaman_evolution')}
-        onOpenSkillsModal={() => setActiveModal('shaman')}
-        onOpenWorkshop={() => setActiveModal('workshop')}
-        onOpenCivTech={() => setActiveModal('civ_tech')}
       />
       <ShamanEvolutionModal
         open={activeModal === 'shaman_evolution'}
@@ -1364,6 +1363,8 @@ export default function BaseVillageView({
       />
       <CivilizationTechModal
         open={activeModal === 'civ_tech'}
+        shamanSkills={vState.shamanSkills}
+        onTrainSkill={id => onTrainShamanSkill?.(id) ?? false}
         onClose={() => setActiveModal(null)}
         playerLevel={playerLevel}
         researchedTechs={civilizationTechs}
@@ -1372,10 +1373,10 @@ export default function BaseVillageView({
         onResearchTech={techId =>
           onResearchCivilizationTech ? onResearchCivilizationTech(techId) : false
         }
-        onOpenWorkshop={() => setActiveModal('workshop')}
+        onOpenWorkshop={() => openFacility('workshop')}
       />
       <ShamanCuisineModal
-        open={activeModal === 'cuisine'}
+        open={activeModal === 'cuisine' && isFacilityUnlocked(vState, 'cuisine', hasAltar)}
         onClose={() => setActiveModal(null)}
         storage={storage}
         backpack={backpack}
@@ -1388,7 +1389,8 @@ export default function BaseVillageView({
       <SmokehouseTavernModal
         open={activeModal === 'smokehouse' || activeModal === 'tavern' ? activeModal : null}
         onClose={() => setActiveModal(null)}
-        onSwitchTab={tab => setActiveModal(tab)}
+        onSwitchTab={tab => openFacility(tab)}
+        onOpenCuisine={() => openFacility('cuisine')}
         storage={storage}
         backpack={backpack}
         freshnessPct={freshnessPct}
@@ -1402,6 +1404,7 @@ export default function BaseVillageView({
         onEatDish={id => onEatDish?.(id)}
       />
       <TribalHallModal
+        onOpenCivTech={() => setActiveModal('civ_tech')}
         open={activeModal === 'tribal_hall'}
         onClose={() => setActiveModal(null)}
         tribe={tribe}
@@ -1420,7 +1423,7 @@ export default function BaseVillageView({
         }}
       />
       <IntentCraftingModal
-        open={activeModal === 'intent_crafting'}
+        open={activeModal === 'intent_crafting' && isFacilityUnlocked(vState, intentCraftingTab === 'architecture' ? 'workshop' : 'armory', hasAltar)}
         onClose={() => setActiveModal(null)}
         initialMode={intentCraftingTab}
         storage={storage}

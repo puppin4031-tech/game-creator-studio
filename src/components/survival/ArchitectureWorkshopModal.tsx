@@ -1,3 +1,5 @@
+import CraftTrainingPanel from './CraftTrainingPanel';
+import type { ShamanSkillId, ShamanSkillMap } from '@/lib/survival/village';
 import { useMemo, useState } from 'react';
 import { Hammer, Lock, ScrollText, Shield, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,6 +22,8 @@ import type { Stack } from '@/lib/survival/types';
 
 interface Props {
   open: boolean;
+  onTrainSkill: (id: ShamanSkillId) => boolean;
+  shamanSkills?: ShamanSkillMap;
   onClose: () => void;
   village: VillageState | undefined;
   baseLevel: 1 | 2 | 3;
@@ -36,7 +40,7 @@ const fmtCost = (cost: Stack[]) =>
   cost.map(c => `${ITEMS[c.itemId]?.name ?? c.itemId} ${c.count}`).join(' · ');
 
 export default function ArchitectureWorkshopModal({
-  open,
+  open, onTrainSkill, shamanSkills,
   onClose,
   village,
   baseLevel,
@@ -114,17 +118,7 @@ export default function ArchitectureWorkshopModal({
             🪨 석공 장인 Lv.{stoneLv}/3
           </span>
         </div>
-        {onOpenShaman && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onOpenShaman}
-            className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs"
-          >
-            🧙 주술사 천막에서 장인 수련
-          </Button>
-        )}
+
       </div>
 
       {/* AI Intent Architecture Banner */}
@@ -169,6 +163,7 @@ export default function ArchitectureWorkshopModal({
 
       {/* Blueprint & Construction List */}
       <div className="flex-1 space-y-2 overflow-y-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <CraftTrainingPanel group="artisan" shamanSkills={vState.shamanSkills} storage={storage} backpack={backpack} onTrainSkill={onTrainSkill} />
         {list.map(def => {
           const req = buildingArtisanRequirement(def.id);
           const artisanOk = isArtisanUnlocked(vState.shamanSkills, def.id);

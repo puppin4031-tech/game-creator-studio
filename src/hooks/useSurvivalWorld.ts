@@ -1,3 +1,4 @@
+import { acceptJourneyQuest, claimJourneyQuest, type ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
 // @refresh reset
 import { armorySuccessChance, armoryUpgradeCost, gearMult, upgradeCost, weaponAtkWithPlus, weaponAuraForPlus } from '@/lib/survival/upgrade';
 import { isWalkingPace } from '@/lib/survival/walkPace';
@@ -31,7 +32,7 @@ import { generateWorld, isNodeAvailable } from '@/lib/survival/world';
 import { getCustomMobVersion } from '@/lib/survival/customMobs';
 import { hireMercenary, mercActive, tribeHireCost, tribeTrainCost, tribeRatio, tribeInjured, settleUpkeep, upkeepDemand, hasEdibleFoodInStorage, escortReady, escortAmbushDamage, ESCORT_GATHER_MULT, TRIBE_INJURY_MS, TRIBE_TREAT_COST, UPKEEP_MS, type MercenaryContract, type TribeState } from '@/lib/survival/mercenaries';
 import { applyTribeWallDefense, DEFAULT_TRIBE_CLASS, getTribeClass, tribeCarryBonusKg, type TribeClassId } from '@/data/tribeClasses';
-import { blueprintResearchCost, canPlaceVillageBuilding, computeBuildingHarvestBubble, computeVillageBonuses, ensureVillageState, isArtisanUnlocked, isBlueprintResearched, moveVillageBuilding, placeVillageBuilding, placeCustomVillageBuilding, removeVillageBuilding, SHAMAN_SKILL_DEFS, shamanSkillLevel, VILLAGE_BUILDINGS, type ShamanSkillId, type VillageBuildingId, type VillageState } from '@/lib/survival/village';
+import { blueprintResearchCost, canPlaceVillageBuilding, computeBuildingHarvestBubble, computeVillageBonuses, ensureVillageState, isFacilityUnlocked, isArtisanUnlocked, isBlueprintResearched, moveVillageBuilding, placeVillageBuilding, placeCustomVillageBuilding, removeVillageBuilding, SHAMAN_SKILL_DEFS, shamanSkillLevel, VILLAGE_BUILDINGS, type ShamanSkillId, type VillageBuildingId, type VillageState } from '@/lib/survival/village';
 import type { BuildingMechanicTag, GearMechanicTag, PhysicalAttributes } from '@/lib/survival/intentCrafting';
 import {
   SHAMAN_CLASSES,
@@ -107,6 +108,7 @@ const EXPLORE_STEP_M = 20;
 const MAX_EXPLORED = 3000;
 
 export interface WorldSave extends WorldProgress {
+  shamanHiddenQuests?: ShamanQuestRecord;
   saveVersion?: number;
   lastActiveAt?: number;
   pos: LatLng;
@@ -2278,6 +2280,25 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     toast.success(`${it.name} 제작 완료!`, { description: it.durability !== undefined || r.result === 'arrow' || r.result === 'sling_stone' || (r.result as string) === 'javelin' ? '배낭에 담았어요' : '창고에 넣었어요' });
   }, []);
 
+  const acceptShamanJourney = useCallback((id: string): boolean => {
+    const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p)) { toast.warning('거점에서 주술사와 대화해 주세요.'); return false; }
+    const records = acceptJourneyQuest(p, id);
+    if (!records) return false;
+    setS({ ...p, shamanHiddenQuests: records, lastTickAt: Date.now() });
+    toast.success('주술사의 새로운 과제를 받았습니다.');
+    return true;
+  }, [setS]);
+  const claimShamanJourney = useCallback((id: string): boolean => {
+    const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p)) { toast.warning('보상은 정확한 위치가 확인된 거점에서 받을 수 있습니다.'); return false; }
+    const result = claimJourneyQuest(p, id);
+    if (!result) { toast.warning('과제를 받은 뒤 모든 조건을 완료해 주세요.'); return false; }
+    setS(gainXp({ ...p, shamanHiddenQuests: result.records, storage: addStacks(p.storage, result.reward.stacks), lastTickAt: Date.now() }, result.reward.xp));
+    toast.success('주술사 과제 완료! 보상 재료가 창고에 들어왔습니다.');
+    return true;
+  }, [setS]);
+
   const claimQuest = useCallback(() => {
     const p = ref.current;
     if (!enabledRef.current || !p.base || distanceM(p.pos, p.base) > BASE_LEVELS[p.base.level].radiusM) {
@@ -3446,10 +3467,11 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const researchVillageBlueprint = useCallback((buildingId: VillageBuildingId): boolean => {
     const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p) || !isFacilityUnlocked(ensureVillageState(p.village, !!p.altar), 'workshop', !!p.altar)) { toast.warning('해당 시설을 건축한 뒤 거점에서 이용해 주세요.'); return false; }
     if (!p.base) return false;
     const v = ensureVillageState(p.village, !!p.altar);
     if (!isArtisanUnlocked(v.shamanSkills, buildingId)) {
-      toast.warning('주술사 천막에서 필요한 장인 등급을 먼저 수련하세요');
+      toast.warning('건축공방에서 필요한 장인 등급을 먼저 수련하세요');
       return false;
     }
     if (isBlueprintResearched(v, buildingId)) return true;
@@ -3472,6 +3494,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const v = ensureVillageState(p.village, !!p.altar);
     const def = SHAMAN_SKILL_DEFS.find(s => s.id === skillId);
     if (!def) return false;
+    if (!enabledRef.current || !atMainBase(p) || (def.group === 'artisan' && !isFacilityUnlocked(v, 'workshop'))) { toast.warning('장인 수련은 건축공방을 지은 뒤 거점에서 이용해 주세요.'); return false; }
     const curLv = shamanSkillLevel(v.shamanSkills, skillId);
     if (curLv >= def.maxLevel) { toast('이미 최고 단계입니다'); return false; }
     const nextLv = curLv + 1;
@@ -3699,6 +3722,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const researchCivilizationTech = useCallback((techId: string): boolean => {
     const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p)) { toast.warning('문명 연구는 거점 모닥불에서 진행해 주세요.'); return false; }
     const tech = CIV_TECHS.find(t => t.id === techId);
     if (!tech) return false;
     const researched = p.civilizationTechs ?? ['tech_fire_gathering'];
@@ -3903,6 +3927,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const startSmokeBatch = useCallback((itemId: ItemId, count: number): boolean => {
     const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p) || !isFacilityUnlocked(ensureVillageState(p.village, !!p.altar), 'smokehouse', !!p.altar)) { toast.warning('해당 시설을 건축한 뒤 거점에서 이용해 주세요.'); return false; }
     const n = Math.max(1, Math.min(5, count));
     const pc = payCost(p, [{ itemId, count: n }]);
     const paid = pc ? { ...p, ...pc } : null;
@@ -3933,6 +3958,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const instantSmoke = useCallback((itemId: ItemId, kind: 'cooked' | 'dried'): boolean => {
     const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p) || !isFacilityUnlocked(ensureVillageState(p.village, !!p.altar), 'smokehouse', !!p.altar)) { toast.warning('해당 시설을 건축한 뒤 거점에서 이용해 주세요.'); return false; }
     const pc = payCost(p, [
       { itemId, count: 1 },
       { itemId: 'branch', count: 1 },
@@ -3991,6 +4017,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const cookTavernRecipe = useCallback((recipeId: string): boolean => {
     const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p) || !isFacilityUnlocked(ensureVillageState(p.village, !!p.altar), 'tavern', !!p.altar)) { toast.warning('해당 시설을 건축한 뒤 거점에서 이용해 주세요.'); return false; }
     const r = TAVERN_RECIPES.find(x => x.id === recipeId);
     if (!r) return false;
     const pc = payCost(p, r.ingredients);
@@ -4023,6 +4050,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const cookShamanDish = useCallback((recipeId: string): boolean => {
     const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p) || !isFacilityUnlocked(ensureVillageState(p.village, !!p.altar), 'cuisine', !!p.altar)) { toast.warning('해당 시설을 건축한 뒤 거점에서 이용해 주세요.'); return false; }
     const r = SHAMAN_CUISINE_RECIPES.find(x => x.id === recipeId);
     if (!r) return false;
     const pc = payCost(p, r.ingredients);
@@ -4242,7 +4270,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     return chosen;
   }, [saveKey, userId, setS, flushSave]);
 
-  return { codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
+  return { acceptShamanJourney, claimShamanJourney, codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
     modularSkills: s.modularSkills ?? defaultModularSkillsState(),
     fuseModularSkill,
     useModularSkill,

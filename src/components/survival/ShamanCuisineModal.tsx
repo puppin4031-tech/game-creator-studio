@@ -80,7 +80,7 @@ export default function ShamanCuisineModal({
   onCookDish,
   onClaimCooking,
 }: Props) {
-  const [tab, setTab] = useState<ShamanCuisineCategory>('tonic');
+  const [tab, setTab] = useState<ShamanCuisineCategory>('basic');
   const now = Date.now();
 
   if (!open) return null;
@@ -97,7 +97,7 @@ export default function ShamanCuisineModal({
   return (
     <div
       role="dialog"
-      aria-label="주술 수라간"
+      aria-label="원시주막 가마솥"
       className="fixed inset-0 z-[1100] flex flex-col bg-background font-pixel text-xs"
     >
       {/* Header */}
@@ -107,10 +107,10 @@ export default function ShamanCuisineModal({
           <div>
             <b className="text-sm flex items-center gap-1.5">
               <span>🧙</span>
-              <span>주술사의 요리비법 전수실 & 수라간</span>
+              <span>원시주막 · 가마솥 요리</span>
             </b>
             <p className="text-[10px] text-muted-foreground">
-              주술사에게 기초·일반·특별·보약 비법(자격)을 전수받고, 상점·사냥으로 획득한 조리법을 조리하세요
+              기초식 · 회복식 · 특별식 · 보약
             </p>
           </div>
         </div>
@@ -128,10 +128,10 @@ export default function ShamanCuisineModal({
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold flex items-center gap-1.5 text-primary">
             <span>📜</span>
-            <span>주술사 요리비법 전수 자격:</span>
+            <span>가마솥 요리 종류:</span>
           </span>
           <span className="text-[10px] text-muted-foreground">
-            * 주술사를 통해 자격을 습득해야 조리 가능 / 조리법은 상점·사냥에서 획득
+            창고 재료 우선 사용 · 부족분은 배낭에서 보충
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
@@ -224,7 +224,7 @@ export default function ShamanCuisineModal({
         <div className="border-b-2 border-primary/50 bg-primary/10 px-3 py-2 space-y-2">
           <p className="font-bold text-[11px] text-primary flex items-center gap-1.5">
             <span className="animate-spin text-sm">🍲</span>
-            <span>주술 가마솥 불길 활성화 (조리 진행 중):</span>
+            <span>주막 가마솥 불길 활성화 (조리 진행 중):</span>
           </p>
           <div className="space-y-1.5">
             {activeJobs.map(job => {
@@ -323,7 +323,7 @@ export default function ShamanCuisineModal({
                     : 'border-border/60 bg-card/50 opacity-90'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
                     <span className="text-2xl sm:text-3xl shrink-0 p-1 bg-accent/20 rounded border border-border">
                       {recipe.icon}

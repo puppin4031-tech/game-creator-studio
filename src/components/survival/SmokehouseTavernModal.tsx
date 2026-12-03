@@ -16,6 +16,7 @@ import CulinaryDishIcon, { isCustomCulinaryItem } from './CulinaryDishIcon';
 interface Props {
   open: 'smokehouse' | 'tavern' | null;
   onClose: () => void;
+  onOpenCuisine?: () => void;
   onSwitchTab: (tab: 'smokehouse' | 'tavern') => void;
   storage: Stack[];
   backpack: Stack[];
@@ -35,7 +36,7 @@ const fmtCost = (cost: Stack[]) =>
 
 export default function SmokehouseTavernModal({
   open,
-  onClose,
+  onClose, onOpenCuisine,
   onSwitchTab,
   storage,
   backpack,
@@ -106,6 +107,7 @@ export default function SmokehouseTavernModal({
         </button>
       </div>
 
+      {open === 'tavern' && onOpenCuisine && <div className="px-3 py-2 border-b border-border"><Button className="pixel-btn w-full min-h-11" onClick={onOpenCuisine}>가마솥 요리 · 특별식 · 보약</Button></div>}
       {/* Mode Switch Tabs */}
       <div className="grid grid-cols-2 gap-1 border-b border-border bg-background px-3 py-2">
         <Button

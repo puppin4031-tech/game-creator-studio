@@ -53,6 +53,7 @@ interface Props {
   onTreatTribe?: () => boolean;
   onToggleEscort?: () => void;
   onOpenExpedition?: () => void;
+  onOpenCivTech?: () => void;
   expeditionBusy?: boolean;
 }
 
@@ -125,7 +126,7 @@ export default function TribalHallModal({
   onTrainTribe,
   onTreatTribe,
   onToggleEscort,
-  onOpenExpedition,
+  onOpenExpedition, onOpenCivTech,
   expeditionBusy = false,
 }: Props) {
   const [tab, setTab] = useState<TabKey>('dialogue');
@@ -321,6 +322,7 @@ export default function TribalHallModal({
 
       {/* Main Tab Content */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {onOpenCivTech && <Button variant="outline" className="pixel-btn w-full min-h-11" onClick={onOpenCivTech}>모닥불 · 문명 테크</Button>}
         {/* Tab 1: Dialogue */}
         {tab === 'dialogue' && (
           <div className="space-y-3">

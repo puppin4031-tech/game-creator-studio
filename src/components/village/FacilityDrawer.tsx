@@ -1,5 +1,7 @@
+import { Button } from '@/components/ui/button';
 import React from 'react';
 import {
+  Lock,
   Flame,
   Hammer,
   Heart,
@@ -58,108 +60,26 @@ export default function FacilityDrawer({
   onTriggerNightSiege,
   lockedFacilities = [],
 }: FacilityDrawerProps) {
-  const lockBadge = (m: UnifiedFacilityModal) =>
-    lockedFacilities.includes(m) ? (
-      <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[9px] text-amber-200">🔒 미건축</span>
-    ) : null;
-  const lockCls = (m: UnifiedFacilityModal) => (lockedFacilities.includes(m) ? ' opacity-50 grayscale' : '');
   if (activeTab === 'facility') {
-    return (
-      <div className="space-y-2">
-        {/* Single Unified Entry Points for All Village Facilities */}
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" role="group" aria-label="거점 핵심 시설 바로가기">
-          <button
-            type="button"
-            onClick={() => onOpenModal('workshop')}
-            className="pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60"
-          >
-            <span className="text-base">🏗️</span>
-            <b className="text-[11px] text-amber-200">건축공방</b>
-            <span className="text-[9px] text-amber-400/70">설계도 연구</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenModal('armory')}
-            className={`relative pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('armory')}`}
-          >
-            <span className="text-base">⚒️</span>
-            <b className="text-[11px] text-amber-200">무기공방</b>
-            <span className="text-[9px] text-amber-400/70">장비 단조·강화</span>
-            {lockBadge('armory')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenModal('smokehouse')}
-            className={`pixel-btn relative flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('smokehouse')}`}
-          >
-            <span className="text-base">♨️</span>
-            <b className="text-[11px] text-amber-200">훈제보관</b>
-            <span className="text-[9px] text-amber-400/70">부패 방지·육포</span>
-            {spoiledCount > 0 && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-lime-400" />
-            )}
-            {lockBadge('smokehouse')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenModal('tavern')}
-            className={`relative pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('tavern')}`}
-          >
-            <span className="text-base">🍖</span>
-            <b className="text-[11px] text-amber-200">원시주막</b>
-            <span className="text-[9px] text-amber-400/70">전투 버프 요리</span>
-            {lockBadge('tavern')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenModal('altar')}
-            className={`relative pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60${lockCls('altar')}`}
-          >
-            <span className="text-base">🗿</span>
-            <b className="text-[11px] text-amber-200">고대제단</b>
-            <span className="text-[9px] text-amber-400/70">고대 발명·각성</span>
-            {lockBadge('altar')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenModal('shaman')}
-            className="pixel-btn relative flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60"
-          >
-            <span className="text-base">🧙</span>
-            <b className="text-[11px] text-amber-200">주술사 성소</b>
-            <span className="text-[9px] text-amber-400/70">의식·언어·승급</span>
-            {questAlert && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenModal('tribal_hall')}
-            className="pixel-btn flex flex-col items-center justify-center rounded border border-[#4a3322] bg-[#140e0a] p-2 hover:border-amber-500/60"
-          >
-            <span className="text-base">🏛️</span>
-            <b className="text-[11px] text-amber-200">부족회관</b>
-            <span className="text-[9px] text-amber-400/70">부족 영입·훈련</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenModal('intent_crafting', 'architecture')}
-            className="pixel-btn flex flex-col items-center justify-center rounded border border-amber-500/50 bg-amber-950/30 p-2 hover:bg-amber-900/40"
-          >
-            <span className="text-base">✨</span>
-            <b className="text-[11px] text-amber-300">AI 맞춤 공방</b>
-            <span className="text-[9px] text-amber-200/80">건축 설계·제련</span>
-          </button>
-        </div>
-      </div>
-    );
+    const facilities: { id: UnifiedFacilityModal; title: string; sub: string }[] = [
+      { id: 'shaman', title: '주술사', sub: '승급 · 퀘스트' },
+      { id: 'civ_tech', title: '모닥불', sub: '문명 테크 · 제작술' },
+      { id: 'tribal_hall', title: '부족회관', sub: '영입 · 훈련' },
+      { id: 'workshop', title: '건축공방', sub: '설계 · 장인 수련' },
+      { id: 'armory', title: '무기공방', sub: '장비 · 강화' },
+      { id: 'smokehouse', title: '훈제소', sub: '훈연 · 보관' },
+      { id: 'tavern', title: '원시주막', sub: '음식 · 가마솥' },
+      { id: 'altar', title: '고대제단', sub: '발명 · 각성' },
+    ];
+    return <div className="grid grid-cols-3 gap-2" role="group" aria-label="거점 핵심 시설 바로가기">
+      {facilities.map(f => {
+        const locked = lockedFacilities.includes(f.id);
+        return <Button key={f.id} variant="outline" onClick={() => onOpenModal(f.id)} className={`pixel-btn relative h-auto min-h-16 py-2 px-1 flex-col gap-1 whitespace-normal bg-card text-card-foreground ${locked ? 'opacity-60' : ''}`}>
+          <b className="text-xs">{f.title}</b>
+          <span className="text-[10px] text-muted-foreground flex items-center gap-1">{locked ? <><Lock className="h-3 w-3" />미건축</> : f.sub}</span>
+        </Button>;
+      })}
+    </div>;
   }
 
   if (activeTab === 'tribe') {

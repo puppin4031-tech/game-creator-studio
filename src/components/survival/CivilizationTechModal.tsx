@@ -1,3 +1,5 @@
+import CraftTrainingPanel from './CraftTrainingPanel';
+import type { ShamanSkillId, ShamanSkillMap } from '@/lib/survival/village';
 import { useMemo, useState } from 'react';
 import {
   Check,
@@ -30,6 +32,8 @@ import {
 
 interface Props {
   open: boolean;
+  onTrainSkill: (id: ShamanSkillId) => boolean;
+  shamanSkills?: ShamanSkillMap;
   onClose: () => void;
   playerLevel: number;
   researchedTechs: string[];
@@ -40,7 +44,7 @@ interface Props {
 }
 
 export default function CivilizationTechModal({
-  open,
+  open, onTrainSkill, shamanSkills,
   onClose,
   playerLevel,
   researchedTechs,
@@ -203,6 +207,7 @@ export default function CivilizationTechModal({
 
       {/* Tech Tree List */}
       <div className="flex-1 space-y-3 overflow-y-auto p-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <CraftTrainingPanel group="craft" shamanSkills={shamanSkills} storage={storage} backpack={backpack} onTrainSkill={onTrainSkill} />
         {eraTechs.map((tech, idx) => {
           const status = checkCivTechStatus(tech, playerLevel, researchedTechs, storage, backpack);
           const isResearched = status.isUnlocked;

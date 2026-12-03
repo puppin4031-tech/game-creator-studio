@@ -153,3 +153,8 @@
 - [ ] Reuse tag-game ChatDrawer (team/global channels, unread badge, ID dedupe) over the existing ~1km presence room: 근처(셀) / 전체 채널.
 - [ ] Guards: login required, rate limit, length cap, report/block; no exact positions in messages.
 - [ ] Wire remaining pet abilities (bleed, walkKmh, regen done) into combat/GPS/backpack effects
+
+## Current — 시설 역할 분리와 주술사 히든 퀘스트
+- [x] 주술사 승급·퀘스트 전용 화면 및 모닥불 문명·제작술/건설 후 공방 장인 수련/주막 가마솥 분리
+- [x] 문명 연속 과제 4종·기운 히든 과제 4종, 실제 연구·건설·제작·사냥 조건 및 일회 보상·저장
+- [x] 16개 규칙 테스트 통과; 비회원 GPS 주입 384px에서 공방 잠금·문명 연구·히든 수락/약초3 지급·재입장 복원·공방/주막 건설 해금·요리 지급 확인, 320px 화면 확인, 실행 오류 없음 (현장 GPS·회원 교차기기 미검증)

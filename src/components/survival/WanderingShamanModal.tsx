@@ -1,12 +1,8 @@
-import { useMemo, useState } from 'react';
-import { Check, ListChecks, Sparkles, X } from 'lucide-react';
+import ShamanJourneyPanel from './ShamanJourneyPanel';
+import type { ShamanJourney } from '@/lib/survival/shamanHiddenQuests';
+import { useState } from 'react';
+import { ListChecks, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  SHAMAN_SKILL_DEFS,
-  shamanSkillLevel,
-  type ShamanSkillId,
-  type ShamanSkillMap,
-} from '@/lib/survival/village';
 import {
   currentQuest,
   LANGUAGE_QUEST,
@@ -14,22 +10,15 @@ import {
   questReady,
   type QuestState,
 } from '@/lib/survival/quests';
-import { ITEMS } from '@/lib/survival/items';
-import { addStacks, hasAll } from '@/lib/survival/inventory';
-import type { Stack } from '@/lib/survival/types';
 import shamanImg from '@/assets/survival/npc-shaman.png';
 
 interface Props {
   open: boolean;
+  journey: ShamanJourney;
+  onAcceptJourney?: (id: string) => boolean;
+  onClaimJourney?: (id: string) => boolean;
   onClose: () => void;
-  shamanSkills: ShamanSkillMap | undefined;
-  storage: Stack[];
-  backpack: Stack[];
-  onTrainSkill: (skillId: ShamanSkillId) => boolean;
-  onOpenWorkshop?: () => void;
   onOpenShamanQuest?: () => void;
-  onOpenCivTech?: () => void;
-  onOpenCuisine?: () => void;
   questState?: QuestState;
   canClaimQuest?: boolean;
   onClaimQuest?: () => void;
@@ -43,20 +32,10 @@ interface Props {
   onReplayTutorial?: () => void;
 }
 
-const fmtCost = (cost: Stack[]) =>
-  cost.map(c => `${ITEMS[c.itemId]?.name ?? c.itemId} ${c.count}`).join(' · ');
-
 export default function WanderingShamanModal({
-  open,
+  open, journey, onAcceptJourney, onClaimJourney,
   onClose,
-  shamanSkills,
-  storage,
-  backpack,
-  onTrainSkill,
-  onOpenWorkshop,
   onOpenShamanQuest,
-  onOpenCivTech,
-  onOpenCuisine,
   questState,
   canClaimQuest,
   onClaimQuest,
@@ -69,13 +48,10 @@ export default function WanderingShamanModal({
   onOpenObjectives,
   onReplayTutorial,
 }: Props) {
-  const [tab, setTab] = useState<'quests' | 'skills'>('quests');
-  const owned = useMemo(() => addStacks(storage, backpack), [storage, backpack]);
+  const [tab, setTab] = useState<'quests' | 'journey'>('quests');
 
   if (!open) return null;
 
-  const craftSkills = SHAMAN_SKILL_DEFS.filter(s => s.group === 'craft');
-  const artisanSkills = SHAMAN_SKILL_DEFS.filter(s => s.group === 'artisan');
   const activeQuest = questState ? currentQuest(questState) : null;
   const activeProg = activeQuest && questState ? activeQuest.progress(questState) : null;
   const readyToClaim = questState ? questReady(questState) : false;
@@ -85,98 +61,6 @@ export default function WanderingShamanModal({
     questState &&
     (shamanQuestAcceptedIndex === undefined || shamanQuestAcceptedIndex >= questState.questIndex);
 
-  const renderSkillCard = (def: (typeof SHAMAN_SKILL_DEFS)[number]) => {
-    const lv = shamanSkillLevel(shamanSkills, def.id);
-    const isMax = lv >= def.maxLevel;
-    const nextLv = lv + 1;
-    const cost = isMax ? null : def.costForLevel(nextLv);
-    const canAfford = cost ? hasAll(owned, cost) : false;
-
-    return (
-      <div
-        key={def.id}
-        data-shaman-skill={def.id}
-        data-skill-level={lv}
-        className="pixel-frame space-y-2 bg-card p-2.5"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center border-2 border-foreground bg-background text-lg">
-              {def.icon}
-            </span>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <b className="text-sm">{def.name}</b>
-                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-                  Lv.{lv} / {def.maxLevel}
-                </span>
-              </div>
-              <p className="text-[11px] text-muted-foreground">{def.desc}</p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            disabled={isMax || !canAfford}
-            onClick={() => onTrainSkill(def.id)}
-            className="pixel-btn h-auto min-h-0 shrink-0 gap-1 py-1.5 px-2.5 text-xs"
-          >
-            <Sparkles className="!h-4 !w-4" />
-            {isMax ? '수련 완성' : `Lv.${nextLv} 수련`}
-          </Button>
-        </div>
-
-        {/* Step Nodes Tree Bar */}
-        <div className="flex items-center gap-1">
-          {Array.from({ length: def.maxLevel }, (_, idx) => {
-            const stepLv = idx + 1;
-            const unlocked = lv >= stepLv;
-            const currentNext = stepLv === nextLv;
-            return (
-              <div
-                key={stepLv}
-                className={`flex flex-1 items-center justify-center gap-0.5 border py-1 text-[10px] font-bold ${
-                  unlocked
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : currentNext
-                      ? 'border-accent bg-accent/20 text-foreground'
-                      : 'border-border bg-background text-muted-foreground opacity-60'
-                }`}
-              >
-                {unlocked && <Check className="!h-3 !w-3" />}
-                Lv.{stepLv}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Unlocks per tier */}
-        <ul className="space-y-0.5 border-l-2 border-primary pl-2 text-[11px]">
-          {def.unlocksSummary.map((line, idx) => {
-            const unlocked = lv >= idx + 1;
-            return (
-              <li
-                key={idx}
-                className={unlocked ? 'font-bold text-primary' : 'text-muted-foreground'}
-              >
-                {unlocked ? '✓ ' : '· '}
-                {line}
-              </li>
-            );
-          })}
-        </ul>
-
-        {!isMax && cost && (
-          <div className="flex items-center justify-between border-t border-border pt-1.5 text-[11px]">
-            <span>
-              공양 재료: <b className={canAfford ? 'text-foreground' : 'text-destructive'}>{fmtCost(cost)}</b>
-            </span>
-            <span className="text-[10px] text-muted-foreground">창고·배낭 합산 차감</span>
-          </div>
-        )}
-      </div>
-    );
-  };
 
   return (
     <div
@@ -189,9 +73,9 @@ export default function WanderingShamanModal({
         <div className="flex items-center gap-2">
           <img src={shamanImg} alt="" className="pixelated h-7 w-7 object-contain" />
           <div>
-            <b className="text-sm">🧙 떠돌이 주술사 천막 · 생존 목표 & 장인 수련</b>
+            <b className="text-sm">떠돌이 주술사</b>
             <p className="text-[10px] text-muted-foreground">
-              주술사가 부여하는 생존 과제를 수행하고 원시 기술·언어를 깨우치세요
+              승급 · 생존 과제 · 기운의 메아리
             </p>
           </div>
         </div>
@@ -228,49 +112,18 @@ export default function WanderingShamanModal({
       </div>
 
       {/* Shaman Quick Action Shortcuts Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 border-b-2 border-border bg-card/60 px-3 py-2">
+      <div className="flex gap-1.5 border-b-2 border-border bg-card/60 px-3 py-2">
         {onOpenShamanQuest && (
           <Button
             type="button"
             size="sm"
             onClick={onOpenShamanQuest}
-            className="pixel-btn h-auto min-h-0 bg-primary hover:bg-primary/90 text-primary-foreground py-1.5 px-1.5 text-[11px] sm:text-xs font-bold truncate leading-tight shadow-sm"
+            className="pixel-btn min-h-11 h-auto w-full bg-primary hover:bg-primary/90 text-primary-foreground py-1.5 px-1.5 text-[11px] sm:text-xs font-bold whitespace-normal leading-tight shadow-sm"
           >
-            🔥 5단계 승급
+            주술사 승급
           </Button>
         )}
-        {onOpenCuisine && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={onOpenCuisine}
-            className="pixel-btn h-auto min-h-0 bg-amber-600 hover:bg-amber-700 text-white py-1.5 px-1.5 text-[11px] sm:text-xs font-bold truncate leading-tight shadow-sm"
-          >
-            🍲 주술 수라간
-          </Button>
-        )}
-        {onOpenCivTech && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onOpenCivTech}
-            className="pixel-btn h-auto min-h-0 py-1.5 px-1.5 text-[11px] sm:text-xs font-bold text-amber-500 border-amber-500/50 truncate leading-tight"
-          >
-            🏛️ 문명 테크
-          </Button>
-        )}
-        {onOpenWorkshop && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onOpenWorkshop}
-            className="pixel-btn h-auto min-h-0 py-1.5 px-1.5 text-[11px] sm:text-xs font-bold truncate leading-tight"
-          >
-            🪓 건축 공방
-          </Button>
-        )}
+
       </div>
 
       {/* Mode Tabs */}
@@ -280,18 +133,18 @@ export default function WanderingShamanModal({
           size="sm"
           variant={tab === 'quests' ? 'default' : 'outline'}
           onClick={() => setTab('quests')}
-          className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs font-bold"
+          className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs font-bold whitespace-normal min-h-11"
         >
-          📜 주술사 퀘스트 · 언어 학습
+          생존 · 언어 과제
         </Button>
         <Button
           type="button"
           size="sm"
-          variant={tab === 'skills' ? 'default' : 'outline'}
-          onClick={() => setTab('skills')}
-          className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs font-bold"
+          variant={tab === 'journey' ? 'default' : 'outline'}
+          onClick={() => setTab('journey')}
+          className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs font-bold whitespace-normal min-h-11"
         >
-          🔨 장인 · 원시 제작술 수련
+          문명 · 히든 퀘스트
         </Button>
       </div>
 
@@ -351,7 +204,7 @@ export default function WanderingShamanModal({
                   </span>
                 </div>
                 <p className="pixel-box bg-background p-2 text-xs">"{activeQuest.shamanQuote}"</p>
-                <p className="text-xs font-bold">▶ 목표: {activeQuest.hint}</p>
+                <p className="text-xs font-bold whitespace-normal min-h-11">▶ 목표: {activeQuest.hint}</p>
                 <div className="h-2 overflow-hidden rounded-sm bg-muted">
                   <div
                     className="h-full bg-primary"
@@ -372,7 +225,7 @@ export default function WanderingShamanModal({
                     type="button"
                     disabled={!readyToClaim || !canClaimQuest}
                     onClick={() => onClaimQuest?.()}
-                    className="pixel-btn min-h-10 flex-1 text-xs font-bold"
+                    className="pixel-btn min-h-10 flex-1 text-xs font-bold whitespace-normal min-h-11"
                   >
                     {readyToClaim
                       ? '🧙 주술사에게 완료 보고 · 보상 받기'
@@ -406,41 +259,12 @@ export default function WanderingShamanModal({
               </div>
             )}
 
-            {/* Quick view of Artisan & Craft Skills below */}
-            <div className="pixel-box flex items-center justify-between bg-card p-2.5">
-              <span>장인 스킬(나무·석공) 및 제작술(무두질·목공·제련)도 수련할 수 있습니다.</span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setTab('skills')}
-                className="pixel-btn h-auto min-h-0 py-1 px-2 text-xs"
-              >
-                기술 트리 열기
-              </Button>
-            </div>
+
           </div>
         )}
 
-        {tab === 'skills' && (
-          <>
-            <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <b className="text-sm">🔨 장인 해금 트리 (Lv.1 → Lv.3 · 건축 공방 연동)</b>
-                <span className="text-[10px] text-primary">상위 건축물·화강암/대리석 성벽 해금</span>
-              </div>
-              <div className="space-y-2">{artisanSkills.map(renderSkillCard)}</div>
-            </section>
+        {tab === 'journey' && <ShamanJourneyPanel journey={journey} onAccept={onAcceptJourney} onClaim={onClaimJourney} />}
 
-            <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <b className="text-sm">📜 원시 제작술 수련 트리 (Lv.1 → Lv.5 · 레시피 해금)</b>
-                <span className="text-[10px] text-primary">무두질 · 목공술 · 석공/제련술</span>
-              </div>
-              <div className="space-y-2">{craftSkills.map(renderSkillCard)}</div>
-            </section>
-          </>
-        )}
       </div>
     </div>
   );
