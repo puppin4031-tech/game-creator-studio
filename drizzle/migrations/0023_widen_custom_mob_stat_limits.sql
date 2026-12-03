@@ -1,0 +1,2 @@
+ALTER TABLE public.survival_custom_mobs DROP CONSTRAINT survival_custom_mobs_atk_check, DROP CONSTRAINT survival_custom_mobs_hp_check, DROP CONSTRAINT survival_custom_mobs_xp_check;
+ALTER TABLE public.survival_custom_mobs ADD CONSTRAINT survival_custom_mobs_atk_check CHECK (atk BETWEEN 0 AND 9999), ADD CONSTRAINT survival_custom_mobs_hp_check CHECK (hp BETWEEN 1 AND 99999), ADD CONSTRAINT survival_custom_mobs_xp_check CHECK (xp BETWEEN 0 AND 99999);

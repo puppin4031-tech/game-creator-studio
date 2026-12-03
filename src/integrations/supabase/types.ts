@@ -21,20 +21,21 @@ export type Database = {
           created_at: string
           id: string
           level_required: number
-          required_materials: Json
+          required_materials: NonNullable<Json>
           result_description: string | null
           result_item_icon: string
           result_item_name: string
           result_item_type: string
           xp_reward: number
         }
+        ComputedFields: never
         Insert: {
           bonus_type?: string | null
           bonus_value?: number | null
           created_at?: string
           id?: string
           level_required?: number
-          required_materials?: Json
+          required_materials?: NonNullable<Json>
           result_description?: string | null
           result_item_icon?: string
           result_item_name: string
@@ -47,7 +48,7 @@ export type Database = {
           created_at?: string
           id?: string
           level_required?: number
-          required_materials?: Json
+          required_materials?: NonNullable<Json>
           result_description?: string | null
           result_item_icon?: string
           result_item_name?: string
@@ -65,6 +66,7 @@ export type Database = {
           spot_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -104,6 +106,7 @@ export type Database = {
           rarity: string
           respawn_seconds: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -149,6 +152,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           creator_id: string
@@ -206,6 +210,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_region?: string | null
           created_at?: string
@@ -249,6 +254,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           bounds_east: number
           bounds_north: number
@@ -285,6 +291,7 @@ export type Database = {
           spot_id: string
           theme_element_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           creator_id: string
@@ -341,6 +348,7 @@ export type Database = {
           quest_id: string | null
           theme_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bounds_east?: number | null
           bounds_north?: number | null
@@ -403,6 +411,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_reply?: string | null
           category?: string
@@ -434,6 +443,7 @@ export type Database = {
           message: string
           status_code: number
         }
+        ComputedFields: never
         Insert: {
           blocked_at?: string
           id: string
@@ -454,6 +464,7 @@ export type Database = {
           request_count: number
           usage_date: string
         }
+        ComputedFields: never
         Insert: {
           client_hash: string
           request_count?: number
@@ -471,6 +482,7 @@ export type Database = {
           client_hash: string
           last_requested_at: string
         }
+        ComputedFields: never
         Insert: {
           client_hash: string
           last_requested_at?: string
@@ -494,6 +506,7 @@ export type Database = {
           updated_by: string | null
           xp: number
         }
+        ComputedFields: never
         Insert: {
           atk?: number
           hp?: number
@@ -533,6 +546,7 @@ export type Database = {
           updated_by: string | null
           weight: number
         }
+        ComputedFields: never
         Insert: {
           hatch_meters?: number
           hatch_mode?: string
@@ -574,6 +588,7 @@ export type Database = {
           walk_claims: number
           walk_mark: number
         }
+        ComputedFields: never
         Insert: {
           bonus?: number
           day_key: string
@@ -617,6 +632,7 @@ export type Database = {
           updated_by: string | null
           weight: number
         }
+        ComputedFields: never
         Insert: {
           category?: string
           description?: string
@@ -645,17 +661,18 @@ export type Database = {
       }
       survival_saves: {
         Row: {
-          payload: Json
+          payload: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          payload: Json
+          payload: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
-          payload?: Json
+          payload?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -672,6 +689,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           character_key?: string
@@ -705,6 +723,7 @@ export type Database = {
           vassal_id: string
           vassal_name: string
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string | null
           count?: number
@@ -736,6 +755,7 @@ export type Database = {
           vassal_id: string
           vassal_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           last_tribute_on?: string | null
@@ -763,6 +783,7 @@ export type Database = {
           room_id: string
           sender_nickname: string
         }
+        ComputedFields: never
         Insert: {
           channel?: string
           created_at?: string
@@ -802,6 +823,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_caught?: boolean
@@ -851,6 +873,7 @@ export type Database = {
           timer_seconds: number
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           game_mode?: string
@@ -894,6 +917,7 @@ export type Database = {
           theme_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           content?: Json | null
           created_at?: string
@@ -940,6 +964,7 @@ export type Database = {
           name: string
           thumbnail_url: string | null
         }
+        ComputedFields: never
         Insert: {
           category: Database["public"]["Enums"]["theme_category"]
           color_primary?: string | null
@@ -982,6 +1007,7 @@ export type Database = {
           room_id: string
           treasure_subtype: string | null
         }
+        ComputedFields: never
         Insert: {
           challenge_type?: string
           created_at?: string
@@ -1044,6 +1070,7 @@ export type Database = {
           spot_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           acquired_at?: string
           id?: string
@@ -1084,6 +1111,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_xp?: number
@@ -1122,7 +1150,7 @@ export type Database = {
         Returns: boolean
       }
       claim_survival_tributes: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           count: number
           item_id: string
@@ -1165,7 +1193,7 @@ export type Database = {
       }
       is_tag_room_member: { Args: { _room: string }; Returns: boolean }
       is_tag_room_owner: { Args: { _room: string }; Returns: boolean }
-      pay_survival_tribute: { Args: never; Returns: Json }
+      pay_survival_tribute: { Args: Record<PropertyKey, never>; Returns: Json }
       survival_invention_credit_action: {
         Args: { p_action: string; p_token?: string; p_user: string }
         Returns: Json

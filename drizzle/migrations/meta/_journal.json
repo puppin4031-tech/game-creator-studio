@@ -162,6 +162,13 @@
       "when": 1795615955700,
       "tag": "0022_allow_sprite_scale_fps",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796336418206,
+      "tag": "0023_widen_custom_mob_stat_limits",
+      "breakpoints": true
     }
   ]
 }

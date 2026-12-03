@@ -72,8 +72,8 @@ function MobForm() {
     <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
       <div className="space-y-1"><Label>ID (영문·숫자)</Label><Input value={f.mob_id} onChange={e => setF({ ...f, mob_id: e.target.value })} placeholder="ice_bear" /></div>
       <div className="space-y-1"><Label>이름</Label><Input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="빙하 곰" /></div>
-      <div className="space-y-1"><Label>체력 (1~500)</Label><Input type="number" value={f.hp} onChange={num('hp')} /></div>
-      <div className="space-y-1"><Label>공격력 (0~50)</Label><Input type="number" value={f.atk} onChange={num('atk')} /></div>
+      <div className="space-y-1"><Label>체력 (1~99999)</Label><Input type="number" value={f.hp} onChange={num('hp')} /></div>
+      <div className="space-y-1"><Label>공격력 (0~9999)</Label><Input type="number" value={f.atk} onChange={num('atk')} /></div>
       <div className="space-y-1"><Label>경험치</Label><Input type="number" value={f.xp} onChange={num('xp')} /></div>
       <div className="space-y-1"><Label>등장 비중 (0~10)</Label><Input type="number" step="0.1" value={f.spawn_weight} onChange={num('spawn_weight')} /></div>
       <div className="space-y-1 sm:col-span-2"><Label>성향</Label>
