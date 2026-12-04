@@ -193,6 +193,15 @@ export default function SkillSettingsModal({
           </div>
 
           {/* Skill Cards Grid */}
+          {Object.keys(unlocked).length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#44382c] bg-[#24201d] p-4 text-center">
+              <span className="text-3xl">📜</span>
+              <b className="text-xs text-amber-300">아직 배운 스킬이 없습니다</b>
+              <p className="text-[11px] leading-relaxed text-stone-400">
+                생존 퀘스트를 완료하면 <b>내려찍기 · 돌팔매질 · 웅크려 막기 · 원시 함성</b>을 차례대로 습득하고 장착할 수 있습니다!
+              </p>
+            </div>
+          ) : (
           <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 pr-1">
             {Object.keys(unlocked)
               .filter(skillId => {
@@ -256,6 +265,7 @@ export default function SkillSettingsModal({
                 );
               })}
           </div>
+          )}
         </div>
       </div>
     </div>

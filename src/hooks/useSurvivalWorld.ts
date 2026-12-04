@@ -74,13 +74,15 @@ import {
   getSkillDisplayName,
   getSkillDisplayIcon,
   getSkillCooldownMs,
+  getSkillVfxMeta,
+  type UnifiedSkillVfxKind,
 } from '@/data/modularSkills';
 import { settleFoodSpoilage, SMOKE_CURING_MS, TAVERN_RECIPES, SHAMAN_CUISINE_RECIPES, type SmokehouseBatch, type ActiveFoodBuff, type CookingJob, type ShamanDishDef } from '@/lib/survival/culinary';
 import { computeExpeditionLevel, detectExpeditionPins, type RadarPin } from '@/lib/survival/radar';
 import { addStacks, countOf, hasAll, removeStacks, splitDeathDrop, splitByCapacity, stackWeight, transferStack, validStackCount } from '@/lib/survival/inventory';
 import { addExperience, dayPhase, xpToNext } from '@/lib/survival/progression';
 import { claimWorldQuest, freshProgress, type WorldProgress } from '@/lib/survival/worldProgress';
-import { currentQuest, LANGUAGE_QUEST, languageQuestProgress, questReady, type QuestState } from '@/lib/survival/quests';
+import { currentQuest, LANGUAGE_QUEST, languageQuestProgress, QUESTS, questReady, type QuestState } from '@/lib/survival/quests';
 import { checkInspiration, isRecipeUnlocked, prerequisitesMet, readSkillBook, techById, type TechDef } from '@/lib/survival/tech';
 import { giantHeartHpBonus, ironSkinDef, primalStrikeMult, longReachBonus, techLevel, wildVitalityRegenBonus } from '@/lib/survival/techLevels';
 import { SANCTUARY_RADIUS_M, SANCTUARY_REGEN_PER_TICK, LANDMARK_INFO, SHAMAN_BLESS_XP, SHAMAN_RUMORS, SHAMAN_TIPS, TRADER_STOCK, canClaimLandmark, landmarkReward, recordLandmarkClaim, sellPrice, type Landmark, type LandmarkClaims } from '@/lib/survival/landmarks';
@@ -527,20 +529,53 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
   const defaultMod = defaultModularSkillsState();
   if (p.modularSkills && typeof p.modularSkills === 'object') {
     const rawMod = p.modularSkills as Partial<ModularSkillsSaveState>;
-    const unlocked = { ...defaultMod.unlockedSkills, ...(rawMod.unlockedSkills ?? {}) };
-    const equipped = Array.isArray(rawMod.equippedSkillIds) && rawMod.equippedSkillIds.length > 0
-      ? rawMod.equippedSkillIds
-      : defaultMod.equippedSkillIds;
-    const slots: [string | null, string | null, string | null] = Array.isArray(rawMod.equippedSkillSlots) && rawMod.equippedSkillSlots.length === 3
-      ? [rawMod.equippedSkillSlots[0] ?? null, rawMod.equippedSkillSlots[1] ?? null, rawMod.equippedSkillSlots[2] ?? null]
-      : [equipped[0] ?? null, equipped[1] ?? null, equipped[2] ?? null];
+    const unlocked: Record<string, PlayerModularSkill> = { ...(rawMod.unlockedSkills ?? {}) };
+
+    // Ensure players who already completed quests that grant starter skills receive them
+    const qIdx = merged.questIndex ?? 0;
+    for (let i = 0; i < Math.min(qIdx, QUESTS.length); i++) {
+      const rewardSkill = QUESTS[i]?.reward?.unlockSkillId;
+      if (rewardSkill && !unlocked[rewardSkill]) {
+        unlocked[rewardSkill] = defaultPlayerSkill(rewardSkill);
+      }
+    }
+
+    const rawSlots = Array.isArray(rawMod.equippedSkillSlots) && rawMod.equippedSkillSlots.length === 3
+      ? rawMod.equippedSkillSlots
+      : [
+          rawMod.equippedSkillIds?.[0] ?? null,
+          rawMod.equippedSkillIds?.[1] ?? null,
+          rawMod.equippedSkillIds?.[2] ?? null,
+        ];
+    const slots: [string | null, string | null, string | null] = [
+      rawSlots[0] && unlocked[rawSlots[0]] ? rawSlots[0] : null,
+      rawSlots[1] && unlocked[rawSlots[1]] ? rawSlots[1] : null,
+      rawSlots[2] && unlocked[rawSlots[2]] ? rawSlots[2] : null,
+    ];
+    const equipped = slots.filter((id): id is string => Boolean(id));
     merged.modularSkills = {
       unlockedSkills: unlocked,
       equippedSkillIds: equipped,
       equippedSkillSlots: slots,
     };
   } else {
-    merged.modularSkills = defaultMod;
+    // Brand-new save: start with 0 skills; earn base actions through quests
+    const unlocked: Record<string, PlayerModularSkill> = {};
+    const slots: [string | null, string | null, string | null] = [null, null, null];
+    const qIdx = merged.questIndex ?? 0;
+    for (let i = 0; i < Math.min(qIdx, QUESTS.length); i++) {
+      const rewardSkill = QUESTS[i]?.reward?.unlockSkillId;
+      if (rewardSkill && !unlocked[rewardSkill]) {
+        unlocked[rewardSkill] = defaultPlayerSkill(rewardSkill);
+        const emptyIdx = slots.indexOf(null);
+        if (emptyIdx !== -1) slots[emptyIdx] = rewardSkill;
+      }
+    }
+    merged.modularSkills = {
+      unlockedSkills: unlocked,
+      equippedSkillIds: slots.filter((id): id is string => Boolean(id)),
+      equippedSkillSlots: slots,
+    };
   }
 
   merged.codex = syncCodexStateWithSave(merged);
@@ -2414,13 +2449,69 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       toast.warning('보상은 GPS 신호가 정확한 거점 안에서 받을 수 있습니다.');
       return;
     }
-    const next = claimWorldQuest(p);
+    const completedQuest = QUESTS[p.questIndex] ?? null;
+    let next = claimWorldQuest(p);
     if (next === p) return;
+
+    const unlockId = completedQuest?.reward?.unlockSkillId;
+    if (unlockId && BASE_ACTIONS[unlockId]) {
+      const curMod = next.modularSkills ?? defaultModularSkillsState();
+      const updatedUnlocked = { ...curMod.unlockedSkills };
+      const slots: [string | null, string | null, string | null] = curMod.equippedSkillSlots
+        ? [...curMod.equippedSkillSlots]
+        : [
+            curMod.equippedSkillIds?.[0] ?? null,
+            curMod.equippedSkillIds?.[1] ?? null,
+            curMod.equippedSkillIds?.[2] ?? null,
+          ];
+
+      const isNewlyUnlocked = !updatedUnlocked[unlockId];
+      if (isNewlyUnlocked) {
+        updatedUnlocked[unlockId] = defaultPlayerSkill(unlockId);
+      }
+      let autoSlot = -1;
+      if (!slots.includes(unlockId)) {
+        const emptyIdx = slots.indexOf(null);
+        if (emptyIdx !== -1) {
+          slots[emptyIdx] = unlockId;
+          autoSlot = emptyIdx;
+        }
+      }
+      next = {
+        ...next,
+        modularSkills: {
+          unlockedSkills: updatedUnlocked,
+          equippedSkillSlots: slots,
+          equippedSkillIds: slots.filter((id): id is string => Boolean(id)),
+        },
+      };
+      setS(next);
+      const skillDef = BASE_ACTIONS[unlockId];
+      toast.success(
+        `⚡ 퀘스트 완료! 신규 스킬 [${skillDef.icon} ${skillDef.name}] 습득!${
+          autoSlot !== -1 ? ` (${autoSlot + 1}번 슬롯 자동 장착)` : ''
+        }`
+      );
+      return;
+    }
+
     setS(next);
     toast.success('생존 목표 달성! 보상을 받았습니다.');
   }, [setS]);
 
-  const [skillEffect, setSkillEffect] = useState<{ id: ActiveSkill; at: number } | null>(null);
+  const [skillEffect, setSkillEffect] = useState<{
+    id: string;
+    at: number;
+    vfxKind?: UnifiedSkillVfxKind;
+    color?: string;
+    icon?: string;
+    label?: string;
+    category?: 'attack' | 'defense' | 'buff';
+    isRanged?: boolean;
+    targetPos?: LatLng;
+    damage?: number;
+    isCrit?: boolean;
+  } | null>(null);
   const useSkill = useCallback((id: ActiveSkill) => {
     const p = ref.current;
     const at = Date.now();
@@ -2448,7 +2539,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }
     next = learn(next, checkInspiration(next.gathered, next.techs));
     setS(next);
-    setSkillEffect({ id, at });
+    const meta = getSkillVfxMeta(id);
+    const firstTgt = result.targets?.[0];
+    setSkillEffect({
+      id,
+      at,
+      ...meta,
+      targetPos: firstTgt ? { lat: firstTgt.lat, lng: firstTgt.lng } : undefined,
+      damage: id !== 'roar' ? skillDamage(id, lv) : undefined,
+    });
     toast.success(`${ACTIVE_SKILLS[id].name} 사용`);
     return true;
   }, [capacity, entities, setS]);
@@ -2456,6 +2555,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   // ── Modular Skills: Fusion, Execution, Mastery & Specialization ──
   const fuseModularSkill = useCallback((baseActionId: BaseActionId, subEnergyId: SubEnergyId): boolean => {
     const p = ref.current;
+    const currentModState = p.modularSkills ?? defaultModularSkillsState();
+
+    // Must unlock the base action from quests first before fusing it with an element
+    if (!currentModState.unlockedSkills[baseActionId]) {
+      const baseName = BASE_ACTIONS[baseActionId]?.name ?? baseActionId;
+      toast.warning(`먼저 생존 퀘스트를 완료하여 [${baseName}] 기본 기술을 습득해야 합니다.`);
+      return false;
+    }
+
     const aff = p.affinityState ?? defaultAffinityState();
     const currentEnergy = aff.energies?.[subEnergyId] ?? 0;
     if (currentEnergy < 30) {
@@ -2468,7 +2576,6 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       return false;
     }
 
-    const currentModState = p.modularSkills ?? defaultModularSkillsState();
     if (currentModState.unlockedSkills[recipe.id]) {
       toast.info(`이미 해금된 기술입니다: ${recipe.nameStage1}`);
       return false;
@@ -2476,9 +2583,24 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
     const newSkill = defaultPlayerSkill(recipe.id);
     const updatedUnlocked = { ...currentModState.unlockedSkills, [recipe.id]: newSkill };
-    const updatedEquipped = currentModState.equippedSkillIds.length < 4
-      ? [...currentModState.equippedSkillIds, recipe.id]
-      : currentModState.equippedSkillIds;
+
+    // Preserve existing 3 quickbar slots and auto-assign to first empty slot if available!
+    const nextSlots: [string | null, string | null, string | null] = currentModState.equippedSkillSlots
+      ? [...currentModState.equippedSkillSlots]
+      : [
+          currentModState.equippedSkillIds?.[0] ?? null,
+          currentModState.equippedSkillIds?.[1] ?? null,
+          currentModState.equippedSkillIds?.[2] ?? null,
+        ];
+    let assignedSlot = -1;
+    if (!nextSlots.includes(recipe.id)) {
+      const emptyIdx = nextSlots.indexOf(null);
+      if (emptyIdx !== -1) {
+        nextSlots[emptyIdx] = recipe.id;
+        assignedSlot = emptyIdx;
+      }
+    }
+    const updatedEquipped = nextSlots.filter((id): id is string => Boolean(id));
 
     const affResult = applyEnergyGain(aff, {
       energy: 'machinery',
@@ -2491,12 +2613,17 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       affinityState: affResult.next,
       modularSkills: {
         unlockedSkills: updatedUnlocked,
+        equippedSkillSlots: nextSlots,
         equippedSkillIds: updatedEquipped,
       },
     };
 
     setS(next);
-    toast.success(`✨ 신규 모듈러 스킬 해금! [${recipe.nameStage1}]`);
+    toast.success(
+      `✨ 신규 융합 스킬 해금! [${recipe.icon} ${recipe.nameStage1}]${
+        assignedSlot !== -1 ? ` (${assignedSlot + 1}번 슬롯 자동 장착)` : ' (스킬 설정에서 장착하세요)'
+      }`
+    );
     return true;
   }, [setS]);
 
@@ -2671,7 +2798,12 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const p = ref.current;
     const at = Date.now();
     const currentModState = p.modularSkills ?? defaultModularSkillsState();
-    const playerSkill = currentModState.unlockedSkills[skillId] ?? defaultPlayerSkill(skillId);
+    const playerSkill = currentModState.unlockedSkills[skillId];
+
+    if (!playerSkill) {
+      toast.warning('아직 습득하지 않은 스킬입니다. 퀘스트나 스킬 조합으로 먼저 해금해 주세요.');
+      return false;
+    }
 
     const cdRemaining = (p.cooldowns?.[skillId] ?? 0) - at;
     if (cdRemaining > 0) {
@@ -2689,39 +2821,60 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const category = baseAction?.category ?? fusedDef!.category;
     const displayName = getSkillDisplayName(skillId, playerSkill);
     const isAwakened = playerSkill.masteryLevel >= 10 || playerSkill.isAwakened;
-    let next: WorldSave = { ...p, damage: { ...p.damage }, depleted: { ...p.depleted } };
+    const vfxMeta = getSkillVfxMeta(skillId, playerSkill);
+    let next: WorldSave = { ...p, damage: { ...p.damage }, depleted: { ...p.depleted }, gathered: { ...p.gathered } };
 
-    // Ammo / Weapon requirement check
+    // Ammo requirement check for non-awakened ranged skills
     if (category === 'attack') {
       const isRanged = baseAction?.attackSubtype === 'ranged' || fusedDef?.attackSubtype === 'ranged';
       if (isRanged && !isAwakened) {
-        const ammo = findAvailableAmmo(next.backpack, 'sling');
+        const needsArrow = fusedDef?.stage1RequiredItem === 'arrow';
+        const ammo = needsArrow
+          ? (findAvailableAmmo(next.backpack, 'bow') ?? findAvailableAmmo(next.backpack, 'sling'))
+          : findAvailableAmmo(next.backpack, 'sling');
         if (!ammo) {
-          toast.warning('원거리 탄환(돌멩이 또는 부싯돌)이 배낭에 없습니다! (Lv.10 각성 시 무탄환 발동 가능)');
+          toast.warning(
+            needsArrow
+              ? '원거리 탄환(화살 또는 돌멩이/부싯돌)이 배낭에 없습니다! (Lv.10 각성 시 무탄환 발동)'
+              : '원거리 탄환(돌멩이 또는 부싯돌)이 배낭에 없습니다! (Lv.10 각성 시 무탄환 발동)'
+          );
           return false;
         }
         next.backpack = removeStacks(next.backpack, [{ itemId: ammo.itemId, count: 1 }]);
       }
     }
 
+    let primaryTargetPos: LatLng | undefined;
+    let lastTotalPower: number | undefined;
+    let lastIsCrit = false;
+
     if (category === 'attack') {
-      const creatures = entities.filter((e): e is Extract<WorldEntity, { kind: 'creature' }> => e.kind === 'creature' && !next.depleted[e.id]);
+      const creatures = entities.filter(
+        (e): e is Extract<WorldEntity, { kind: 'creature' }> => e.kind === 'creature' && !next.depleted[e.id]
+      );
       if (creatures.length === 0) {
         toast.info('주변에 공격할 대상이 없습니다.');
         return false;
       }
 
-      let targetCreature = creatures.find(c => c.id === targetEntityId) || creatures[0];
+      const targetCreature = creatures.find(c => c.id === targetEntityId) || creatures[0];
+      primaryTargetPos = { lat: targetCreature.lat, lng: targetCreature.lng };
+
       const basePow = baseAction?.basePower ?? fusedDef?.basePower ?? 12;
       const powerGrowth = (playerSkill.masteryLevel - 1) * (fusedDef?.powerPerLevel ?? 1.5);
-      let totalPower = Math.round(basePow + powerGrowth + (weapon ? ITEMS[weapon.itemId]?.weapon?.atk ?? 0 : 0) * 0.8);
+      let totalPower = Math.round(
+        basePow + powerGrowth + (weapon ? ITEMS[weapon.itemId]?.weapon?.atk ?? 0 : 0) * 0.8
+      );
 
       const spec = playerSkill.chosenSpecialization;
-      const isCrit = spec === 'crit' && Math.random() < 0.45;
-      if (isCrit) totalPower = Math.round(totalPower * 2.0);
+      const isCrit = (spec === 'crit' && Math.random() < 0.45) || Math.random() < 0.1;
+      if (isCrit) totalPower = Math.round(totalPower * 1.8);
       if (spec === 'strike') totalPower = Math.round(totalPower * 1.7);
 
-      const hitTargets = (spec === 'spread') ? creatures.slice(0, 3) : [targetCreature];
+      lastTotalPower = totalPower;
+      lastIsCrit = isCrit;
+
+      const hitTargets = spec === 'spread' ? creatures.slice(0, 3) : [targetCreature];
 
       for (const t of hitTargets) {
         const cDef = creatureDef(t.type);
@@ -2732,20 +2885,45 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
           delete next.damage[t.id];
           next.depleted[t.id] = at;
           const got = rollLoot(cDef.loot);
-          next.backpack = addStacks(next.backpack, got);
-          toast.success(`💥 [${displayName}] 적중! ${cDef.name} 처치 (전리품 획득)`);
+          const fits = stackWeight(got) <= capacity - stackWeight(next.backpack);
+          if (fits) {
+            next.backpack = addStacks(next.backpack, got);
+            for (const item of got) {
+              next.gathered[item.itemId] = (next.gathered[item.itemId] ?? 0) + item.count;
+              recordCodexResource(item.itemId);
+            }
+          }
+          next.kills = (next.kills ?? 0) + 1;
+          if (cDef.boss) {
+            next.rescueTokens = Math.min(2, (next.rescueTokens ?? 0) + 1);
+            recordCodexBoss(t.type);
+          }
+          next = gainXp(next, cDef.xp);
+          toast.success(
+            `💥 [${displayName}] 적중! ${cDef.name} 처치 (+${cDef.xp} XP${fits ? ' · 전리품 획득' : ' · 배낭 가득'})`
+          );
         } else {
           next.damage[t.id] = newDmg;
-          toast.success(`⚔️ [${displayName}] 적중! ${cDef.name}에게 ${totalPower} 피해${isCrit ? ' (💥치명타!)' : ''}`);
+          toast.success(
+            `⚔️ [${displayName}] 적중! ${cDef.name}에게 ${totalPower} 피해${isCrit ? ' (💥치명타!)' : ''}`
+          );
         }
       }
+
+      // Soul Cleave life-steal
+      if (skillId === 'soul_cleave' && lastTotalPower) {
+        const steal = Math.max(3, Math.round(lastTotalPower * 0.25));
+        next.hp = Math.min(maxHpOf(next), next.hp + steal);
+      }
+
+      next = learn(next, checkInspiration(next.gathered, next.techs));
     } else if (category === 'defense') {
       const basePow = baseAction?.basePower ?? fusedDef?.basePower ?? 15;
       const spec = playerSkill.chosenSpecialization;
       const mult = spec === 'iron_wall' ? 2.0 : 1.0;
       const shieldVal = Math.round((basePow * 2 + playerSkill.masteryLevel * 5) * mult);
       const drVal = Math.min(85, Math.round((20 + playerSkill.masteryLevel * 2) * mult));
-      const thornsVal = spec === 'reflect' ? 50 : 0;
+      const thornsVal = spec === 'reflect' ? 50 : fusedDef?.vfx === 'toxic' ? 35 : 0;
       const undyingVal = spec === 'iron_wall' || fusedDef?.vfx === 'pain';
       const dodgeVal = fusedDef?.vfx === 'wind' ? 40 : 15;
 
@@ -2764,13 +2942,17 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         },
       };
 
-      if (spec === 'regen') {
-        const healAmt = Math.round(C.baseMaxHp * 0.15);
-        next.hp = Math.min(C.baseMaxHp, next.hp + healAmt);
-        toast.success(`💚 [재생 특화] 체력 +${healAmt} 즉시 회복!`);
+      const maxHp = maxHpOf(next);
+      if (spec === 'regen' || fusedDef?.vfx === 'holy') {
+        const healAmt = Math.max(5, Math.round(maxHp * 0.15));
+        next.hp = Math.min(maxHp, next.hp + healAmt);
+        toast.success(`💚 [${displayName}] 체력 +${healAmt} 즉시 회복!`);
       }
 
-      next.activeBuffs = [...(next.activeBuffs ?? []).filter(b => b.expiresAt > at), newBuff];
+      next.activeBuffs = [
+        ...(next.activeBuffs ?? []).filter(b => b.expiresAt > at && b.id !== newBuff.id),
+        newBuff,
+      ];
       toast.success(`🛡️ [${displayName}] 방어 태세 가동! (보호막: ${shieldVal}, 피해감소: ${drVal}%)`);
     } else {
       const spec = playerSkill.chosenSpecialization;
@@ -2790,8 +2972,13 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         },
       };
 
-      next.activeBuffs = [...(next.activeBuffs ?? []).filter(b => b.expiresAt > at), newBuff];
-      toast.success(`🔥 [${displayName}] 기운 발동! 공격력+${newBuff.effects.atkBonusPct}%, 이동속도+${newBuff.effects.speedBonusPct}%`);
+      next.activeBuffs = [
+        ...(next.activeBuffs ?? []).filter(b => b.expiresAt > at && b.id !== newBuff.id),
+        newBuff,
+      ];
+      toast.success(
+        `${vfxMeta.icon} [${displayName}] 발동! 공격력+${newBuff.effects.atkBonusPct}%, 이동속도+${newBuff.effects.speedBonusPct}%`
+      );
     }
 
     const updatedSkill: PlayerModularSkill = {
@@ -2826,9 +3013,16 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     };
 
     setS(next);
-    setSkillEffect({ id: skillId as any, at });
+    setSkillEffect({
+      id: skillId,
+      at,
+      ...vfxMeta,
+      targetPos: primaryTargetPos,
+      damage: lastTotalPower,
+      isCrit: lastIsCrit,
+    });
     return true;
-  }, [entities, weapon, setS]);
+  }, [capacity, entities, weapon, setS, recordCodexResource, recordCodexBoss]);
   const construct = useCallback((kind: 'palisade' | 'outpost') => {
     const result = buildStructure(ref.current, kind, enabledRef.current);
     if (result.ok === false) { toast.warning(result.reason); return; }

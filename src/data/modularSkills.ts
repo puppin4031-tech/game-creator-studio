@@ -676,16 +676,86 @@ export function defaultPlayerSkill(skillId: string): PlayerModularSkill {
 }
 
 export function defaultModularSkillsState(): ModularSkillsSaveState {
+  // Players start with NO skills unlocked; base skills are earned through Shaman survival quests
   return {
-    unlockedSkills: {
-      stone_throw: defaultPlayerSkill('stone_throw'),
-      heavy_strike: defaultPlayerSkill('heavy_strike'),
-      guard_brace: defaultPlayerSkill('guard_brace'),
-      primal_shout: defaultPlayerSkill('primal_shout'),
-    },
-    equippedSkillIds: ['stone_throw', 'heavy_strike', 'guard_brace'],
-    equippedSkillSlots: ['stone_throw', 'heavy_strike', 'guard_brace'],
+    unlockedSkills: {},
+    equippedSkillIds: [],
+    equippedSkillSlots: [null, null, null],
   };
+}
+
+/**
+ * Resolves visual VFX metadata (theme, icon, color, display label, ranged flag)
+ * for ANY base action, fused skill, or legacy active skill.
+ */
+export type UnifiedSkillVfxKind =
+  | 'stone'
+  | 'heavy'
+  | 'guard'
+  | 'roar'
+  | 'fire'
+  | 'water'
+  | 'wind'
+  | 'steam'
+  | 'toxic'
+  | 'sun'
+  | 'pain'
+  | 'soul'
+  | 'ice'
+  | 'shield'
+  | 'holy'
+  | 'turret'
+  | 'skeleton';
+
+export function getSkillVfxMeta(
+  skillId: string,
+  playerSkill?: PlayerModularSkill
+): {
+  vfxKind: UnifiedSkillVfxKind;
+  color: string;
+  icon: string;
+  label: string;
+  isRanged: boolean;
+  category: SkillCategory;
+} {
+  const fused = FUSED_SKILLS_MAP[skillId];
+  if (fused) {
+    return {
+      vfxKind: fused.vfx,
+      color: fused.elementColor,
+      icon: fused.icon,
+      label: getSkillDisplayName(skillId, playerSkill),
+      isRanged: fused.attackSubtype === 'ranged',
+      category: fused.category,
+    };
+  }
+  const base = BASE_ACTIONS[skillId as BaseActionId];
+  if (base) {
+    const map: Record<BaseActionId, { vfxKind: UnifiedSkillVfxKind; color: string }> = {
+      stone_throw: { vfxKind: 'stone', color: '#a8a29e' },
+      heavy_strike: { vfxKind: 'heavy', color: '#f97316' },
+      guard_brace: { vfxKind: 'guard', color: '#38bdf8' },
+      primal_shout: { vfxKind: 'roar', color: '#fbbf24' },
+    };
+    return {
+      ...map[base.id],
+      icon: base.icon,
+      label: base.name,
+      isRanged: base.attackSubtype === 'ranged',
+      category: base.category,
+    };
+  }
+  // Legacy ActiveSkills (`stone_barrage`, `roar`, `ember_scatter`)
+  if (skillId === 'stone_barrage') {
+    return { vfxKind: 'stone', color: '#d6d3d1', icon: '🪨', label: '돌팔매 세례', isRanged: true, category: 'attack' };
+  }
+  if (skillId === 'ember_scatter') {
+    return { vfxKind: 'fire', color: '#f97316', icon: '🔥', label: '불씨 뿌리기', isRanged: true, category: 'attack' };
+  }
+  if (skillId === 'roar') {
+    return { vfxKind: 'roar', color: '#fbbf24', icon: '📢', label: '포효', isRanged: false, category: 'buff' };
+  }
+  return { vfxKind: 'heavy', color: '#f59e0b', icon: '⚡', label: skillId, isRanged: false, category: 'attack' };
 }
 
 export function getSkillDisplayName(

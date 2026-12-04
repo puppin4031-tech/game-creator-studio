@@ -1074,6 +1074,136 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       }
     }
   };
+
+  // Trigger rich per-skill VFX (projectiles, elemental impact bursts, floating damage, shake, SFX)
+  // whenever any base action or fused modular skill is cast!
+  const lastModularVfxAtRef = useRef<number>(0);
+  useEffect(() => {
+    const eff = g.skillEffect;
+    if (!eff || eff.at === lastModularVfxAtRef.current) return;
+    lastModularVfxAtRef.current = eff.at;
+
+    // Skip legacy 3 skills already handled by fireSkill above
+    if (eff.id === 'stone_barrage' || eff.id === 'roar' || eff.id === 'ember_scatter') return;
+
+    const px = window.innerWidth / 2;
+    const py = window.innerHeight / 2;
+
+    // Approximate target screen offset relative to player when a creature was hit
+    let tx = px;
+    let ty = py - 24;
+    if (eff.targetPos) {
+      const mLat = 111_320;
+      const mLng = 111_320 * Math.cos((s.pos.lat * Math.PI) / 180);
+      const dxM = (eff.targetPos.lng - s.pos.lng) * mLng;
+      const dyM = (eff.targetPos.lat - s.pos.lat) * mLat;
+      const pxPerM = 2.6;
+      tx = Math.max(48, Math.min(window.innerWidth - 48, px + dxM * pxPerM));
+      ty = Math.max(64, Math.min(window.innerHeight - 80, py - dyM * pxPerM));
+    }
+
+    if (eff.category === 'attack') {
+      flashAction('attack', 550);
+      playSample('strike');
+      triggerShake(eff.isCrit ? 190 : 110);
+    } else {
+      flashAction('celebrate', 650);
+      playSfx('notify');
+    }
+
+    const vfxKind = eff.vfxKind ?? 'heavy';
+
+    // Map ranged skill vfxKind -> projectile arc
+    if (eff.isRanged) {
+      const projKind: ProjectileVfx['kind'] =
+        vfxKind === 'fire'
+          ? 'fireball'
+          : vfxKind === 'ice'
+            ? 'iceball'
+            : vfxKind === 'wind'
+              ? 'wind'
+              : vfxKind === 'water'
+                ? 'water'
+                : vfxKind === 'toxic'
+                  ? 'toxic'
+                  : vfxKind === 'sun'
+                    ? 'sun'
+                    : vfxKind === 'steam'
+                      ? 'bolt'
+                      : 'stone';
+
+      const volleyCount = eff.id === 'wrist_repeater' ? 3 : 1;
+      for (let i = 0; i < volleyCount; i++) {
+        window.setTimeout(() => {
+          setProjectiles(prev => [
+            ...prev.slice(-4),
+            {
+              id: crypto.randomUUID(),
+              startX: px,
+              startY: py - 12,
+              targetX: tx + (i - (volleyCount - 1) / 2) * 14,
+              targetY: ty,
+              kind: projKind,
+            },
+          ]);
+        }, i * 85);
+      }
+    }
+
+    // Spawn dedicated elemental / action burst VFX on target (or on player for defense/buff)
+    const impactDelay = eff.isRanged ? 220 : 0;
+    window.setTimeout(() => {
+      const specialMap: Partial<Record<string, SkillVfxType>> = {
+        fire: 'fireball',
+        ice: 'iceball',
+        skeleton: 'dark_magic',
+        shield: 'mana_shield',
+        roar: 'shockwave_roar',
+      };
+      const primaryType: SkillVfxType = specialMap[vfxKind] ?? 'modular_burst';
+
+      setCombatVfxEvents(prev => [
+        ...prev.slice(-4),
+        {
+          id: crypto.randomUUID(),
+          type: primaryType,
+          x: tx,
+          y: ty,
+          vfxKind,
+          color: eff.color,
+          icon: eff.icon,
+          label: eff.label,
+        },
+        ...(primaryType !== 'modular_burst'
+          ? [
+              {
+                id: crypto.randomUUID(),
+                type: 'modular_burst' as SkillVfxType,
+                x: tx,
+                y: ty,
+                vfxKind,
+                color: eff.color,
+                icon: eff.icon,
+                label: eff.label,
+              },
+            ]
+          : []),
+      ]);
+
+      if (eff.damage && eff.damage > 0) {
+        setDamageNumbers(prev => [
+          ...prev.slice(-5),
+          {
+            id: crypto.randomUUID(),
+            x: tx,
+            y: ty - 18,
+            damage: eff.damage!,
+            isCrit: !!eff.isCrit,
+          },
+        ]);
+      }
+    }, impactDelay);
+  }, [g.skillEffect]); // eslint-disable-line react-hooks/exhaustive-deps
   const inPark = !!s.parkCells?.[zoneCellKey(s.pos)];
   const [landmarks, setLandmarks] = useState<Landmark[]>([]);
   const { setSanctuaries } = g;
@@ -1911,7 +2041,19 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               const playerZIndex = computeEntityZIndex(s.pos.lat, activeMapCenter.lat);
               return (
                 <div className="pointer-events-none absolute" style={{ left: p.x, top: p.y, transform: 'translate(-50%,-50%)', zIndex: playerZIndex }}>
-                  {g.skillEffect && Date.now() - g.skillEffect.at < 1200 && <div className="absolute left-1/2 top-1/2"><SkillEffect id={g.skillEffect.id} stamp={g.skillEffect.at} radius={r} /></div>}
+                  {g.skillEffect && Date.now() - g.skillEffect.at < 1200 && (
+                    <div className="absolute left-1/2 top-1/2">
+                      <SkillEffect
+                        id={g.skillEffect.id}
+                        stamp={g.skillEffect.at}
+                        radius={r}
+                        label={g.skillEffect.label}
+                        icon={g.skillEffect.icon}
+                        color={g.skillEffect.color}
+                        vfxKind={g.skillEffect.vfxKind}
+                      />
+                    </div>
+                  )}
                   <div className="rounded-full border border-primary/60" style={{ width: r * 2, height: r * 2 }} />
                   {(() => {
                     // Visual-only reach offset: subtle step towards target so character strikes without flying wildly

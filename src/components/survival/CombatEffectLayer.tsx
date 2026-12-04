@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import flintSpearImg from '@/assets/survival/item-flint-spear.png';
 import flintImg from '@/assets/survival/item-flint.png';
+import type { UnifiedSkillVfxKind } from '@/data/modularSkills';
 
 export type SkillVfxType =
   | 'fireball'
@@ -10,7 +11,8 @@ export type SkillVfxType =
   | 'dark_magic'
   | 'mana_shield'
   | 'ember_spark'
-  | 'shockwave_roar';
+  | 'shockwave_roar'
+  | 'modular_burst';
 
 export interface CombatVfxEvent {
   id: string;
@@ -21,6 +23,11 @@ export interface CombatVfxEvent {
   targetY?: number;
   damage?: number;
   isCrit?: boolean;
+  /** Optional rich per-skill metadata for `modular_burst` */
+  vfxKind?: UnifiedSkillVfxKind;
+  color?: string;
+  icon?: string;
+  label?: string;
 }
 
 export interface FloatingDamage {
@@ -37,7 +44,7 @@ export interface ProjectileVfx {
   startY: number;
   targetX: number;
   targetY: number;
-  kind: 'arrow' | 'spear' | 'stone' | 'fireball' | 'iceball';
+  kind: 'arrow' | 'spear' | 'stone' | 'fireball' | 'iceball' | 'wind' | 'water' | 'toxic' | 'sun' | 'bolt';
 }
 
 /** 3-step Lunge Motion for Framer-Motion (Anticipation -> Lunge -> Return) */
@@ -167,7 +174,7 @@ export function RangedProjectileArc({
   startY: number;
   targetX: number;
   targetY: number;
-  kind: 'arrow' | 'spear' | 'stone' | 'fireball' | 'iceball';
+  kind: ProjectileVfx['kind'];
   onHit?: () => void;
 }) {
   useEffect(() => {
@@ -181,6 +188,17 @@ export function RangedProjectileArc({
   // Natural sprite tip for item-flint-spear is at -45° (top-right); rotating by angleDeg + 45 aligns the sharp tip directly toward the target mob
   const spearAngle = angleDeg + 45;
 
+  const emojiMap: Partial<Record<ProjectileVfx['kind'], { icon: string; glow: string }>> = {
+    fireball: { icon: '🔥', glow: '#f97316' },
+    iceball: { icon: '❄️', glow: '#38bdf8' },
+    wind: { icon: '🌪️', glow: '#2dd4bf' },
+    water: { icon: '🌊', glow: '#38bdf8' },
+    toxic: { icon: '☣️', glow: '#a855f7' },
+    sun: { icon: '☀️', glow: '#fbbf24' },
+    bolt: { icon: '⚙️', glow: '#f59e0b' },
+  };
+  const customEmoji = emojiMap[kind];
+
   return (
     <motion.div
       initial={{ left: startX, top: startY, opacity: 1, scale: 0.9 }}
@@ -188,7 +206,7 @@ export function RangedProjectileArc({
         left: targetX,
         top: [startY, Math.min(startY, targetY) - 24, targetY],
         opacity: [1, 1, 0.9],
-        scale: [0.9, 1.15, 1.0],
+        scale: [0.9, 1.2, 1.0],
       }}
       transition={{ duration: 0.38, ease: 'easeOut' }}
       className="pointer-events-none absolute z-40 -translate-x-1/2 -translate-y-1/2 drop-shadow-md select-none"
@@ -208,20 +226,18 @@ export function RangedProjectileArc({
           transition={{ duration: 0.38, ease: 'linear' }}
           className="pixelated h-6 w-6 object-contain drop-shadow"
         />
-      ) : kind === 'fireball' ? (
+      ) : customEmoji ? (
         <span
           className="inline-block text-2xl select-none"
-          style={{ transform: `rotate(${angleDeg}deg)` }}
+          style={{
+            transform: `rotate(${angleDeg}deg)`,
+            filter: `drop-shadow(0 0 10px ${customEmoji.glow})`,
+          }}
         >
-          🔥
+          {customEmoji.icon}
         </span>
       ) : (
-        <span
-          className="inline-block text-2xl select-none"
-          style={{ transform: `rotate(${angleDeg}deg)` }}
-        >
-          ❄️
-        </span>
+        <span className="inline-block text-2xl select-none">⚡</span>
       )}
     </motion.div>
   );
@@ -630,6 +646,128 @@ export function resolveEntitySkillVfx({
   return {};
 }
 
+/** 8. ✨ Modular Elemental & Action Burst VFX (Unique per skill element/action) */
+export function ModularSkillBurstVFX({
+  x,
+  y,
+  vfxKind = 'heavy',
+  color = '#f59e0b',
+  icon = '⚡',
+  label = '스킬 발동',
+  onComplete,
+}: {
+  x: number;
+  y: number;
+  vfxKind?: UnifiedSkillVfxKind;
+  color?: string;
+  icon?: string;
+  label?: string;
+  onComplete?: () => void;
+}) {
+  useEffect(() => {
+    const t = setTimeout(() => onComplete?.(), 950);
+    return () => clearTimeout(t);
+  }, [onComplete]);
+
+  const dots = Array.from({ length: 12 }, (_, i) => {
+    const angle = (i * 30 * Math.PI) / 180;
+    const dist = 28 + (i % 3) * 11;
+    return { dx: Math.cos(angle) * dist, dy: Math.sin(angle) * dist };
+  });
+
+  const isSlash = vfxKind === 'heavy' || vfxKind === 'pain' || vfxKind === 'soul' || vfxKind === 'wind';
+  const isRising = vfxKind === 'toxic' || vfxKind === 'holy' || vfxKind === 'skeleton' || vfxKind === 'steam';
+  const isSpin = vfxKind === 'wind' || vfxKind === 'turret' || vfxKind === 'water';
+
+  return (
+    <div className="pointer-events-none absolute z-50 -translate-x-1/2 -translate-y-1/2" style={{ left: x, top: y }}>
+      {/* Outer Elemental Ring */}
+      <motion.div
+        initial={{ scale: 0.3, opacity: 1, rotate: 0 }}
+        animate={{ scale: 2.1, opacity: 0, rotate: isSpin ? 180 : 0 }}
+        transition={{ duration: 0.65, ease: 'easeOut' }}
+        className="absolute -inset-8 rounded-full"
+        style={{
+          border: `3px solid ${color}`,
+          backgroundColor: `${color}22`,
+          boxShadow: `0 0 18px ${color}99`,
+        }}
+      />
+
+      {/* Cross Slash Arc for Melee / Wind / Pain / Soul Skills */}
+      {isSlash && (
+        <motion.svg
+          initial={{ scale: 0.4, opacity: 1, rotate: -35 }}
+          animate={{ scale: 1.5, opacity: 0, rotate: 25 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+          className="absolute -inset-6 h-16 w-16"
+          viewBox="0 0 60 60"
+        >
+          <path
+            d="M 8 52 Q 30 22 52 8"
+            fill="none"
+            stroke={color}
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 10 14 Q 30 30 50 48"
+            fill="none"
+            stroke="white"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </motion.svg>
+      )}
+
+      {/* Radial or Rising Pixel Particles */}
+      {dots.map((d, i) => (
+        <motion.div
+          key={i}
+          initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+          animate={
+            isRising
+              ? { x: d.dx * 0.7, y: -Math.abs(d.dy) - 22, opacity: 0, scale: 1.3 }
+              : { x: d.dx, y: d.dy, opacity: 0, scale: 0.25 }
+          }
+          transition={{ duration: 0.55 + (i % 3) * 0.08, ease: 'easeOut' }}
+          className="absolute h-2 w-2 rounded-sm"
+          style={{
+            backgroundColor: i % 2 === 0 ? color : '#ffffff',
+            boxShadow: `0 0 6px ${color}`,
+          }}
+        />
+      ))}
+
+      {/* Central Icon Pop */}
+      <motion.div
+        initial={{ scale: 0.5, opacity: 1 }}
+        animate={{ scale: [0.5, 1.5, 0.9], opacity: [1, 1, 0] }}
+        transition={{ duration: 0.65 }}
+        className="flex items-center justify-center text-3xl"
+        style={{ filter: `drop-shadow(0 0 12px ${color})` }}
+      >
+        <span>{icon}</span>
+      </motion.div>
+
+      {/* Skill Name Floating Tag */}
+      <motion.span
+        initial={{ y: 0, opacity: 1 }}
+        animate={{ y: -34, opacity: [1, 1, 0] }}
+        transition={{ duration: 0.85, delay: 0.05 }}
+        className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-black text-white shadow-lg"
+        style={{
+          backgroundColor: 'rgba(12, 10, 9, 0.92)',
+          borderColor: color,
+          textShadow: `0 0 8px ${color}`,
+        }}
+      >
+        {icon} {label}
+      </motion.span>
+    </div>
+  );
+}
+
 /** Complete Combat VFX Dispatcher Component */
 export function CombatEffectLayer({
   events,
@@ -673,7 +811,7 @@ export function CombatEffectLayer({
         />
       ))}
 
-      {/* 5 Skill VFX */}
+      {/* Skill VFX */}
       {events.map(ev => {
         const x = ev.targetX ?? ev.x;
         const y = ev.targetY ?? ev.y;
@@ -692,6 +830,19 @@ export function CombatEffectLayer({
             return <EmberSparkVFX key={ev.id} x={x} y={y} onComplete={() => onRemoveEvent(ev.id)} />;
           case 'shockwave_roar':
             return <ShockwaveRoarVFX key={ev.id} x={x} y={y} onComplete={() => onRemoveEvent(ev.id)} />;
+          case 'modular_burst':
+            return (
+              <ModularSkillBurstVFX
+                key={ev.id}
+                x={x}
+                y={y}
+                vfxKind={ev.vfxKind}
+                color={ev.color}
+                icon={ev.icon}
+                label={ev.label}
+                onComplete={() => onRemoveEvent(ev.id)}
+              />
+            );
           default:
             return null;
         }

@@ -78,14 +78,17 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
 
   // My skills state
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
-  const [selectedSkillId, setSelectedSkillId] = useState<string>('stone_throw');
+  const [selectedSkillId, setSelectedSkillId] = useState<string>('');
 
   const aff = affinityState ?? defaultAffinityState();
   const modState = modularSkills ?? defaultModularSkillsState();
   const unlocked = modState.unlockedSkills ?? {};
+  const unlockedIds = Object.keys(unlocked);
+  const effectiveSelectedSkillId =
+    selectedSkillId && unlocked[selectedSkillId] ? selectedSkillId : (unlockedIds[0] ?? '');
   const equipped = modState.equippedSkillSlots
-    ? modState.equippedSkillSlots.filter((id): id is string => Boolean(id))
-    : (modState.equippedSkillIds ?? []);
+    ? modState.equippedSkillSlots.filter((id): id is string => Boolean(id && unlocked[id]))
+    : (modState.equippedSkillIds ?? []).filter(id => Boolean(unlocked[id]));
 
   // Current fusion recipe preview
   const currentRecipe = useMemo(() => {
@@ -93,20 +96,32 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
   }, [selectedBaseAction, selectedSubEnergy]);
 
   const currentEnergyVal = aff.energies?.[selectedSubEnergy] ?? 0;
-  const canFuse = currentEnergyVal >= 30 && !!currentRecipe && !unlocked[currentRecipe.id];
+  const hasSelectedBaseAction = !!unlocked[selectedBaseAction];
+  const canFuse =
+    hasSelectedBaseAction && currentEnergyVal >= 30 && !!currentRecipe && !unlocked[currentRecipe.id];
 
   // Selected skill in My Skills tab
-  const activePlayerSkill = unlocked[selectedSkillId] ?? defaultPlayerSkill(selectedSkillId);
-  const activeBaseAction = BASE_ACTIONS[selectedSkillId as BaseActionId];
-  const activeFusedDef = FUSED_SKILLS_MAP[selectedSkillId];
+  const activePlayerSkill = effectiveSelectedSkillId
+    ? unlocked[effectiveSelectedSkillId]
+    : undefined;
+  const activeBaseAction = effectiveSelectedSkillId
+    ? BASE_ACTIONS[effectiveSelectedSkillId as BaseActionId]
+    : undefined;
+  const activeFusedDef = effectiveSelectedSkillId
+    ? FUSED_SKILLS_MAP[effectiveSelectedSkillId]
+    : undefined;
   const activeCategory = activeBaseAction?.category ?? activeFusedDef?.category ?? 'attack';
-  const activeDisplayName = getSkillDisplayName(selectedSkillId, activePlayerSkill);
-  const activeDisplayIcon = getSkillDisplayIcon(selectedSkillId);
-  const isEquipped = equipped.includes(selectedSkillId);
+  const activeDisplayName = effectiveSelectedSkillId
+    ? getSkillDisplayName(effectiveSelectedSkillId, activePlayerSkill)
+    : '';
+  const activeDisplayIcon = effectiveSelectedSkillId
+    ? getSkillDisplayIcon(effectiveSelectedSkillId)
+    : '⚡';
+  const isEquipped = effectiveSelectedSkillId ? equipped.includes(effectiveSelectedSkillId) : false;
 
-  const expRequired = expRequiredForMasteryLevel(activePlayerSkill.masteryLevel);
-  const isAwakened = activePlayerSkill.masteryLevel >= 10 || !!activePlayerSkill.isAwakened;
-  const isMaxMastery = activePlayerSkill.masteryLevel >= 20;
+  const expRequired = expRequiredForMasteryLevel(activePlayerSkill?.masteryLevel ?? 1);
+  const isAwakened = (activePlayerSkill?.masteryLevel ?? 1) >= 10 || !!activePlayerSkill?.isAwakened;
+  const isMaxMastery = (activePlayerSkill?.masteryLevel ?? 1) >= 20;
 
   // Specialization options for the selected skill
   const specOptions = useMemo(() => {
@@ -259,20 +274,30 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {BASE_ACTION_LIST.map(action => {
                     const isSelected = selectedBaseAction === action.id;
+                    const isUnlockedBase = !!unlocked[action.id];
                     return (
                       <button
                         key={action.id}
                         type="button"
                         onClick={() => setSelectedBaseAction(action.id)}
-                        className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-all ${
+                        className={`relative flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-all ${
                           isSelected
                             ? 'border-amber-400 bg-amber-950/40 shadow-[0_0_8px_rgba(245,158,11,0.4)]'
-                            : 'border-[#44403c] bg-[#292524] hover:bg-[#342f2c]'
+                            : isUnlockedBase
+                              ? 'border-[#44403c] bg-[#292524] hover:bg-[#342f2c]'
+                              : 'border-[#332f2c] bg-[#1c1917] opacity-60'
                         }`}
                       >
+                        {!isUnlockedBase && (
+                          <span className="absolute top-1.5 right-1.5 text-[10px] text-stone-400" title="퀘스트로 해금 필요">
+                            🔒
+                          </span>
+                        )}
                         <span className="text-2xl mb-1">{action.icon}</span>
                         <b className="text-xs text-stone-100">{action.name}</b>
-                        <span className="text-[9px] text-stone-400 mt-0.5">{action.category}</span>
+                        <span className="text-[9px] text-stone-400 mt-0.5">
+                          {isUnlockedBase ? action.category : '퀘스트 해금 필요'}
+                        </span>
                       </button>
                     );
                   })}
@@ -375,7 +400,9 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                   className="w-full min-h-11 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-900 font-extrabold text-xs shadow-md transition-all active:scale-98 disabled:opacity-50"
                 >
                   <Wand2 className="h-4 w-4 mr-1.5" />
-                  {unlocked[currentRecipe.id]
+                  {!hasSelectedBaseAction
+                    ? `먼저 주술사 퀘스트로 [${BASE_ACTIONS[selectedBaseAction].name}] 기술을 배우세요`
+                    : unlocked[currentRecipe.id]
                     ? '이미 해금된 스킬입니다 (내 스킬 탭에서 확인)'
                     : currentEnergyVal < 30
                     ? `기운 부족 (${currentEnergyVal}/30)`
@@ -410,8 +437,19 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
               </div>
 
               {/* Icon Grid */}
+              {unlockedIds.length === 0 ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#44403c] bg-[#24201d] p-4 text-center">
+                  <span className="text-3xl">📜</span>
+                  <b className="text-xs text-amber-300">아직 배운 스킬이 없습니다</b>
+                  <p className="text-[11px] leading-relaxed text-stone-400">
+                    떠돌이 주술사의 생존 퀘스트를 완료하면<br />
+                    <b>🔨 내려찍기 · 🪨 돌팔매질 · 🛡️ 웅크려 막기 · 📢 원시 함성</b>을<br />
+                    차례대로 배울 수 있습니다!
+                  </p>
+                </div>
+              ) : (
               <div className="flex-1 overflow-y-auto grid grid-cols-4 sm:grid-cols-4 gap-2 p-1">
-                {Object.keys(unlocked)
+                {unlockedIds
                   .filter(skillId => {
                     if (categoryFilter === 'all') return true;
                     const base = BASE_ACTIONS[skillId as BaseActionId];
@@ -421,7 +459,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                   })
                   .map(skillId => {
                     const skill = unlocked[skillId];
-                    const isSelected = selectedSkillId === skillId;
+                    const isSelected = effectiveSelectedSkillId === skillId;
                     const isEquip = equipped.includes(skillId);
                     const isAwak = skill.masteryLevel >= 10 || !!skill.isAwakened;
                     const icon = getSkillDisplayIcon(skillId);
@@ -463,10 +501,17 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                     );
                   })}
               </div>
+              )}
             </div>
 
             {/* Right Column: Selected Skill Details & Specialization */}
             <div className="w-full sm:w-72 flex flex-col justify-between overflow-y-auto space-y-3">
+              {!activePlayerSkill ? (
+                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-[#44403c] bg-[#292524] p-4 text-center text-xs text-stone-400">
+                  <p>퀘스트 보상으로 첫 스킬을 습득하면<br />이곳에서 숙련도와 특화를 관리할 수 있습니다.</p>
+                </div>
+              ) : (
+              <>
               <div className="space-y-3">
                 <div className="rounded-xl border border-[#44403c] bg-[#292524] p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -519,7 +564,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                     {activePlayerSkill.chosenSpecialization && (
                       <button
                         type="button"
-                        onClick={() => onResetModularSpecialization?.(selectedSkillId)}
+                        onClick={() => onResetModularSpecialization?.(effectiveSelectedSkillId)}
                         className="text-[9px] text-rose-300 hover:text-rose-200 underline flex items-center gap-0.5 cursor-pointer"
                         title="거석 성소 또는 본진에서 석영/옥 1개로 초기화"
                       >
@@ -552,7 +597,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                             ) : canPick ? (
                               <button
                                 type="button"
-                                onClick={() => onSpecializeModularSkill?.(selectedSkillId, opt.id)}
+                                onClick={() => onSpecializeModularSkill?.(effectiveSelectedSkillId, opt.id)}
                                 className="rounded bg-amber-600 px-2 py-0.5 text-[9px] font-bold text-stone-900 hover:bg-amber-500 active:scale-95"
                               >
                                 특화 선택
@@ -572,7 +617,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                 <Button
                   type="button"
                   variant={isEquipped ? 'secondary' : 'default'}
-                  onClick={() => onEquipModularSkill?.(selectedSkillId, 0)}
+                  onClick={() => onEquipModularSkill?.(effectiveSelectedSkillId, 0)}
                   className={`w-full min-h-10 text-xs font-bold shadow ${
                     isEquipped ? 'bg-stone-700 text-stone-200 hover:bg-stone-600' : 'bg-primary text-primary-foreground hover:bg-primary/90'
                   }`}
@@ -580,6 +625,8 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                   {isEquipped ? '✓ 퀵바에서 장착 해제' : '⚡ 전투 퀵바에 장착 (최대 3슬롯)'}
                 </Button>
               </div>
+              </>
+              )}
             </div>
           </div>
         )}

@@ -1,6 +1,7 @@
 import { countOf } from './inventory';
 import type { ItemId } from './items';
 import type { Stack, SurvivalState } from './types';
+import type { BaseActionId } from '@/data/modularSkills';
 
 export type QuestState = Pick<SurvivalState, 'base' | 'gear' | 'storedGear' | 'backpack' | 'storage' | 'questIndex'> & {
   level?: number;
@@ -14,7 +15,7 @@ export interface QuestDef {
   /** 떠돌이 주술사가 생존 목표를 부여하며 건네는 말 */
   shamanQuote: string;
   progress: (s: QuestState) => { cur: number; max: number };
-  reward: { xp: number; stacks: Stack[] };
+  reward: { xp: number; stacks: Stack[]; unlockSkillId?: BaseActionId };
 }
 
 const gathered = (id: ItemId, max: number) => (s: QuestState) => ({ cur: Math.min(max, s.stats.gathered[id] ?? 0), max });
@@ -37,17 +38,17 @@ export const QUESTS: QuestDef[] = [
     id: 'branches',
     title: '땔감 모으기',
     hint: '나뭇가지 더미를 채취해 나뭇가지 6개를 모으세요.',
-    shamanQuote: '불씨가 꺼지면 맹수들이 눈을 번뜩이지. 주변 풀숲에서 마른 나뭇가지 6개를 주워 오게나.',
+    shamanQuote: '불씨가 꺼지면 맹수들이 눈을 번뜩이지. 나뭇가지 6개를 주워 오면 맹수를 때려눕히는 첫 기술 [내려찍기]를 가르쳐 주겠네.',
     progress: gathered('branch', 6),
-    reward: { xp: 20, stacks: [{ itemId: 'fiber', count: 3 }] },
+    reward: { xp: 20, stacks: [{ itemId: 'fiber', count: 3 }], unlockSkillId: 'heavy_strike' },
   },
   {
     id: 'flint',
     title: '날카로운 돌',
     hint: '부싯돌 바위에서 부싯돌 4개를 캐세요.',
-    shamanQuote: '맨손으론 껍질 하나 벗기기 어렵지. 단단한 부싯돌 4개를 주워 오면 첫 석기를 빚는 법을 알려주겠네.',
+    shamanQuote: '맨손으론 껍질 하나 벗기기 어렵지. 단단한 부싯돌 4개를 주워 오면 멀리서 적을 맞히는 [돌팔매질] 기술을 일깨워 주겠네.',
     progress: gathered('flint', 4),
-    reward: { xp: 20, stacks: [] },
+    reward: { xp: 20, stacks: [{ itemId: 'sling_stone', count: 5 }], unlockSkillId: 'stone_throw' },
   },
   {
     id: 'deposit',
@@ -61,9 +62,9 @@ export const QUESTS: QuestDef[] = [
     id: 'hand_axe',
     title: '첫 석기',
     hint: '거점 제작소에서 주먹도끼를 만드세요.',
-    shamanQuote: '돌과 나무를 엮어 자네의 첫 주먹도끼를 만들어 보게! 도구를 쥔 순간부터 비로소 인간이라네.',
+    shamanQuote: '돌과 나무를 엮어 자네의 첫 주먹도끼를 만들어 보게! 완수하면 맹수의 발톱을 버텨내는 [웅크려 막기] 방어술을 전수해 주지.',
     progress: owned('hand_axe', 1),
-    reward: { xp: 40, stacks: [{ itemId: 'branch', count: 3 }] },
+    reward: { xp: 40, stacks: [{ itemId: 'branch', count: 3 }], unlockSkillId: 'guard_brace' },
   },
   {
     id: 'logs',
@@ -85,9 +86,9 @@ export const QUESTS: QuestDef[] = [
     id: 'hunt',
     title: '첫 사냥',
     hint: '산토끼나 멧돼지를 사냥하세요.',
-    shamanQuote: '열매만으론 기운을 차릴 수 없어. 밖으로 나가 첫 사냥감을 쓰러뜨리고 사냥꾼의 피를 깨우게!',
+    shamanQuote: '밖으로 나가 첫 사냥감을 쓰러뜨리고 사냥꾼의 피를 깨우게! 야수를 압도하는 [원시 함성]을 깨닫게 될 걸세.',
     progress: (s) => ({ cur: Math.min(1, s.stats.kills), max: 1 }),
-    reward: { xp: 40, stacks: [{ itemId: 'berry', count: 3 }] },
+    reward: { xp: 40, stacks: [{ itemId: 'berry', count: 3 }], unlockSkillId: 'primal_shout' },
   },
   {
     id: 'cook',

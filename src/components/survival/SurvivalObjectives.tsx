@@ -8,6 +8,7 @@ import {
   type QuestState,
 } from '@/lib/survival/quests';
 import { ITEMS } from '@/lib/survival/items';
+import { BASE_ACTIONS } from '@/data/modularSkills';
 import shamanImg from '@/assets/survival/npc-shaman.png';
 
 interface Props {
@@ -197,6 +198,11 @@ export default function SurvivalObjectives({
                     {quest.reward.stacks
                       .map(stack => ` · ${ITEMS[stack.itemId]?.name ?? stack.itemId} ×${stack.count}`)
                       .join('')}
+                    {quest.reward.unlockSkillId && BASE_ACTIONS[quest.reward.unlockSkillId] && (
+                      <span className="ml-1.5 inline-flex items-center rounded bg-amber-500/20 border border-amber-500/50 px-1.5 py-0.5 text-[10px] font-bold text-amber-500">
+                        ⚡ 스킬 습득: {BASE_ACTIONS[quest.reward.unlockSkillId].icon} {BASE_ACTIONS[quest.reward.unlockSkillId].name}
+                      </span>
+                    )}
                   </p>
                   <Button
                     className="pixel-btn min-h-10 w-full text-xs"

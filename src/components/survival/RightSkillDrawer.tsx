@@ -119,7 +119,7 @@ export default function RightSkillDrawer({
                   const frac = Math.min(1, left / cdTotal);
                   const onCooldown = left > 0;
 
-                  if (!skillId) {
+                  if (!skillId || !playerSkill) {
                     // Empty Slot
                     return (
                       <button
