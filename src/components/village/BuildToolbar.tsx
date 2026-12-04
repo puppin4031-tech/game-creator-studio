@@ -22,6 +22,7 @@ import {
 import { hasAll } from '@/lib/survival/inventory';
 import type { Stack } from '@/lib/survival/types';
 import type { TerrainToolKind } from './VillageCanvas';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export type BottomDockTab = 'build' | 'facility' | 'tribe' | 'defense';
 
@@ -70,6 +71,7 @@ export default function BuildToolbar({
   questAlert,
   children,
 }: BuildToolbarProps) {
+  const { tFac } = useLanguage();
   const filteredCatalog = VILLAGE_BUILDING_LIST.filter(
     b => catFilter === 'all' || b.category === catFilter
   );
@@ -93,7 +95,7 @@ export default function BuildToolbar({
           }`}
         >
           <Hammer className="h-3.5 w-3.5" />
-          <span>🔨 건설·개간</span>
+          <span>{tFac('vbar.tabBuild')}</span>
         </button>
 
         <button
@@ -111,7 +113,7 @@ export default function BuildToolbar({
           }`}
         >
           <Building2 className="h-3.5 w-3.5" />
-          <span>🏛️ 시설·공방</span>
+          <span>{tFac('vbar.tabFacility')}</span>
           {(spoiledCount > 0 || questAlert) && (
             <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
           )}
@@ -132,7 +134,7 @@ export default function BuildToolbar({
           }`}
         >
           <Users className="h-3.5 w-3.5" />
-          <span>👥 부족·물류</span>
+          <span>{tFac('vbar.tabTribe')}</span>
         </button>
 
         <button
@@ -150,7 +152,7 @@ export default function BuildToolbar({
           }`}
         >
           <ShieldAlert className="h-3.5 w-3.5" />
-          <span>🛡️ 방어·일지</span>
+          <span>{tFac('vbar.tabDefense')}</span>
         </button>
       </div>
 
@@ -162,10 +164,10 @@ export default function BuildToolbar({
             <div role="tablist" aria-label="건설 시설 분류" className="flex flex-wrap gap-1">
               {(
                 [
-                  ['all', '전체'],
-                  ['wall', '🛡️ 성벽'],
-                  ['facility', '⛺ 시설'],
-                  ['decor', '🌺 조경'],
+                  ['all', tFac('vbar.catAll')],
+                  ['wall', tFac('vbar.catWall')],
+                  ['facility', tFac('vbar.catFacility')],
+                  ['decor', tFac('vbar.catDecor')],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -200,7 +202,7 @@ export default function BuildToolbar({
                 }`}
                 title="손가락으로 끌어서 성벽이나 오솔길을 한 줄로 연속 설치합니다"
               >
-                🧱 성벽·길 드래그 설치 {lineDragMode ? 'ON' : 'OFF'}
+                {tFac('vbar.lineDrag', { state: lineDragMode ? 'ON' : 'OFF' })}
               </button>
 
               <button
@@ -214,7 +216,7 @@ export default function BuildToolbar({
                 title="오솔길 도로를 깔면 짐꾼과 주민의 이동·물류 속도가 +60% 빨라집니다"
               >
                 <Route className="h-3 w-3" />
-                🛣️ 오솔길 포장
+                {tFac('vbar.pathPave')}
               </button>
 
               <button

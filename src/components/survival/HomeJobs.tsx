@@ -6,13 +6,14 @@ import { useLanguage } from '@/i18n/LanguageContext';
 
 /** Live real-time job card: shows remaining time or a claim button. */
 export function JobCard({ title, job, now, claimLabel, onClaim }: { title: string; job: TimedJob; now: number; claimLabel: string; onClaim: () => void }) {
+  const { tFac } = useLanguage();
   const done = now >= job.readyAt;
   return (
     <div className={`pixel-frame p-2 text-xs ${done ? 'bg-primary/20' : 'bg-card'}`}>
       <div className="flex items-center gap-1.5">
         {done ? <Sparkles className="!h-5 !w-5 text-primary" /> : <Hourglass className="!h-5 !w-5" />}
         <b className="text-sm">{title}</b>
-        <span className="ml-auto">{done ? '완료!' : `남은 시간 ${fmtRemaining(job.readyAt - now)}`}</span>
+        <span className="ml-auto">{done ? tFac('job.done') : tFac('job.remaining', { time: fmtRemaining(job.readyAt - now) })}</span>
       </div>
       {done
         ? <button type="button" onClick={onClaim} className="pixel-btn mt-2 h-11 w-full bg-primary text-primary-foreground">{claimLabel}</button>
@@ -28,13 +29,13 @@ interface ExpProps {
 }
 /** Base expedition: send with outside-earned fuel, watch the log, collect rewards and tomorrow's scout report. */
 export function ExpeditionPanel({ expedition, report, now, exploredTotal, mark, foodOwned, canSend, onSend, onClaim, onPin }: ExpProps) {
-  const { tTut } = useLanguage();
+  const { tTut, tFac } = useLanguage();
   const frags = mapFragments(exploredTotal, mark);
   const walked = Math.max(0, exploredTotal - mark) % 25;
   return (
     <div className="pixel-frame space-y-2 bg-card p-2 text-xs">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5"><Compass className="!h-5 !w-5" /><b className="text-sm">원정대</b></div>
+        <div className="flex items-center gap-1.5"><Compass className="!h-5 !w-5" /><b className="text-sm">{tFac('job.expedition')}</b></div>
         <ContextualHelpButton
           title={tTut('help.expedition.title')}
           bullets={[tTut('help.expedition.b1'), tTut('help.expedition.b2'), tTut('help.expedition.b3')]}
@@ -42,7 +43,7 @@ export function ExpeditionPanel({ expedition, report, now, exploredTotal, mark, 
       </div>
       {expedition ? (
         <>
-          <JobCard title="사냥터 원정" job={{ id: 'exp', ...expedition }} now={now} claimLabel="전리품 받기" onClaim={onClaim} />
+          <JobCard title={tFac('job.huntingExp')} job={{ id: 'exp', ...expedition }} now={now} claimLabel={tFac('job.claimLoot')} onClaim={onClaim} />
           <ul className="space-y-0.5 border-l-2 border-primary/50 pl-2">
             {expeditionLog(expedition, now).map((l, i) => <li key={i}>{l}</li>)}
           </ul>

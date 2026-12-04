@@ -46,7 +46,7 @@ export default function AncientAltarModal({
   inventions,
   onDiscover,
 }: Props) {
-  const { tTut } = useLanguage();
+  const { t, tTut, tFac } = useLanguage();
   const [tab, setTab] = useState<'altar' | 'codex'>('altar');
   const [cat, setCat] = useState<InventionCategory>('relic');
   const [mats, setMats] = useState<Record<string, number>>({});
@@ -108,9 +108,9 @@ export default function AncientAltarModal({
         <div className="flex items-center gap-2">
           <img src={altarImg} alt="" className="pixelated h-7 w-7 object-contain" />
           <div>
-            <b className="text-sm">🔮 고대 제단 · 유물 조합 & 발견 도감</b>
+            <b className="text-sm">{tFac('altarUi.title')}</b>
             <p className="text-[10px] text-muted-foreground">
-              미지의 재료 2~4종을 제단 홈에 올려 새로운 유물과 장비를 발견하세요
+              {tFac('altarUi.subtitle')}
             </p>
           </div>
         </div>
@@ -121,7 +121,7 @@ export default function AncientAltarModal({
           />
           <button
             type="button"
-            aria-label="고대 제단 닫기"
+            aria-label={t('dock.close')}
             onClick={onClose}
             className="pixel-btn flex items-center justify-center bg-card py-1.5 px-2.5 text-xs"
           >
@@ -142,7 +142,7 @@ export default function AncientAltarModal({
           className="pixel-btn h-auto min-h-0 gap-1 py-1.5 px-2.5 text-xs"
         >
           <Sparkles className="!h-4 !w-4" />
-          제단 홈 조합 (2~4종)
+          {tFac('altarUi.tabAltar')}
         </Button>
         <Button
           type="button"
@@ -154,7 +154,7 @@ export default function AncientAltarModal({
           className="pixel-btn h-auto min-h-0 gap-1 py-1.5 px-2.5 text-xs"
         >
           <BookOpen className="!h-4 !w-4" />
-          유물·레시피 도감 ({inventions.length}/{BLUEPRINTS.length + inventions.length})
+          {tFac('altarUi.tabCodex', { got: inventions.length, total: BLUEPRINTS.length + inventions.length })}
         </Button>
       </div>
 
@@ -172,7 +172,7 @@ export default function AncientAltarModal({
                   onClick={() => setCat(c.id)}
                   className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs"
                 >
-                  {c.label}
+                  {tFac(`altarUi.cat.${c.id}`)}
                 </Button>
               ))}
             </div>
@@ -180,9 +180,9 @@ export default function AncientAltarModal({
             {/* 4 Sacred Grooves (제단 홈 1~4) */}
             <div className="pixel-frame space-y-2 bg-card p-2.5">
               <div className="flex items-center justify-between">
-                <b>고대 제단 4대 공명 홈 (현재 {slotCount}/4종 투입)</b>
+                <b>{tFac('altarUi.grooves', { cur: slotCount })}</b>
                 <span className={validSlotCount ? 'font-bold text-primary' : 'text-destructive'}>
-                  {validSlotCount ? '조합 가능 (2~4종 충족)' : '재료 2~4종을 홈에 올려주세요'}
+                  {validSlotCount ? tFac('altarUi.ready') : tFac('altarUi.needMore')}
                 </span>
               </div>
               <div className="grid grid-cols-4 gap-1.5">
