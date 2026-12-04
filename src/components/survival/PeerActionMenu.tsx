@@ -4,6 +4,7 @@ import { Lock, MessageSquare, Send, X } from 'lucide-react';
 import type { EmoteId } from '@/lib/survival/presence';
 import type { PeerPlayer } from '@/hooks/useSurvivalPresence';
 import { EMOTE_ICON } from './emoteIcons';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface PeerChatMessage {
   id: string;
@@ -67,6 +68,7 @@ export default function PeerActionMenu({
   onSendChatMessage,
   onClose,
 }: Props) {
+  const { t, tShaman } = useLanguage();
   const [confirm, setConfirm] = useState<Confirm>(chatActive ? 'chat-room' : null);
   const [draft, setDraft] = useState('');
 
@@ -112,13 +114,13 @@ export default function PeerActionMenu({
       <div className="mb-2 flex items-center">
         <b className="text-base">{peer.name}</b>
         <span className="ml-2 text-xs text-muted-foreground">
-          Lv.{peer.level} · {Math.round(distance)}m{isAlly ? ' · 동료' : ''}
-          {inDuel ? ' · 전투 중' : ''}
-          {chatActive ? ' · 대화 중' : ''}
+          Lv.{peer.level} · {Math.round(distance)}m{isAlly ? ` · ${tShaman('peer.ally')}` : ''}
+          {inDuel ? ` · ${tShaman('peer.inDuel')}` : ''}
+          {chatActive ? ` · ${tShaman('peer.inChat')}` : ''}
         </span>
         <button
           type="button"
-          aria-label="닫기"
+          aria-label={t('dock.close')}
           onClick={onClose}
           className="ml-auto flex h-11 w-11 items-center justify-center"
         >
@@ -126,11 +128,11 @@ export default function PeerActionMenu({
         </button>
       </div>
       {!inRange && (
-        <p className="mb-2 text-xs text-destructive">가까이 다가가야 상호작용할 수 있습니다.</p>
+        <p className="mb-2 text-xs text-destructive">{tShaman('peer.outOfRange')}</p>
       )}
       {!canSpeak && (
         <p className="mb-2 rounded border border-border bg-accent/15 px-2 py-1 text-[11px] text-muted-foreground">
-          🔒 Lv.5 주술사 「언어 학습」 전까지는 <b>우우</b>, <b>하트(호감)</b>, <b>전투</b> 표시만 할 수 있습니다.
+          {tShaman('peer.langLocked')}
         </p>
       )}
 
@@ -142,26 +144,26 @@ export default function PeerActionMenu({
             onClick={onAttack}
             className="pixel-btn min-h-14 w-full bg-destructive text-base text-destructive-foreground disabled:opacity-40"
           >
-            공격하기
+            {tShaman('peer.attack')}
           </button>
         ) : (
           <div className="space-y-1.5">
             <div className={`grid ${canSpeak ? 'grid-cols-5' : 'grid-cols-3'} gap-1.5`}>
               <Btn
                 icon={EMOTE_ICON.hello}
-                label="우우"
+                label={tShaman('peer.emoteHello')}
                 disabled={!inRange}
                 onClick={() => onEmote('hello')}
               />
               <Btn
                 icon={EMOTE_ICON.love}
-                label="하트(호감)"
+                label={tShaman('peer.emoteLove')}
                 disabled={!inRange}
                 onClick={() => onEmote('love')}
               />
               <Btn
                 icon={EMOTE_ICON.duel}
-                label="전투"
+                label={tShaman('peer.emoteDuel')}
                 disabled={!inRange || isAlly}
                 onClick={() => setConfirm('duel')}
               />

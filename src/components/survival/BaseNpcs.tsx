@@ -9,6 +9,7 @@ import { DEFAULT_TRIBE_CLASS, getTribeClass, TRIBE_CLASS_LIST, type TribeClassId
 import TribeSprite from './TribeSprite';
 import { ITEMS } from '@/lib/survival/items';
 import type { Stack } from '@/lib/survival/types';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface DialogueStep {
   who: 'shaman' | 'huhakacha' | 'ambacho' | 'hero';
@@ -104,6 +105,7 @@ export default function BaseNpcs({
   onGrantBranches,
   onRecruitAmbacho,
 }: Props) {
+  const { tShaman, tTut } = useLanguage();
   const [open, setOpen] = useState<'shaman' | 'merc' | null>(shamanMet ? null : 'shaman');
   const [step, setStep] = useState(0);
   const [tour, setTour] = useState<number | null>(null);
@@ -116,8 +118,9 @@ export default function BaseNpcs({
   const trainCost = tribeTrainCost(tribe?.trainLevel ?? 0);
 
   const curTutorialStep = NEW_TUTORIAL_STEPS[step] ?? NEW_TUTORIAL_STEPS[0];
+  const talkKey = `npc.talk${Math.floor(now / 60000) % 3}`;
   const line = shamanMet
-    ? { who: 'shaman' as const, name: '떠돌이 주술사', text: TALK[Math.floor(now / 60000) % TALK.length] }
+    ? { who: 'shaman' as const, name: tTut('speaker.shaman'), text: tShaman(talkKey) }
     : curTutorialStep;
 
   const next = () => {
@@ -176,15 +179,15 @@ export default function BaseNpcs({
   });
   const tap = (k: 'shaman' | 'merc') => (e: React.MouseEvent) => { e.stopPropagation(); if (!dragged.current) setOpen(k); };
   return <>
-    <motion.button key={`s-${offsets.shaman?.x}-${offsets.shaman?.y}`} type="button" aria-label="떠돌이 주술사 (끌어서 이동)" {...dragProps('shaman')} onClick={tap('shaman')} className={`${npcBtn} touch-none`} style={{ left: 58 + (offsets.shaman?.x ?? 0), bottom: -(offsets.shaman?.y ?? 0) }}>
+    <motion.button key={`s-${offsets.shaman?.x}-${offsets.shaman?.y}`} type="button" aria-label={tTut('speaker.shaman')} {...dragProps('shaman')} onClick={tap('shaman')} className={`${npcBtn} touch-none`} style={{ left: 58 + (offsets.shaman?.x ?? 0), bottom: -(offsets.shaman?.y ?? 0) }}>
       {!shamanMet && <span className="animate-bounce bg-primary px-1 text-[10px] font-bold text-primary-foreground">!</span>}
-      <img src={shamanArt} alt="떠돌이 주술사" className="pixelated h-16 w-auto" draggable={false} />
-      <span className="mt-0.5 whitespace-nowrap rounded bg-background/90 px-1 text-[10px] font-bold border border-foreground/50 shadow-sm">떠돌이 주술사</span>
+      <img src={shamanArt} alt={tTut('speaker.shaman')} className="pixelated h-16 w-auto" draggable={false} />
+      <span className="mt-0.5 whitespace-nowrap rounded bg-background/90 px-1 text-[10px] font-bold border border-foreground/50 shadow-sm">{tTut('speaker.shaman')}</span>
     </motion.button>
-    <motion.button key={`m-${offsets.merc?.x}-${offsets.merc?.y}`} type="button" aria-label="부족회관 (끌어서 이동)" {...dragProps('merc')} onClick={tap('merc')} className={`${npcBtn} touch-none`} style={{ right: 58 - (offsets.merc?.x ?? 0), bottom: -(offsets.merc?.y ?? 0) }}>
-      <span className={`px-1 text-[10px] ${injured ? 'bg-destructive text-destructive-foreground' : 'bg-accent text-accent-foreground'}`}>{injured ? '부상' : `${count}/${TRIBE_MAX}`}</span>
-      <img src={mercArt} alt="부족회관" className={`pixelated h-16 w-auto ${injured ? 'opacity-40' : ''}`} draggable={false} />
-      <span className="mt-0.5 whitespace-nowrap rounded bg-background/90 px-1 text-[10px] font-bold border border-foreground/50 shadow-sm">부족회관</span>
+    <motion.button key={`m-${offsets.merc?.x}-${offsets.merc?.y}`} type="button" aria-label={tShaman('npc.tribalHall')} {...dragProps('merc')} onClick={tap('merc')} className={`${npcBtn} touch-none`} style={{ right: 58 - (offsets.merc?.x ?? 0), bottom: -(offsets.merc?.y ?? 0) }}>
+      <span className={`px-1 text-[10px] ${injured ? 'bg-destructive text-destructive-foreground' : 'bg-accent text-accent-foreground'}`}>{injured ? tShaman('npc.injured') : `${count}/${TRIBE_MAX}`}</span>
+      <img src={mercArt} alt={tShaman('npc.tribalHall')} className={`pixelated h-16 w-auto ${injured ? 'opacity-40' : ''}`} draggable={false} />
+      <span className="mt-0.5 whitespace-nowrap rounded bg-background/90 px-1 text-[10px] font-bold border border-foreground/50 shadow-sm">{tShaman('npc.tribalHall')}</span>
     </motion.button>
     <Dialog open={open !== null} onOpenChange={o => { if (!o) { setOpen(null); setTour(null); } }}>
       <DialogContent className="pixel-panel max-h-[85dvh] max-w-sm overflow-y-auto" onClick={e => e.stopPropagation()}>

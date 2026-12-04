@@ -16,6 +16,10 @@ import { tutorialKo, type TutorialKey } from './content/tutorial.ko';
 import { tutorialEn } from './content/tutorial.en';
 import { tutorialZh } from './content/tutorial.zh';
 import { tutorialJa } from './content/tutorial.ja';
+import { shamanKo, type ShamanKey } from './content/shaman.ko';
+import { shamanEn } from './content/shaman.en';
+import { shamanZh } from './content/shaman.zh';
+import { shamanJa } from './content/shaman.ja';
 
 const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = {
   ko,
@@ -43,6 +47,13 @@ const TUTORIAL_DICTIONARIES: Record<Language, Record<TutorialKey, string>> = {
   en: tutorialEn,
   zh: tutorialZh,
   ja: tutorialJa,
+};
+
+const SHAMAN_DICTIONARIES: Record<Language, Record<ShamanKey, string>> = {
+  ko: shamanKo,
+  en: shamanEn,
+  zh: shamanZh,
+  ja: shamanJa,
 };
 
 function isSupportedLanguage(v: unknown): v is Language {
@@ -119,6 +130,20 @@ export function translateTutorial(
   );
 }
 
+export function translateShaman(
+  lang: Language,
+  key: ShamanKey | (string & {}),
+  params?: TranslationParams
+): string {
+  const dict = SHAMAN_DICTIONARIES[lang] as Record<string, string> | undefined;
+  const fallback = shamanKo as Record<string, string>;
+  const template = dict?.[key] ?? fallback[key] ?? key;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (_, token: string) =>
+    params[token] !== undefined ? String(params[token]) : `{${token}}`
+  );
+}
+
 interface LanguageContextValue {
   lang: Language;
   setLang: (next: Language) => void;
@@ -130,6 +155,7 @@ interface LanguageContextValue {
   tNode: (nodeId: string, fallbackName?: string) => string;
   tPet: (petId: string, fallbackName?: string) => string;
   tTut: (key: TutorialKey | (string & {}), params?: TranslationParams) => string;
+  tShaman: (key: ShamanKey | (string & {}), params?: TranslationParams) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
@@ -143,6 +169,7 @@ const LanguageContext = createContext<LanguageContextValue>({
   tNode: (id, fb) => fb ?? id,
   tPet: (id, fb) => fb ?? id,
   tTut: (key, params) => translateTutorial('ko', key, params),
+  tShaman: (key, params) => translateShaman('ko', key, params),
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
@@ -222,9 +249,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
+  const tShaman = useCallback(
+    (key: ShamanKey | (string & {}), params?: TranslationParams) =>
+      translateShaman(lang, key, params),
+    [lang]
+  );
+
   const value = useMemo(
-    () => ({ lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet, tTut }),
-    [lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet, tTut]
+    () => ({ lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet, tTut, tShaman }),
+    [lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet, tTut, tShaman]
   );
 
   return (
@@ -299,6 +332,12 @@ export function useLanguage(): LanguageContextValue {
       : (key: TutorialKey | (string & {}), params?: TranslationParams) =>
           translateTutorial(lang, key, params);
 
+  const safeTShaman =
+    typeof ctx?.tShaman === 'function'
+      ? ctx.tShaman
+      : (key: ShamanKey | (string & {}), params?: TranslationParams) =>
+          translateShaman(lang, key, params);
+
   return {
     lang,
     setLang: typeof ctx?.setLang === 'function' ? ctx.setLang : () => {},
@@ -310,7 +349,8 @@ export function useLanguage(): LanguageContextValue {
     tNode: safeTNode,
     tPet: safeTPet,
     tTut: safeTTut,
+    tShaman: safeTShaman,
   };
 }
 
-export type { Language, TranslationKey, ProgressionKey, WorldContentKey, TutorialKey, TranslationParams };
+export type { Language, TranslationKey, ProgressionKey, WorldContentKey, TutorialKey, ShamanKey, TranslationParams };

@@ -26,6 +26,7 @@ import type { Stack } from '@/lib/survival/types';
 import type { VillageBuildingId, VillageState } from '@/lib/survival/village';
 import type { OwnedPet } from '@/lib/survival/pets';
 import shamanImg from '@/assets/survival/npc-shaman.png';
+import { useLanguage } from '@/i18n/LanguageContext';
 import {
   checkShamanQuestStageProgress,
   SHAMAN_CLASSES,
@@ -71,6 +72,7 @@ export default function ShamanQuestModal({
   onOpenWorkshop,
   onOpenCivTech,
 }: Props) {
+  const { t, tShaman } = useLanguage();
   // Current view stage: defaults to current progression stage (0~3 for stages 1~4, 4 for stage 5 destiny)
   const currentStageIndex = shamanLevel >= 5 ? 4 : Math.min(3, Math.max(0, shamanLevel - 1));
   const [selectedStageIdx, setSelectedStageIdx] = useState<number>(currentStageIndex);
@@ -124,13 +126,13 @@ export default function ShamanQuestModal({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-sm font-bold text-foreground">
-                떠돌이 주술사 5단계 승급 & 마을 동시 성장
+                {tShaman('shamanPromo.title')}
               </h1>
-              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-500 border border-amber-500/40">
-                주술사 Lv.{shamanLevel}/5
+              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-500 border border-amber-500/40 shrink-0">
+                {tShaman('shamanPromo.shamanLv', { lv: shamanLevel })}
               </span>
-              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-500 border border-emerald-500/40">
-                마을 거점 Lv.{baseLevel}/3
+              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-500 border border-emerald-500/40 shrink-0">
+                {tShaman('shamanPromo.baseLv', { lv: baseLevel })}
               </span>
               {classMeta && (
                 <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold border ${classMeta.borderClass} ${classMeta.textClass} bg-background`}>
@@ -139,7 +141,7 @@ export default function ShamanQuestModal({
               )}
             </div>
             <p className="text-[10px] text-muted-foreground">
-              주술사의 스토리 과제를 수행하고 의식을 거행하여 주술사와 마을의 문명을 함께 발전시키세요
+              {tShaman('shamanPromo.subtitle')}
             </p>
           </div>
         </div>
@@ -147,7 +149,7 @@ export default function ShamanQuestModal({
           type="button"
           onClick={onClose}
           className="pixel-btn flex items-center justify-center bg-card py-1.5 px-2.5 text-xs"
-          aria-label="닫기"
+          aria-label={t('dock.close')}
         >
           <X className="!h-4 !w-4" />
         </button>

@@ -34,6 +34,7 @@ import { ITEMS, type ItemId } from '@/lib/survival/items';
 import { addStacks, hasAll } from '@/lib/survival/inventory';
 import type { GearInstance, Stack } from '@/lib/survival/types';
 import type { Loadout } from '@/lib/survival/equipment';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface Props {
   maxTribe?: number;
@@ -132,6 +133,7 @@ export default function TribalHallModal({
   onOpenExpedition, onOpenCivTech,
   expeditionBusy = false,
 }: Props) {
+  const { tShaman, tTut } = useLanguage();
   const [tab, setTab] = useState<TabKey>('dialogue');
   const [activeTopicId, setActiveTopicId] = useState<string>('status');
   const now = Date.now();
@@ -343,7 +345,7 @@ export default function TribalHallModal({
                     />
                   )}
                   <span className="absolute -bottom-2 whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[9px] font-bold text-background shadow">
-                    {currentTopic.speaker === 'ambacho' ? '파밍 부족민 암바초' : "교관 '후하카차'"}
+                    {currentTopic.speaker === 'ambacho' ? tTut('speaker.ambachoRole') : tTut('speaker.huhakacha')}
                   </span>
                 </div>
               </div>
@@ -352,18 +354,18 @@ export default function TribalHallModal({
                 <div className="flex items-center justify-between">
                   <b className="text-sm text-primary flex items-center gap-1">
                     <span>{currentTopic.icon}</span>
-                    <span>{currentTopic.title}</span>
+                    <span>{tShaman(`hall.topic.${currentTopic.id}.title`)}</span>
                   </b>
                   <span className="text-[10px] text-muted-foreground">
-                    {playerLevel < 5 && !languageLearned ? '원시 몸짓 소통' : '부족 신뢰도: 최고'}
+                    {playerLevel < 5 && !languageLearned ? tShaman('peer.emoteHello') : '★★★'}
                   </span>
                 </div>
 
                 <div className="pixel-box bg-background p-3 text-xs leading-relaxed space-y-1.5">
-                  <p>"{currentTopic.text}"</p>
+                  <p>"{tShaman(`hall.topic.${currentTopic.id}.text`)}"</p>
                   {playerLevel < 5 && !languageLearned && (
                     <p className="border-t border-border pt-1.5 text-[11px] text-muted-foreground italic">
-                      우우… 우우?! (족장님이 아직 원시 몸짓 단계이지만, 후하카차와 전사들은 족장님을 굳게 믿고 따르고 있습니다. Lv.5에 주술사에게 언어를 배우면 더 다양한 지휘가 가능합니다.)
+                      {tShaman('peer.langLocked')}
                     </p>
                   )}
                 </div>
@@ -372,7 +374,6 @@ export default function TribalHallModal({
 
             {/* Dialogue Topics Selector */}
             <div className="space-y-1.5">
-              <b className="text-xs text-muted-foreground">교관에게 질문 및 조언 구하기</b>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {DIALOGUE_TOPICS.map(topic => (
                   <button
@@ -387,7 +388,7 @@ export default function TribalHallModal({
                   >
                     <span className="text-base">{topic.icon}</span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs">{topic.title}</div>
+                      <div className="truncate text-xs">{tShaman(`hall.topic.${topic.id}.title`)}</div>
                       <div className="truncate text-[10px] opacity-75">
                         {topic.speaker === 'ambacho' ? '암바초와의 대화' : '후하카차의 조언'}
                       </div>
