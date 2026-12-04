@@ -4,12 +4,23 @@ import { ko, type TranslationKey } from './translations/ko';
 import { en } from './translations/en';
 import { zh } from './translations/zh';
 import { ja } from './translations/ja';
+import { progressionKo, type ProgressionKey } from './content/progression.ko';
+import { progressionEn } from './content/progression.en';
+import { progressionZh } from './content/progression.zh';
+import { progressionJa } from './content/progression.ja';
 
 const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = {
   ko,
   en,
   zh,
   ja,
+};
+
+const CONTENT_DICTIONARIES: Record<Language, Record<ProgressionKey, string>> = {
+  ko: progressionKo,
+  en: progressionEn,
+  zh: progressionZh,
+  ja: progressionJa,
 };
 
 function isSupportedLanguage(v: unknown): v is Language {
@@ -44,16 +55,32 @@ export function translate(
   );
 }
 
+export function translateContent(
+  lang: Language,
+  key: ProgressionKey | (string & {}),
+  params?: TranslationParams
+): string {
+  const dict = CONTENT_DICTIONARIES[lang] as Record<string, string> | undefined;
+  const fallback = progressionKo as Record<string, string>;
+  const template = dict?.[key] ?? fallback[key] ?? key;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (_, token: string) =>
+    params[token] !== undefined ? String(params[token]) : `{${token}}`
+  );
+}
+
 interface LanguageContextValue {
   lang: Language;
   setLang: (next: Language) => void;
   t: (key: TranslationKey, params?: TranslationParams) => string;
+  tContent: (key: ProgressionKey | (string & {}), params?: TranslationParams) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
   lang: 'ko',
   setLang: () => {},
   t: (key, params) => translate('ko', key, params),
+  tContent: (key, params) => translateContent('ko', key, params),
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
@@ -79,7 +106,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
-  const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
+  const tContent = useCallback(
+    (key: ProgressionKey | (string & {}), params?: TranslationParams) =>
+      translateContent(lang, key, params),
+    [lang]
+  );
+
+  const value = useMemo(() => ({ lang, setLang, t, tContent }), [lang, setLang, t, tContent]);
 
   return (
     <LanguageContext.Provider value={value}>
@@ -94,4 +127,4 @@ export function useLanguage(): LanguageContextValue {
   return useContext(LanguageContext);
 }
 
-export type { Language, TranslationKey, TranslationParams };
+export type { Language, TranslationKey, ProgressionKey, TranslationParams };

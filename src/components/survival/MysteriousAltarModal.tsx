@@ -9,9 +9,9 @@ import { MAX_ELECTRIC_CHARGE } from '@/lib/survival/mysteriousAltar';
 import SpriteAnimator from '@/components/survival/SpriteAnimator';
 import altarArt from '@/assets/mysterious/mysterious-altar.webp.asset.json';
 import { useSpriteAnimations } from '@/hooks/useSpriteAnimations';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 const RUST = { bg: '#2c1e1a', rust: '#5e3222', iron: '#3a3a3c', spark: '#38bdf8' };
-const GADGET_LABEL: Record<ElectricGadgetId, string> = { shock_baton: '번개의 창', arc_searchlight: '번개의 눈', magnetic_shield: '번개의 장막' };
 
 interface Props {
   open: boolean;
@@ -43,14 +43,20 @@ function Rivets() {
   );
 }
 
-function CostLine({ cost, owned }: { cost: Stack[]; owned: Stack[] }) {
+function CostLine({ cost, owned, tContent }: { cost: Stack[]; owned: Stack[]; tContent: (k: string) => string }) {
   return (
     <div className="flex flex-wrap gap-1">
       {cost.map(c => {
         const n = have(owned, c.itemId);
+        const itemLabel =
+          c.itemId === 'unknown_artifact_fragment'
+            ? tContent('mysterious.item.unknown_artifact_fragment')
+            : c.itemId === 'mystic_stone'
+              ? tContent('mysterious.recipe.mystic_stone.name')
+              : (ITEMS[c.itemId]?.name ?? c.itemId);
         return (
           <span key={c.itemId} className={`rounded-sm px-1.5 py-0.5 text-[10px] ${n >= c.count ? 'text-stone-200' : 'text-red-300'}`} style={{ background: RUST.iron }}>
-            {ITEMS[c.itemId]?.name ?? c.itemId} {n}/{c.count}
+            {itemLabel} {n}/{c.count}
           </span>
         );
       })}
@@ -92,11 +98,12 @@ export function MysteriousAltarArt({ size = 96 }: { size?: number }) {
 }
 
 export default function MysteriousAltarModal(p: Props) {
+  const { t, tContent } = useLanguage();
   const [busy, setBusy] = useState(false);
   const hasDynamo = p.relics.includes('dynamo_cell');
   const pct = Math.round((p.charge / MAX_ELECTRIC_CHARGE) * 100);
   const run = (fn: () => unknown) => { if (busy) return; setBusy(true); try { fn(); } finally { setBusy(false); } };
-  const btn = 'min-h-11 rounded-sm px-3 text-xs font-bold text-stone-100 disabled:opacity-40 border border-black/50';
+  const btn = 'min-h-11 rounded-sm px-3 text-xs font-bold text-stone-100 disabled:opacity-40 border border-black/50 whitespace-nowrap';
   const btnStyle = { background: `linear-gradient(180deg, #6b4433, ${RUST.rust})`, boxShadow: 'inset 0 1px 0 #9a6a50, inset 0 -2px 0 #2c1e1a' };
 
   return (
@@ -105,18 +112,21 @@ export default function MysteriousAltarModal(p: Props) {
         <div className="relative p-3 text-stone-200" style={{ borderTop: '6px solid', borderImage: 'repeating-linear-gradient(135deg,#d4a843 0 8px,#2c1e1a 8px 16px) 6' }}>
           <Rivets />
           <div className="mb-2 flex items-center justify-between">
-            <DialogTitle className="font-pixel text-base" style={{ color: '#e9b892' }}>⚙ 신비한 제단</DialogTitle>
-            <button type="button" aria-label="닫기" onClick={() => p.onOpenChange(false)} className="flex h-11 w-11 items-center justify-center text-stone-300"><X className="!h-5 !w-5" /></button>
+            <DialogTitle className="font-pixel text-base truncate" style={{ color: '#e9b892' }}>{tContent('mysterious.altarTitle')}</DialogTitle>
+            <button type="button" aria-label={t('dock.close')} onClick={() => p.onOpenChange(false)} className="flex h-11 w-11 items-center justify-center text-stone-300"><X className="!h-5 !w-5" /></button>
           </div>
 
           <div className="relative mb-3 flex items-center gap-3 rounded-sm p-2" style={{ background: RUST.iron }}>
             <Rivets />
             <MysteriousAltarArt size={72} />
-            <div className="flex-1">
-              <p className="text-[11px] text-stone-300">녹슨 철판과 휘어진 쇠막대. 무엇에 쓰던 것인지 아무도 모른다.</p>
+            <div className="flex-1 min-w-0">
+              <p className="i18n-card-text text-[11px] text-stone-300 leading-snug">{tContent('mysterious.altarLore')}</p>
               {hasDynamo && (
                 <div className="mt-2">
-                  <div className="flex justify-between text-[11px] font-bold" style={{ color: RUST.spark }}><span>⚡ 전기 에너지</span><span>{p.charge} / {MAX_ELECTRIC_CHARGE}</span></div>
+                  <div className="flex justify-between text-[11px] font-bold" style={{ color: RUST.spark }}>
+                    <span>{tContent('mysterious.electricEnergy')}</span>
+                    <span>{p.charge} / {MAX_ELECTRIC_CHARGE}</span>
+                  </div>
                   <div className="mt-1 h-2.5 overflow-hidden rounded-sm bg-black/60">
                     <motion.div className="h-full" style={{ background: RUST.spark, boxShadow: `0 0 8px ${RUST.spark}` }} animate={{ width: `${pct}%` }} />
                   </div>
@@ -127,26 +137,26 @@ export default function MysteriousAltarModal(p: Props) {
 
           {!p.built ? (
             <div className="space-y-2">
-              <p className="text-xs font-bold" style={{ color: '#e9b892' }}>히든 퀘스트 · 녹슨 거인의 뼈대</p>
-              <p className="text-[11px] text-stone-300">유물 파편이 기계 기운({p.engineering}/{p.engineeringRequired})에 반응한다. 쇳덩이를 모아 제단을 세우자.</p>
-              <CostLine cost={MYSTERIOUS_ALTAR_COST} owned={p.owned} />
-              <button type="button" className={`${btn} w-full`} style={btnStyle} onClick={() => run(p.onBuild)}>제단 세우기</button>
+              <p className="text-xs font-bold" style={{ color: '#e9b892' }}>{tContent('mysterious.questTitle')}</p>
+              <p className="i18n-card-text text-[11px] text-stone-300 leading-snug">{tContent('mysterious.questDesc', { cur: p.engineering, req: p.engineeringRequired })}</p>
+              <CostLine cost={MYSTERIOUS_ALTAR_COST} owned={p.owned} tContent={tContent} />
+              <button type="button" className={`${btn} w-full`} style={btnStyle} onClick={() => run(p.onBuild)}>{tContent('mysterious.buildBtn')}</button>
             </div>
           ) : (
             <div className="space-y-2">
               {hasDynamo && (
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" className={btn} style={{ ...btnStyle, color: RUST.spark }} onClick={() => run(p.onCrank)}>손잡이 돌리기 +3⚡</button>
+                  <button type="button" className={btn} style={{ ...btnStyle, color: RUST.spark }} onClick={() => run(p.onCrank)}>{tContent('mysterious.crankBtn')}</button>
                   {ELECTRIC_GADGETS.filter(g => p.relics.includes(g)).map(g => (
                     <button key={g} type="button" className={btn} style={p.activeGadgets.includes(g) ? { ...btnStyle, outline: `2px solid ${RUST.spark}`, color: RUST.spark } : btnStyle} onClick={() => p.onToggleGadget(g)}>
-                      {GADGET_LABEL[g]} {p.activeGadgets.includes(g) ? '켜짐' : '꺼짐'}
+                      {tContent(`mysterious.recipe.${g}.name`)} {p.activeGadgets.includes(g) ? tContent('mysterious.on') : tContent('mysterious.off')}
                     </button>
                   ))}
                 </div>
               )}
               {have(p.owned, 'mystic_musket') > 0 && (
                 <button type="button" className={btn} style={p.musketArmed ? { ...btnStyle, outline: '2px solid #f97316' } : btnStyle} onClick={p.onToggleMusket}>
-                  신비의 살 {p.musketArmed ? '장전됨' : '장전하기'} ({have(p.owned, 'mystic_musket')}발)
+                  {tContent('mysterious.recipe.mystic_musket.name')} {p.musketArmed ? tContent('mysterious.armed') : tContent('mysterious.arm')} ({tContent('mysterious.shots', { count: have(p.owned, 'mystic_musket') })})
                 </button>
               )}
               {MYSTERIOUS_RECIPES.map(r => {
@@ -155,15 +165,15 @@ export default function MysteriousAltarModal(p: Props) {
                 return (
                   <div key={r.id} className="relative rounded-sm p-2" style={{ background: RUST.iron, borderLeft: `3px solid ${RUST.rust}` }}>
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold text-stone-100">{r.name}</p>
-                        <p className="text-[11px] text-stone-400">{r.desc}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="i18n-card-text text-sm font-bold text-stone-100 truncate">{tContent(`mysterious.recipe.${r.id}.name`)}</p>
+                        <p className="i18n-card-text text-[11px] text-stone-400 leading-snug line-clamp-2">{tContent(`mysterious.recipe.${r.id}.desc`)}</p>
                       </div>
-                      <button type="button" disabled={done || locked} className={btn} style={btnStyle} onClick={() => run(() => p.onCraft(r.id))}>
-                        {done ? '보유' : locked ? '🔒' : '조립'}
+                      <button type="button" disabled={done || locked} className={`${btn} shrink-0`} style={btnStyle} onClick={() => run(() => p.onCraft(r.id))}>
+                        {done ? tContent('mysterious.owned') : locked ? '🔒' : tContent('mysterious.assemble')}
                       </button>
                     </div>
-                    {!done && <div className="mt-1"><CostLine cost={r.cost} owned={p.owned} /></div>}
+                    {!done && <div className="mt-1"><CostLine cost={r.cost} owned={p.owned} tContent={tContent} /></div>}
                   </div>
                 );
               })}

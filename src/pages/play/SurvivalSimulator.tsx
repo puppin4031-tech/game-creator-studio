@@ -229,7 +229,7 @@ const craftCatOf = (id: ItemId): CraftCat => {
 
 export default function SurvivalSimulator({ realGps = false }: { realGps?: boolean }) {
   const { user, profile, isLoading: authLoading, signOut, refreshProfile } = useAuth();
-  const { t } = useLanguage();
+  const { t, tContent } = useLanguage();
   // Opening now lives on the main page ("/"); first-time players see the 5-step story tutorial before entering the world.
   const [showOpening, setShowOpening] = useState(false);
   const [chiefName, setChiefName] = useState(() => localStorage.getItem(PIONEER_NAME_KEY) ?? '');
@@ -2857,9 +2857,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   {baseTab === 'village' && s.mysteriousAltarUnlocked && (
                     <button type="button" onClick={() => setAltarOpen(true)} className="mb-2 flex w-full min-h-11 items-center gap-2 rounded-sm p-2 text-left" style={{ background: '#2c1e1a', border: '2px solid #5e3222' }}>
                       <MysteriousAltarArt size={44} />
-                      <span className="flex-1">
-                        <span className="block font-pixel text-sm" style={{ color: '#e9b892' }}>{s.mysteriousAltarBuilt ? '신비한 제단' : '히든 퀘스트 · 녹슨 거인의 뼈대'}</span>
-                        <span className="block text-[11px] text-stone-400">{s.mysteriousRelics?.includes('dynamo_cell') ? `⚡ ${s.electricCharge ?? 0} / 100` : '녹슨 쇳덩이에서 푸른 불꽃이 튄다'}</span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block font-pixel text-sm truncate" style={{ color: '#e9b892' }}>{s.mysteriousAltarBuilt ? tContent('mysterious.altarTitle') : tContent('mysterious.questTitle')}</span>
+                        <span className="block text-[11px] text-stone-400 truncate">{s.mysteriousRelics?.includes('dynamo_cell') ? `⚡ ${s.electricCharge ?? 0} / 100` : tContent('mysterious.altarLore')}</span>
                       </span>
                     </button>
                   )}

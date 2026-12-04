@@ -19,6 +19,7 @@ import type { OwnedPet } from '@/lib/survival/pets';
 import type { Stack } from '@/lib/survival/types';
 import { Skull, Sparkles, Check, Lock, ChevronRight, Info } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface EvolutionModalProps {
   isOpen?: boolean;
@@ -45,6 +46,7 @@ export const ShamanEvolutionModal: React.FC<EvolutionModalProps> = ({
   onEvolvePetToSkullDragon,
   affinityState = defaultAffinityState(),
 }) => {
+  const { t, tContent } = useLanguage();
   const show = isOpen !== undefined ? isOpen : !!open;
 
   // Determine initial selected tab: player's dominant affinity, or nature by default
@@ -134,8 +136,8 @@ export const ShamanEvolutionModal: React.FC<EvolutionModalProps> = ({
                     </span>
                   )}
                 </div>
-                <span className="truncate w-full text-center font-bold text-xs mt-0.5">
-                  {aff.name.split(' ')[0]}
+                <span className="i18n-card-text truncate w-full text-center font-bold text-xs mt-0.5">
+                  {tContent(`affinity.${affKey}.short`)}
                 </span>
                 <span className={`text-[11px] font-mono font-bold mt-0.5 ${aff.themeColor}`}>
                   {pts} pt
@@ -151,9 +153,9 @@ export const ShamanEvolutionModal: React.FC<EvolutionModalProps> = ({
             <div className="flex items-center gap-1.5">
               <span className="text-lg">{currentMeta.icon}</span>
               <span className={`text-sm font-bold ${currentMeta.themeColor}`}>
-                {currentMeta.name}
+                {tContent(`affinity.${selectedAffinity}.name`)}
               </span>
-              <span className="text-[11px] text-stone-300">({currentMeta.title})</span>
+              <span className="text-[11px] text-stone-300 truncate">({tContent(`affinity.${selectedAffinity}.title`)})</span>
             </div>
             <div className="text-right">
               <span className="text-xs font-bold text-amber-300 font-mono">
@@ -202,19 +204,19 @@ export const ShamanEvolutionModal: React.FC<EvolutionModalProps> = ({
                   key={subId}
                   className="bg-black/50 border border-stone-700/80 p-2.5 rounded flex flex-col justify-between space-y-1"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold flex items-center gap-1">
-                      <span>{sub.icon}</span> {sub.name}
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="i18n-card-text text-xs font-bold flex items-center gap-1 truncate">
+                      <span>{sub.icon}</span> {tContent(`energy.${subId}.name`)}
                     </span>
-                    <span className={`text-xs font-mono font-bold ${currentMeta.themeColor}`}>
+                    <span className={`text-xs font-mono font-bold shrink-0 ${currentMeta.themeColor}`}>
                       {val} pt
                     </span>
                   </div>
-                  <p className="text-[10px] text-stone-300 leading-snug">
-                    {sub.desc}
+                  <p className="i18n-card-text text-[10px] text-stone-300 leading-snug line-clamp-2">
+                    {tContent(`energy.${subId}.desc`)}
                   </p>
-                  <div className="text-[9px] text-amber-200/90 bg-white/5 p-1 rounded border border-white/10 mt-1">
-                    <b>수련:</b> {sub.howToGain}
+                  <div className="i18n-card-text text-[9px] text-amber-200/90 bg-white/5 p-1 rounded border border-white/10 mt-1 line-clamp-2">
+                    {tContent(`energy.${subId}.how`)}
                   </div>
                 </div>
               );

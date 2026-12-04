@@ -1,4 +1,5 @@
 import EraCivilizationModal from './EraCivilizationModal';
+import { useLanguage } from '@/i18n/LanguageContext';
 import { HISTORICAL_ERAS } from '@/data/eraTechTree';
 import { eraBenefits, type EraProgress } from '@/lib/survival/eraProgression';
 import type { ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
@@ -306,6 +307,7 @@ export default function BaseVillageView({
   onCookShamanDish,
   onClaimShamanCooking,
 }: Props) {
+  const { tContent } = useLanguage();
   const [showEraConsole, setShowEraConsole] = useState(false);
   const eraPerks = eraBenefits(eraProgress);
   const vState = useMemo(() => ensureVillageState(village, hasAltar), [village, hasAltar]);
@@ -755,7 +757,7 @@ export default function BaseVillageView({
       <VillageHUD
         baseLevel={baseLevel}
         gridSize={villageGridSize}
-        eraTitleBadge={HISTORICAL_ERAS[eraProgress.currentEra - 1].name}
+        eraTitleBadge={tContent(`era.${eraProgress.currentEra}.name`)}
         onOpenCivTech={() => setActiveModal('civ_tech')}
         woodCount={woodCount}
         stoneCount={stoneCount}
@@ -782,8 +784,8 @@ export default function BaseVillageView({
       />
 
       {!hudCollapsed && (
-        <Button variant="outline" className="pixel-btn min-h-10 w-full gap-2 text-xs" onClick={() => setShowEraConsole(true)}>
-          유물 연구 · 건물 빌드 · {HISTORICAL_ERAS[eraProgress.currentEra - 1].name}
+        <Button variant="outline" className="pixel-btn min-h-10 w-full gap-2 text-xs whitespace-nowrap truncate" onClick={() => setShowEraConsole(true)}>
+          {tContent('eraUi.openConsoleBtn', { era: tContent(`era.${eraProgress.currentEra}.name`) })}
         </Button>
       )}
       <EraCivilizationModal open={showEraConsole} onClose={() => setShowEraConsole(false)} progress={eraProgress} storage={storage} backpack={backpack} ready={ready && inBase} onDevelop={onDevelopArtifact} onBuild={onBuildEraBuilding} />

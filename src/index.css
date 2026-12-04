@@ -300,3 +300,9 @@ html, body { touch-action: manipulation; }
 [data-lang="en"] .pixel-btn {
   letter-spacing: -0.015em;
 }
+
+[data-lang="en"] .i18n-card-text {
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}

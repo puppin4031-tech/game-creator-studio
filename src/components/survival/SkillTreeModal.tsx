@@ -33,6 +33,7 @@ import { hiddenQuestFor, nextEnergyMilestone } from '@/data/subEnergyHiddenQuest
 import type { ShamanClassId } from '@/lib/survival/shamanEvolution';
 import { X, Lock, Check, Sparkles, ChevronRight, Wand2, Shield, Swords, Flame, RotateCcw, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface SkillTreeModalProps {
   open: boolean;
@@ -73,6 +74,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
   onResetModularSpecialization,
   onUseModularSkill,
 }) => {
+  const { t, tContent } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabType>('fusion');
 
   // Fusion bench state
@@ -118,8 +120,18 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
     ? FUSED_SKILLS_MAP[effectiveSelectedSkillId]
     : undefined;
   const activeCategory = activeBaseAction?.category ?? activeFusedDef?.category ?? 'attack';
+  const localizedSkillName = (skillId: string, skill?: PlayerModularSkill): string => {
+    if (BASE_ACTIONS[skillId as BaseActionId]) {
+      return tContent(`baseAction.${skillId}.name`);
+    }
+    if (FUSED_SKILLS_MAP[skillId]) {
+      const awak = (skill?.masteryLevel ?? 1) >= 10 || !!skill?.isAwakened;
+      return tContent(`fused.${skillId}.${awak ? 'name2' : 'name1'}`);
+    }
+    return getSkillDisplayName(skillId, skill);
+  };
   const activeDisplayName = effectiveSelectedSkillId
-    ? getSkillDisplayName(effectiveSelectedSkillId, activePlayerSkill)
+    ? localizedSkillName(effectiveSelectedSkillId, activePlayerSkill)
     : '';
   const activeDisplayIcon = effectiveSelectedSkillId
     ? getSkillDisplayIcon(effectiveSelectedSkillId)
@@ -144,72 +156,71 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
       <div className="relative flex h-[90dvh] w-full max-w-2xl flex-col rounded-2xl border-4 border-[#2b1d14] bg-[#1c1917] text-[#e7e5e4] shadow-2xl overflow-hidden">
         {/* Header Bar */}
         <div className="flex items-center justify-between border-b-2 border-[#2b1d14] bg-[#292524] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">⚡</span>
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-amber-300">
-                선사시대 기운 & 모듈러 스킬 시스템
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xl shrink-0">⚡</span>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-extrabold text-amber-300 truncate">
+                {tContent('skillUi.header')}
               </h2>
-              <p className="text-[10px] text-stone-400">
-                행동으로 기운을 쌓고, 기본 동작과 융합하여 각성된 전설 기술을 연마하세요
+              <p className="i18n-card-text text-[10px] text-stone-400 truncate">
+                {tContent('skillUi.headerSub')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#44403c] bg-[#1c1917] text-stone-300 hover:bg-[#292524] active:scale-95"
-            aria-label="닫기"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#44403c] bg-[#1c1917] text-stone-300 hover:bg-[#292524] active:scale-95"
+            aria-label={t('dock.close')}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* 3 Main Tabs: [기운 현황], [스킬 조합대], [내 스킬] */}
+        {/* 3 Main Tabs */}
         <div className="flex border-b border-[#2b1d14] bg-[#1c1917]">
           <button
             type="button"
             onClick={() => setActiveTab('affinity')}
-            className={`flex-1 py-2.5 text-xs font-bold transition-colors border-b-2 ${
+            className={`flex-1 min-w-0 py-2.5 px-1 text-xs font-bold transition-colors border-b-2 whitespace-nowrap truncate ${
               activeTab === 'affinity'
                 ? 'border-amber-500 bg-[#292524] text-amber-300'
                 : 'border-transparent text-stone-400 hover:text-stone-200 hover:bg-[#221f1d]'
             }`}
           >
-            기운 현황 (12기운)
+            {tContent('skillUi.tabAffinity')}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('fusion')}
-            className={`flex-1 py-2.5 text-xs font-bold transition-colors border-b-2 ${
+            className={`flex-1 min-w-0 py-2.5 px-1 text-xs font-bold transition-colors border-b-2 whitespace-nowrap truncate ${
               activeTab === 'fusion'
                 ? 'border-amber-500 bg-[#292524] text-amber-300'
                 : 'border-transparent text-stone-400 hover:text-stone-200 hover:bg-[#221f1d]'
             }`}
           >
-            ✨ 스킬 조합대 (융합)
+            {tContent('skillUi.tabFusion')}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('my_skills')}
-            className={`flex-1 py-2.5 text-xs font-bold transition-colors border-b-2 ${
+            className={`flex-1 min-w-0 py-2.5 px-1 text-xs font-bold transition-colors border-b-2 whitespace-nowrap truncate ${
               activeTab === 'my_skills'
                 ? 'border-amber-500 bg-[#292524] text-amber-300'
                 : 'border-transparent text-stone-400 hover:text-stone-200 hover:bg-[#221f1d]'
             }`}
           >
-            내 스킬 및 숙련도 ({Object.keys(unlocked).length})
+            {tContent('skillUi.tabMySkills', { count: Object.keys(unlocked).length })}
           </button>
         </div>
 
-        {/* Tab 1: [기운 현황] */}
+        {/* Tab 1: [12 Sub-Energies] */}
         {activeTab === 'affinity' && (
           <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
             <div className="rounded-xl border border-[#44403c] bg-[#292524] p-3 text-xs leading-relaxed">
-              <b className="text-amber-300">💡 4대 성향과 12대 서브 에너지</b>
-              <p className="text-stone-300 text-[11px] mt-1">
-                강제된 직업 선택 없이 실제 생존 행동(걷기, 채집, 사냥, 전투, 건축, 요리, 기도)을 통해 자연스럽게 기운을 수련합니다.
-                <b>보유 기운</b>은 스킬 조합 시 <b>-{SKILL_FUSION_ENERGY_COST}</b>씩 소모되며, <b>누적 기운</b>은 절대 줄어들지 않고 성향·마을 오라·패시브 특전·히든 퀘스트(<b>60~80</b>) 기준에 영구 유지됩니다.
+              <b className="text-amber-300">{tContent('skillUi.affinityIntroTitle')}</b>
+              <p className="i18n-card-text text-stone-300 text-[11px] mt-1">
+                {tContent('skillUi.affinityIntroDesc')}
               </p>
             </div>
 
@@ -235,23 +246,25 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-xl shrink-0">{def.icon}</span>
                         <div className="min-w-0">
-                          <b className="text-xs text-stone-100 block truncate">{def.name}</b>
-                          <span className="block text-[9px] text-stone-400">{AFFINITIES[def.affinity].name} 성향</span>
+                          <b className="i18n-card-text text-xs text-stone-100 block truncate">{tContent(`energy.${energyId}.name`)}</b>
+                          <span className="block text-[9px] text-stone-400 truncate">{tContent(`affinity.${def.affinity}.short`)}</span>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 font-mono leading-tight">
+                      <div className="text-right shrink-0 font-mono leading-tight whitespace-nowrap">
                         <span className={`block text-[11px] font-bold ${isReadyForFusion ? 'text-amber-300' : 'text-stone-300'}`}>
-                          보유 {spendableVal}/{SKILL_FUSION_ENERGY_COST}
+                          {tContent('skillUi.heldOf', { val: spendableVal, cost: SKILL_FUSION_ENERGY_COST })}
                         </span>
                         <span className="block text-[9px] text-stone-400">
-                          누적 {goal ? `${lifetimeVal} / ${goal}` : lifetimeVal}
+                          {tContent('skillUi.total')} {goal ? `${lifetimeVal}/${goal}` : lifetimeVal}
                         </span>
                       </div>
                     </div>
 
-                    <p className="text-[10px] text-stone-300 line-clamp-1">{def.howToGain}</p>
+                    <p className="i18n-card-text text-[10px] text-stone-300 line-clamp-2">{tContent(`energy.${energyId}.how`)}</p>
                     {omen && hq && (
-                      <span title={`주술사를 찾아가 보세요 · ${hq.objective}`} className="self-start rounded-full border border-cyan-400/60 bg-cyan-950/50 px-2 py-0.5 text-[9px] font-bold text-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.45)] animate-pulse">✨ 히든 징조 · {hq.title}</span>
+                      <span title={tContent(`hq.${hq.id}.obj`)} className="self-start rounded-full border border-cyan-400/60 bg-cyan-950/50 px-2 py-0.5 text-[9px] font-bold text-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.45)] animate-pulse truncate max-w-full">
+                        {tContent('skillUi.hiddenOmen', { title: tContent(`hq.${hq.id}.title`) })}
+                      </span>
                     )}
 
                     {/* Progress toward the next lifetime milestone */}
@@ -268,21 +281,21 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
           </div>
         )}
 
-        {/* Tab 2: [스킬 조합대] */}
+        {/* Tab 2: [Fusion Bench] */}
         {activeTab === 'fusion' && (
           <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 flex flex-col justify-between">
             <div className="space-y-3">
               <div className="rounded-xl border border-[#44403c] bg-[#292524] p-3 text-xs">
-                <b className="text-amber-300">🛠️ 원시 스킬 융합대 (Modular Fusion Bench)</b>
-                <p className="text-[11px] text-stone-300 mt-1">
-                  <b>[기본 동작]</b> 1개와 <b>[해금된 기운(≥30)]</b> 1개를 결합하여 강력한 모듈러 스킬을 창조합니다.
+                <b className="text-amber-300">{tContent('skillUi.benchIntroTitle')}</b>
+                <p className="i18n-card-text text-[11px] text-stone-300 mt-1">
+                  {tContent('skillUi.benchIntroDesc')}
                 </p>
               </div>
 
               {/* Slot 1: Base Action Picker */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-stone-300">
-                  1단계: 기본 동작 선택 (Base Action)
+                  {tContent('skillUi.step1')}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {BASE_ACTION_LIST.map(action => {
@@ -293,7 +306,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                         key={action.id}
                         type="button"
                         onClick={() => setSelectedBaseAction(action.id)}
-                        className={`relative flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-all ${
+                        className={`relative flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition-all min-w-0 ${
                           isSelected
                             ? 'border-amber-400 bg-amber-950/40 shadow-[0_0_8px_rgba(245,158,11,0.4)]'
                             : isUnlockedBase
@@ -302,14 +315,16 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                         }`}
                       >
                         {!isUnlockedBase && (
-                          <span className="absolute top-1.5 right-1.5 text-[10px] text-stone-400" title="퀘스트로 해금 필요">
+                          <span className="absolute top-1.5 right-1.5 text-[10px] text-stone-400" title={tContent('skillUi.questUnlockNeeded')}>
                             🔒
                           </span>
                         )}
                         <span className="text-2xl mb-1">{action.icon}</span>
-                        <b className="text-xs text-stone-100">{action.name}</b>
-                        <span className="text-[9px] text-stone-400 mt-0.5">
-                          {isUnlockedBase ? action.category : '퀘스트 해금 필요'}
+                        <b className="i18n-card-text text-xs text-stone-100 truncate w-full">{tContent(`baseAction.${action.id}.name`)}</b>
+                        <span className="text-[9px] text-stone-400 mt-0.5 truncate w-full">
+                          {isUnlockedBase
+                            ? action.category === 'attack' ? tContent('skillUi.catAttack') : action.category === 'defense' ? tContent('skillUi.catDefense') : tContent('skillUi.catBuff')
+                            : tContent('skillUi.questUnlockNeeded')}
                         </span>
                       </button>
                     );
@@ -320,10 +335,10 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
               {/* Slot 2: Sub-Energy Picker */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-stone-300 flex flex-wrap items-center justify-between gap-1">
-                  <span>2단계: 주입할 기운 선택 (보유 기운 {SKILL_FUSION_ENERGY_COST} 소모)</span>
-                  <span className="text-[10px] text-amber-300 font-mono">
-                    {SUB_ENERGIES[selectedSubEnergy]?.name} · 보유 기운: {currentSpendableVal} / {SKILL_FUSION_ENERGY_COST}
-                    <span className="text-stone-400 ml-1">(누적 {currentLifetimeVal})</span>
+                  <span>{tContent('skillUi.step2', { cost: SKILL_FUSION_ENERGY_COST })}</span>
+                  <span className="text-[10px] text-amber-300 font-mono whitespace-nowrap">
+                    {tContent(`energy.${selectedSubEnergy}.name`)} · {tContent('skillUi.heldOf', { val: currentSpendableVal, cost: SKILL_FUSION_ENERGY_COST })}
+                    <span className="text-stone-400 ml-1">({tContent('skillUi.totalOf', { val: currentLifetimeVal })})</span>
                   </span>
                 </label>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -338,9 +353,9 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                       <button
                         key={energyId}
                         type="button"
-                        title={`보유 기운 ${spendableVal} / 누적 기운 ${lifetimeVal}`}
+                        title={`${tContent('skillUi.held')} ${spendableVal} / ${tContent('skillUi.total')} ${lifetimeVal}`}
                         onClick={() => setSelectedSubEnergy(energyId)}
-                        className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all ${
+                        className={`flex items-center gap-1.5 p-2 rounded-xl border text-left transition-all min-w-0 ${
                           isSelected
                             ? 'border-amber-400 bg-amber-950/40 shadow-[0_0_6px_rgba(245,158,11,0.4)]'
                             : isEnough
@@ -348,13 +363,13 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                             : 'border-[#332f2c] bg-[#1c1917] opacity-60'
                         }`}
                       >
-                        <span className="text-lg">{def.icon}</span>
+                        <span className="text-lg shrink-0">{def.icon}</span>
                         <div className="min-w-0 flex-1">
-                          <b className="block truncate text-[11px] text-stone-200">{def.name}</b>
-                          <span className={`block text-[9px] font-mono ${isEnough ? 'text-amber-300' : 'text-stone-500'}`}>
+                          <b className="i18n-card-text block truncate text-[11px] text-stone-200">{tContent(`energy.${energyId}.name`)}</b>
+                          <span className={`block truncate text-[9px] font-mono ${isEnough ? 'text-amber-300' : 'text-stone-500'}`}>
                             {isEnough
-                              ? `보유 ${spendableVal} · 조합 가능`
-                              : `보유 ${spendableVal}/${SKILL_FUSION_ENERGY_COST}`}
+                              ? tContent('skillUi.readyToFuse', { val: spendableVal })
+                              : tContent('skillUi.heldOf', { val: spendableVal, cost: SKILL_FUSION_ENERGY_COST })}
                           </span>
                         </div>
                       </button>
@@ -367,42 +382,42 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
             {/* Fusion Result Preview Card */}
             {currentRecipe && (
               <div className="rounded-xl border-2 border-amber-500/70 bg-[#292524] p-3.5 space-y-2.5 shadow-lg">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-3xl p-1.5 rounded-xl border border-amber-500/40 bg-[#1c1917]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-3xl p-1.5 rounded-xl border border-amber-500/40 bg-[#1c1917] shrink-0">
                       {currentRecipe.icon}
                     </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <b className="text-sm font-bold text-amber-200">{currentRecipe.nameStage1}</b>
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
-                          {currentRecipe.category === 'attack' ? '공격' : currentRecipe.category === 'defense' ? '방어' : '보조/소환'}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <b className="text-sm font-bold text-amber-200 truncate">{tContent(`fused.${currentRecipe.id}.name1`)}</b>
+                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 shrink-0 whitespace-nowrap">
+                          {currentRecipe.category === 'attack' ? tContent('skillUi.catAttack') : currentRecipe.category === 'defense' ? tContent('skillUi.catDefense') : tContent('skillUi.catBuff')}
                         </span>
                       </div>
-                      <span className="text-[10px] text-stone-400">
-                        {selectedBaseAction} + {selectedSubEnergy}
+                      <span className="text-[10px] text-stone-400 truncate block">
+                        {tContent(`baseAction.${selectedBaseAction}.name`)} + {tContent(`energy.${selectedSubEnergy}.name`)}
                       </span>
                     </div>
                   </div>
 
                   {unlocked[currentRecipe.id] && (
-                    <span className="rounded bg-emerald-500/20 px-2 py-1 text-[10px] font-bold text-emerald-300 flex items-center gap-1">
-                      <Check className="h-3 w-3" /> 이미 해금됨
+                    <span className="rounded bg-emerald-500/20 px-2 py-1 text-[10px] font-bold text-emerald-300 flex items-center gap-1 shrink-0 whitespace-nowrap">
+                      <Check className="h-3 w-3" /> {tContent('skillUi.alreadyUnlocked')}
                     </span>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div className="rounded-lg border border-[#44403c] bg-[#1c1917] p-2">
-                    <b className="text-stone-300 block mb-0.5">초기 단계 (Lv.1~9)</b>
-                    <p className="text-stone-400 text-[10px] leading-relaxed">
-                      {currentRecipe.descStage1}
+                    <b className="text-stone-300 block mb-0.5">{tContent('skillUi.stage1')}</b>
+                    <p className="i18n-card-text text-stone-400 text-[10px] leading-snug line-clamp-2">
+                      {tContent(`fused.${currentRecipe.id}.desc1`)}
                     </p>
                   </div>
                   <div className="rounded-lg border border-amber-500/30 bg-[#1c1917] p-2">
-                    <b className="text-amber-300 block mb-0.5">각성 단계 (Lv.10+): {currentRecipe.nameStage2}</b>
-                    <p className="text-stone-400 text-[10px] leading-relaxed">
-                      {currentRecipe.descStage2}
+                    <b className="text-amber-300 block mb-0.5 truncate">{tContent('skillUi.stage2', { name: tContent(`fused.${currentRecipe.id}.name2`) })}</b>
+                    <p className="i18n-card-text text-stone-400 text-[10px] leading-snug line-clamp-2">
+                      {tContent(`fused.${currentRecipe.id}.desc2`)}
                     </p>
                   </div>
                 </div>
@@ -415,16 +430,16 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                     }
                   }}
                   disabled={!canFuse}
-                  className="w-full min-h-11 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-900 font-extrabold text-xs shadow-md transition-all active:scale-98 disabled:opacity-50"
+                  className="w-full min-h-11 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-900 font-extrabold text-xs shadow-md transition-all active:scale-98 disabled:opacity-50 whitespace-nowrap truncate"
                 >
-                  <Wand2 className="h-4 w-4 mr-1.5" />
+                  <Wand2 className="h-4 w-4 mr-1.5 shrink-0" />
                   {!hasSelectedBaseAction
-                    ? `먼저 주술사 퀘스트로 [${BASE_ACTIONS[selectedBaseAction].name}] 기술을 배우세요`
+                    ? tContent('skillUi.needQuestSkill', { name: tContent(`baseAction.${selectedBaseAction}.name`) })
                     : unlocked[currentRecipe.id]
-                    ? '이미 해금된 스킬입니다 (내 스킬 탭에서 확인)'
+                    ? tContent('skillUi.alreadyUnlocked')
                     : currentSpendableVal < SKILL_FUSION_ENERGY_COST
-                    ? `보유 기운 부족 (${currentSpendableVal}/${SKILL_FUSION_ENERGY_COST})`
-                    : `✨ 조합하기 (-${SKILL_FUSION_ENERGY_COST} 기운 소모)`}
+                    ? tContent('skillUi.notEnoughEnergy', { val: currentSpendableVal, cost: SKILL_FUSION_ENERGY_COST })
+                    : tContent('skillUi.fuseBtn', { cost: SKILL_FUSION_ENERGY_COST })}
                 </Button>
               </div>
             )}
@@ -481,7 +496,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                     const isEquip = equipped.includes(skillId);
                     const isAwak = skill.masteryLevel >= 10 || !!skill.isAwakened;
                     const icon = getSkillDisplayIcon(skillId);
-                    const name = getSkillDisplayName(skillId, skill);
+                    const name = localizedSkillName(skillId, skill);
 
                     return (
                       <button
@@ -566,10 +581,12 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                   </div>
 
                   {/* Description */}
-                  <p className="text-[10px] text-stone-300 leading-relaxed pt-1">
-                    {isAwakened
-                      ? activeFusedDef?.descStage2 ?? activeBaseAction?.desc
-                      : activeFusedDef?.descStage1 ?? activeBaseAction?.desc}
+                  <p className="i18n-card-text text-[10px] text-stone-300 leading-snug pt-1">
+                    {activeFusedDef
+                      ? tContent(`fused.${activeFusedDef.id}.${isAwakened ? 'desc2' : 'desc1'}`)
+                      : activeBaseAction
+                        ? tContent(`baseAction.${activeBaseAction.id}.desc`)
+                        : ''}
                   </p>
                 </div>
 
@@ -577,16 +594,15 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                 <div className="rounded-xl border border-amber-500/40 bg-[#292524] p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <b className="text-xs text-amber-300 flex items-center gap-1">
-                      <Sparkles className="h-3.5 w-3.5" /> Lv.20 마스터 특화 (3중 택1)
+                      <Sparkles className="h-3.5 w-3.5" /> Lv.20 (1/3)
                     </b>
                     {activePlayerSkill.chosenSpecialization && (
                       <button
                         type="button"
                         onClick={() => onResetModularSpecialization?.(effectiveSelectedSkillId)}
                         className="text-[9px] text-rose-300 hover:text-rose-200 underline flex items-center gap-0.5 cursor-pointer"
-                        title="거석 성소 또는 본진에서 석영/옥 1개로 초기화"
                       >
-                        <RotateCcw className="h-2.5 w-2.5" /> 특화 초기화
+                        <RotateCcw className="h-2.5 w-2.5" /> Reset
                       </button>
                     )}
                   </div>
@@ -606,23 +622,23 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                               : 'border-[#44403c] bg-[#1c1917]'
                           }`}
                         >
-                          <div className="flex items-center justify-between mb-0.5">
-                            <span className="text-[11px] font-bold text-stone-200">
-                              {opt.icon} {opt.name}
+                          <div className="flex items-center justify-between gap-2 mb-0.5">
+                            <span className="i18n-card-text text-[11px] font-bold text-stone-200 truncate">
+                              {tContent(`spec.${opt.id}.name`)}
                             </span>
                             {isChosen ? (
-                              <span className="text-[9px] font-bold text-amber-300">선택됨 (활성)</span>
+                              <span className="text-[9px] font-bold text-amber-300 whitespace-nowrap">{t('skillModal.selected')}</span>
                             ) : canPick ? (
                               <button
                                 type="button"
                                 onClick={() => onSpecializeModularSkill?.(effectiveSelectedSkillId, opt.id)}
-                                className="rounded bg-amber-600 px-2 py-0.5 text-[9px] font-bold text-stone-900 hover:bg-amber-500 active:scale-95"
+                                className="rounded bg-amber-600 px-2 py-0.5 text-[9px] font-bold text-stone-900 hover:bg-amber-500 active:scale-95 whitespace-nowrap"
                               >
-                                특화 선택
+                                {t('skillModal.equip')}
                               </button>
                             ) : null}
                           </div>
-                          <p className="text-[9px] text-stone-400 leading-tight">{opt.desc}</p>
+                          <p className="i18n-card-text text-[9px] text-stone-400 leading-tight line-clamp-2">{tContent(`spec.${opt.id}.desc`)}</p>
                         </div>
                       );
                     })}
