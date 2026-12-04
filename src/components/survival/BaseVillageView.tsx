@@ -1,4 +1,5 @@
 import EraCivilizationModal from './EraCivilizationModal';
+import BuildingIcon from '@/components/village/BuildingIcon';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { HISTORICAL_ERAS } from '@/data/eraTechTree';
 import { eraBenefits, type EraProgress } from '@/lib/survival/eraProgression';
@@ -1025,7 +1026,7 @@ export default function BaseVillageView({
             <div className="flex items-start justify-between gap-2 border-b-2 border-foreground pb-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center border-2 border-foreground bg-card text-xl">
-                  {VILLAGE_BUILDINGS[buildingPopup.buildingId].icon}
+                  <BuildingIcon buildingId={buildingPopup.buildingId} className="h-9 w-9" />
                 </span>
                 <div>
                   <b className="text-sm">
@@ -1214,7 +1215,7 @@ export default function BaseVillageView({
             <div className="flex items-start justify-between gap-2 border-b-2 border-foreground pb-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-11 w-11 items-center justify-center border-2 border-foreground bg-card text-2xl">
-                  {inspectBuildingDef.icon}
+                  <BuildingIcon buildingId={inspectBuildingDef.id} className="h-10 w-10" />
                 </span>
                 <div>
                   <b className="text-sm">{inspectBuildingDef.name}</b>

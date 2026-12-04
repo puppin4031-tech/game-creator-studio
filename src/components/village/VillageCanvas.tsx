@@ -1,4 +1,5 @@
 import type { EraProgress } from '@/lib/survival/eraProgression';
+import BuildingIcon from './BuildingIcon';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Check, Crosshair, Trash2, X } from 'lucide-react';
 import {
@@ -1484,7 +1485,7 @@ export default function VillageCanvas({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm">{VILLAGE_BUILDINGS[selectedBuildId].icon}</span>
+                <BuildingIcon buildingId={selectedBuildId} />
                 <b className="truncate text-amber-200">
                   {VILLAGE_BUILDINGS[selectedBuildId].name} ({ghostTile.x + 1}, {ghostTile.y + 1})
                 </b>
@@ -1557,7 +1558,7 @@ export default function VillageCanvas({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span>{VILLAGE_BUILDINGS[selectedPlaced.buildingId].icon}</span>
+                <BuildingIcon buildingId={selectedPlaced.buildingId} />
                 <b className="truncate text-amber-200">
                   {selectedPlaced.customName ?? VILLAGE_BUILDINGS[selectedPlaced.buildingId].name}
                 </b>

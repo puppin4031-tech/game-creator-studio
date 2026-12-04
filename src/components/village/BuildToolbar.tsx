@@ -1,4 +1,5 @@
 import React from 'react';
+import BuildingIcon from './BuildingIcon';
 import {
   Building2,
   Hammer,
@@ -270,7 +271,7 @@ export default function BuildToolbar({
                       onClick={() => onSelectBuildId(def.id)}
                       className="flex flex-1 items-center gap-1.5 p-1.5 text-left min-w-0"
                     >
-                      <span className="text-base shrink-0">{def.icon}</span>
+                      <BuildingIcon buildingId={def.id} />
                       <div className="min-w-0 flex-1 leading-tight">
                         <div className="flex items-center gap-1">
                           <span className="truncate text-xs font-bold">{tFac(`vb.${def.id}`) === `vb.${def.id}` ? def.name : tFac(`vb.${def.id}`)}</span>
