@@ -80,8 +80,12 @@ export default function VillageHUD({
   totalReadyBubbles,
   onHarvestAllBubbles,
 }: VillageHUDProps) {
-  const { t } = useLanguage();
+  const { lang, t, tFac } = useLanguage();
   const phaseMeta = PHASE_BADGE[phase];
+  const displayRaidDir =
+    lang === 'ko'
+      ? upcomingRaidDir
+      : (upcomingRaidDir.match(/\(([^)]+)\)/)?.[1] ?? upcomingRaidDir);
 
   if (collapsed) {
     return (
@@ -158,7 +162,7 @@ export default function VillageHUD({
             {eraTitleBadge}
           </button>
           <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${phaseMeta.color}`}>
-            {phaseMeta.icon} {t('village.day', { day: dayNumber })} · {phaseMeta.label}
+            {phaseMeta.icon} {t('village.day', { day: dayNumber })} · {tFac(`vhud.phase.${phase}`)}
           </span>
         </div>
 
@@ -177,10 +181,10 @@ export default function VillageHUD({
               type="button"
               onClick={onTriggerNightSiege}
               className="pixel-btn flex items-center gap-1 rounded border border-rose-500/60 bg-rose-900/60 px-2 py-1 text-[10px] font-bold text-rose-100 hover:bg-rose-800 whitespace-nowrap"
-              title={t('village.nightRaid', { dir: upcomingRaidDir })}
+              title={t('village.nightRaid', { dir: displayRaidDir })}
             >
               <Swords className="h-3 w-3 text-rose-300 shrink-0" />
-              {t('village.nightRaid', { dir: upcomingRaidDir })}
+              {t('village.nightRaid', { dir: displayRaidDir })}
             </button>
           )}
           <button
@@ -248,7 +252,7 @@ export default function VillageHUD({
                     : 'text-amber-200/70 hover:text-amber-100'
                 }`}
               >
-                {b.label}
+                {tFac(`vhud.map.${b.id}`)}
               </button>
             ))}
           </div>

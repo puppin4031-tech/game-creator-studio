@@ -30,6 +30,7 @@ import type { GearInstance, Stack } from '@/lib/survival/types';
 import type { ActiveFoodBuff } from '@/lib/survival/culinary';
 import type { OwnedPet } from '@/lib/survival/pets';
 import { toast } from 'sonner';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface Props {
   open: boolean;
@@ -77,6 +78,7 @@ export default function StatusEquipmentModal({
   canStoreInBase = true,
   onOpenSaveEditor,
 }: Props) {
+  const { t, tFac, tItem } = useLanguage();
   const [selectedGear, setSelectedGear] = useState<GearInstance | null>(null);
   const [targetSlot, setTargetSlot] = useState<GearSlot | null>(null);
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
@@ -101,7 +103,7 @@ export default function StatusEquipmentModal({
     if (it.weapon) {
       const atk = Math.round(it.weapon.atk * m);
       gearAtk += atk;
-      if (it.weapon.ranged) specialEffects.push('원거리 저격');
+      if (it.weapon.ranged) specialEffects.push(tFac('status.rangedSnipe'));
     }
     if (it.armor) {
       const def = Math.round(it.armor.def * m);
@@ -110,16 +112,16 @@ export default function StatusEquipmentModal({
     if (it.tool) {
       const pow = Math.round(it.tool.power * m * 10) / 10;
       gearGather = Math.max(gearGather, pow);
-      if (it.tool.chop) specialEffects.push(`벌목 ${it.tool.chop}단계`);
-      if (it.tool.mine) specialEffects.push(`채굴 ${it.tool.mine}단계`);
+      if (it.tool.chop) specialEffects.push(tFac('status.chopTier', { tier: it.tool.chop }));
+      if (it.tool.mine) specialEffects.push(tFac('status.mineTier', { tier: it.tool.mine }));
     }
     if (it.trinket) {
       gearLootBonus += it.trinket.lootBonus;
       gearXpBonus += it.trinket.xpBonus;
-      if (it.trinket.lootBonus > 0) specialEffects.push(`전리품 +${Math.round(it.trinket.lootBonus * 100)}%`);
-      if (it.trinket.xpBonus > 0) specialEffects.push(`경험치 +${Math.round(it.trinket.xpBonus * 100)}%`);
+      if (it.trinket.lootBonus > 0) specialEffects.push(tFac('status.lootPct', { pct: Math.round(it.trinket.lootBonus * 100) }));
+      if (it.trinket.xpBonus > 0) specialEffects.push(tFac('status.xpPct', { pct: Math.round(it.trinket.xpBonus * 100) }));
     }
-    if (g.quality === 'MASTERWORK') specialEffects.push('명품 장인의 숨결 (+15% 위력)');
+    if (g.quality === 'MASTERWORK') specialEffects.push(tFac('status.masterworkEff'));
   }
 
   // 2. Extra bonus stats from buffs, pets, permanent stats
@@ -226,18 +228,18 @@ export default function StatusEquipmentModal({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="font-bold text-sm text-amber-300 truncate max-w-[120px] sm:max-w-[180px]">
-                {nickname || '부족원'}
+                {nickname || tFac('status.member')}
               </span>
               <span className="text-stone-500 text-xs">|</span>
               <span className="text-[11px] text-stone-300 truncate max-w-[140px] sm:max-w-[220px]">
-                {email || '비회원 (게스트)'}
+                {email || tFac('status.guest')}
               </span>
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold border border-amber-500/40 shrink-0">
                 Lv.{level}
               </span>
             </div>
             <p className="text-[10px] text-stone-400 truncate">
-              내 상태창 & 착용 장비 · 스탯 종합
+              {tFac('status.subtitle')}
             </p>
           </div>
         </div>
@@ -249,11 +251,9 @@ export default function StatusEquipmentModal({
               type="button"
               onClick={onOpenSaveEditor}
               className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 rounded border border-amber-600/80 bg-amber-950/80 text-amber-200 hover:bg-amber-900 hover:text-white transition-colors shadow-sm"
-              title="계정 레벨 및 창고 데이터 수정"
-              aria-label="데이터 관리"
             >
               <Wrench className="h-3.5 w-3.5 text-amber-400" />
-              <span className="text-[10px] font-bold">레벨/창고 설정</span>
+              <span className="text-[10px] font-bold">{tFac('status.saveEditor')}</span>
             </button>
           )}
           {onLogout && (
@@ -261,18 +261,17 @@ export default function StatusEquipmentModal({
               type="button"
               onClick={() => setConfirmLogoutOpen(true)}
               className="pixel-btn flex items-center gap-1 px-2 py-1.5 rounded border border-rose-800/80 bg-rose-950/70 text-rose-300 hover:bg-rose-900 hover:text-white transition-colors"
-              title="로그아웃"
-              aria-label="로그아웃"
+              aria-label={tFac('status.logout')}
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="text-[10px] font-bold hidden sm:inline">로그아웃</span>
+              <span className="text-[10px] font-bold hidden sm:inline">{tFac('status.logout')}</span>
             </button>
           )}
           <button
             type="button"
             onClick={onClose}
             className="pixel-btn flex h-8 w-8 items-center justify-center rounded border border-stone-700 bg-stone-800 p-1 text-stone-200 hover:text-white"
-            aria-label="닫기"
+            aria-label={t('dock.close')}
           >
             <X className="!h-4 !w-4" />
           </button>
@@ -286,10 +285,10 @@ export default function StatusEquipmentModal({
           <div className="flex items-center justify-between border-b border-stone-800 pb-1.5">
             <span className="font-bold text-xs flex items-center gap-1 text-amber-400">
               <Sparkles className="h-4 w-4 text-amber-400" />
-              <span>장비 능력치 종합</span>
+              <span>{tFac('status.statsTitle')}</span>
             </span>
             <span className="text-[10px] text-stone-400 font-mono">
-              초록색: 버프·펫·영구보약 상승치
+              {tFac('status.greenHint')}
             </span>
           </div>
 
@@ -298,7 +297,7 @@ export default function StatusEquipmentModal({
             <div className="rounded border border-stone-800 bg-stone-950/80 p-2 space-y-0.5">
               <span className="text-[10px] text-stone-400 flex items-center gap-1">
                 <Swords className="h-3 w-3 text-amber-500" />
-                <span>공격력</span>
+                <span>{tFac('status.atk')}</span>
               </span>
               <div className="flex items-baseline gap-1 font-bold">
                 <span className="text-sm text-stone-100">{gearAtk}</span>
@@ -314,7 +313,7 @@ export default function StatusEquipmentModal({
             <div className="rounded border border-stone-800 bg-stone-950/80 p-2 space-y-0.5">
               <span className="text-[10px] text-stone-400 flex items-center gap-1">
                 <Shield className="h-3 w-3 text-sky-400" />
-                <span>방어력</span>
+                <span>{tFac('status.def')}</span>
               </span>
               <div className="flex items-baseline gap-1 font-bold">
                 <span className="text-sm text-stone-100">{gearDef}</span>
@@ -330,7 +329,7 @@ export default function StatusEquipmentModal({
             <div className="rounded border border-stone-800 bg-stone-950/80 p-2 space-y-0.5">
               <span className="text-[10px] text-stone-400 flex items-center gap-1">
                 <Pickaxe className="h-3 w-3 text-emerald-400" />
-                <span>채집 속도</span>
+                <span>{tFac('status.gatherSpeed')}</span>
               </span>
               <div className="flex items-baseline gap-1 font-bold">
                 <span className="text-sm text-stone-100">+{gearGather.toFixed(1)}</span>
@@ -341,11 +340,11 @@ export default function StatusEquipmentModal({
             <div className="rounded border border-stone-800 bg-stone-950/80 p-2 space-y-0.5">
               <span className="text-[10px] text-stone-400 flex items-center gap-1">
                 <Heart className="h-3 w-3 text-red-500" />
-                <span>추가 체력</span>
+                <span>{tFac('status.bonusHp')}</span>
               </span>
               <div className="flex items-baseline gap-1 font-bold">
                 <span className="text-sm text-emerald-400 font-mono">
-                  {buffHp > 0 ? `+${buffHp}` : '기본'}
+                  {buffHp > 0 ? `+${buffHp}` : tFac('status.baseVal')}
                 </span>
               </div>
             </div>
@@ -354,7 +353,7 @@ export default function StatusEquipmentModal({
           {/* 특수 효과 표기 */}
           <div className="rounded bg-stone-950/60 p-2 text-[11px] space-y-1 border border-stone-800">
             <span className="font-bold text-stone-400 block text-[10px]">
-              ⭐ 발동 중인 특수 효과:
+              {tFac('status.effectsTitle')}
             </span>
             {specialEffects.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
@@ -368,16 +367,16 @@ export default function StatusEquipmentModal({
                 ))}
               </div>
             ) : (
-              <span className="text-stone-500">현재 활성화된 특수 효과가 없습니다.</span>
+              <span className="text-stone-500">{tFac('status.noEffects')}</span>
             )}
           </div>
         </div>
 
-        {/* 2. 장비 목록 6슬롯 (무기, 방어구, 부적, 기타, 채집1, 채집2) - 픽셀 아이템 아이콘 일관 적용 */}
+        {/* 2. 장비 목록 6슬롯 */}
         <div className="rounded-lg border-2 border-stone-700 bg-stone-900/90 p-3 space-y-2">
           <span className="font-bold text-xs flex items-center gap-1.5 text-amber-400">
             <span>🛡️</span>
-            <span>착용 장비 목록 (6슬롯)</span>
+            <span>{tFac('status.equippedList')}</span>
           </span>
 
           <div className="grid grid-cols-2 gap-2">
@@ -398,11 +397,11 @@ export default function StatusEquipmentModal({
                   }`}
                 >
                   <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-stone-900 border-2 border-stone-700 shadow-inner">
-                    {it ? (
+                    {it && g ? (
                       <>
                         <img
                           src={bundledSpriteUrl(it.sprite) ?? it.sprite}
-                          alt={it.name}
+                          alt={tItem(g.itemId, it.name)}
                           className="pixelated h-8 w-8 object-contain drop-shadow"
                         />
                         {g?.plus ? (
@@ -427,19 +426,19 @@ export default function StatusEquipmentModal({
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="text-[10px] text-stone-400 block">
-                      {slot.label}
+                      {tFac(`status.slot.${slot.id}`)}
                     </span>
-                    {it ? (
+                    {it && g ? (
                       <div>
                         <b className="text-xs text-stone-100 truncate block">
-                          {it.name}{g?.plus ? ` +${g.plus}` : ''}
+                          {tItem(g.itemId, it.name)}{g?.plus ? ` +${g.plus}` : ''}
                         </b>
                         <span className="text-[10px] text-amber-400 block truncate font-mono">
-                          {it.weapon ? `공격 +${it.weapon.atk}` : it.armor ? `방어 +${it.armor.def}` : it.tool ? `채취 +${it.tool.power}` : '특수'}
+                          {it.weapon ? tFac('status.statAtk', { val: it.weapon.atk }) : it.armor ? tFac('status.statDef', { val: it.armor.def }) : it.tool ? tFac('status.statGather', { val: it.tool.power }) : tFac('status.statSpecial')}
                         </span>
                       </div>
                     ) : (
-                      <span className="text-[11px] text-stone-500 italic">비어 있음</span>
+                      <span className="text-[11px] text-stone-500 italic">{tFac('status.emptySlot')}</span>
                     )}
                   </div>
                 </div>
@@ -448,15 +447,15 @@ export default function StatusEquipmentModal({
           </div>
         </div>
 
-        {/* 3. 장비가능한 품목 (배낭 소지 장비: 픽셀 아이템 아이콘 일관 적용) */}
+        {/* 3. 장비가능한 품목 */}
         <div className="rounded-lg border-2 border-stone-700 bg-stone-900/90 p-3 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-bold text-xs flex items-center gap-1.5 text-stone-200">
               <Backpack className="h-4 w-4 text-emerald-400" />
-              <span>착용 가능한 장비 (배낭 소지)</span>
+              <span>{tFac('status.spareGear')}</span>
             </span>
             <span className="text-[10px] text-stone-400 font-mono">
-              {carriedGear.length}개 보유
+              {tFac('status.ownedCount', { count: carriedGear.length })}
             </span>
           </div>
 
@@ -476,7 +475,7 @@ export default function StatusEquipmentModal({
                     <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded bg-stone-900 border border-stone-700">
                       <img
                         src={bundledSpriteUrl(it.sprite) ?? it.sprite}
-                        alt={it.name}
+                        alt={tItem(g.itemId, it.name)}
                         className="pixelated h-6 w-6 object-contain drop-shadow"
                       />
                       {g.plus ? (
@@ -486,7 +485,7 @@ export default function StatusEquipmentModal({
                       ) : null}
                     </div>
                     <span className="font-bold text-xs text-stone-200 truncate flex-1">
-                      {it.name}{g.plus ? ` +${g.plus}` : ''}
+                      {tItem(g.itemId, it.name)}{g.plus ? ` +${g.plus}` : ''}
                     </span>
                   </button>
                 );
@@ -494,17 +493,17 @@ export default function StatusEquipmentModal({
             </div>
           ) : (
             <p className="text-[11px] text-stone-500 italic py-2 text-center">
-              배낭에 착용 가능한 여분의 장비가 없습니다.
+              {tFac('status.noSpare')}
             </p>
           )}
         </div>
 
-        {/* 4. 거점 창고 보관 장비 (창고에 보관된 장비가 있을 경우) */}
+        {/* 4. 거점 창고 보관 장비 */}
         {storedGear && storedGear.length > 0 && (
           <div className="rounded-lg border border-stone-700 bg-stone-900/60 p-3 space-y-2">
             <span className="font-bold text-xs flex items-center gap-1.5 text-stone-300">
               <Archive className="h-4 w-4 text-amber-500" />
-              <span>거점 창고 보관 장비</span>
+              <span>{tFac('status.storedGear')}</span>
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {storedGear.map(g => {

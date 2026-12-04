@@ -369,6 +369,7 @@ export const ShamanResourceHUD: React.FC<{
   onTriggerUltimate,
   className = '',
 }) => {
+  const { tFac } = useLanguage();
   const canonical = normalizeShamanClassId(shamanClass);
   if (!canonical) return null;
   const config = BASE_SHAMAN_CLASSES[canonical];
@@ -379,7 +380,7 @@ export const ShamanResourceHUD: React.FC<{
     <div className={`flex items-center justify-between gap-2 px-2.5 py-1.5 bg-black/85 border-2 ${config.borderColor} font-pixel text-xs text-white shadow-md rounded-xs ${className}`}>
       <div className="flex items-center gap-1.5 flex-1 min-w-0">
         <span className="text-sm shrink-0">{config.resourceIcon}</span>
-        <span className={`font-bold ${config.themeColor} shrink-0`}>{config.resourceName}</span>
+        <span className={`font-bold ${config.themeColor} shrink-0`}>{tFac(`sres.${canonical}.name`)}</span>
         <div className="flex-1 h-2.5 bg-stone-800 border border-stone-600 overflow-hidden mx-1 rounded-xs">
           <div className="h-full bg-amber-400 transition-all duration-300" style={{ width: `${percent}%` }} />
         </div>
@@ -389,13 +390,13 @@ export const ShamanResourceHUD: React.FC<{
         type="button"
         disabled={!isReady}
         onClick={onTriggerUltimate}
-        className={`px-2 py-0.5 text-[11px] font-bold border transition-all ${
+        className={`px-2 py-0.5 text-[11px] font-bold border transition-all whitespace-nowrap ${
           isReady
             ? 'bg-amber-400 text-black border-white animate-pulse active:scale-95 cursor-pointer shadow'
             : 'bg-stone-800 text-stone-500 border-stone-700 cursor-not-allowed'
         }`}
       >
-        {config.ultimateActionName}
+        {tFac(`sres.${canonical}.ult`)}
       </button>
     </div>
   );

@@ -179,7 +179,8 @@ function Sprite({ k, scale = 1, className = '' }: { k: SpriteKey; scale?: number
 }
 
 function Stacks({ stacks, onUse, have }: { stacks: Stack[]; onUse?: (id: ItemId) => void; have?: Stack[] }) {
-  if (!stacks?.length) return <p className="text-sm text-muted-foreground">비어 있음</p>;
+  const { tItem, tFac } = useLanguage();
+  if (!stacks?.length) return <p className="text-sm text-muted-foreground">{tFac('baseUp.empty')}</p>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {stacks.map((s) => {
@@ -197,7 +198,7 @@ function Stacks({ stacks, onUse, have }: { stacks: Stack[]; onUse?: (id: ItemId)
           <button key={s.itemId} type="button" disabled={!usable} onClick={() => usable && onUse(s.itemId)}
             className={`pixel-frame flex min-h-11 items-center gap-1 bg-card px-1.5 py-1 text-xs ${short ? 'text-destructive' : ''} ${usable ? 'active:translate-y-0.5' : ''}`}>
             <Sprite k={it.sprite} scale={0.75} />
-            <span>{it.name}</span><b>×{s.count}</b>
+            <span>{tItem(s.itemId, it.name)}</span><b>×{s.count}</b>
           </button>
         );
       })}
@@ -230,7 +231,7 @@ const craftCatOf = (id: ItemId): CraftCat => {
 
 export default function SurvivalSimulator({ realGps = false }: { realGps?: boolean }) {
   const { user, profile, isLoading: authLoading, signOut, refreshProfile } = useAuth();
-  const { t, tContent, tWorld, tMob, tNode } = useLanguage();
+  const { t, tContent, tWorld, tMob, tNode, tItem, tFac } = useLanguage();
   // Opening now lives on the main page ("/"); first-time players see the 5-step story tutorial before entering the world.
   const [showOpening, setShowOpening] = useState(false);
   const [chiefName, setChiefName] = useState(() => localStorage.getItem(PIONEER_NAME_KEY) ?? '');
@@ -2943,27 +2944,28 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     />
                   )}
                   {baseTab === 'lab' && <>
-                                    {s.baseUpgrade && <JobCard title={`${BASE_LEVELS[Number(s.baseUpgrade.id) as 2 | 3].name} 공사`} job={s.baseUpgrade} now={nowTick} claimLabel="발전 완료" onClaim={g.claimBaseUpgrade} />}
-                  <div className="border-y border-border py-3"><b className="text-sm">연구 시설 · 발명</b><div className="mt-2"><AltarPanel altar={!!s.altar} baseLevel={s.base.level} remote={realGps} credits={s.inventionCredits} walkedMeters={Math.min(200, Math.max(0, ((s.walkSteps ?? 0) - Math.min(s.inventionWalkMark ?? 0, s.walkSteps ?? 0)) * 20))} onCredits={g.updateInventionCredits} inviteUrl={`${window.location.origin}/?invite=${encodeURIComponent(user?.id ?? "pioneer")}`} ready={actionReady} inBase={g.inBase} owned={[...s.backpack, ...s.storage]} inventions={s.inventions ?? []} onBuild={g.buildAltar} onInvent={g.invent} gear={s.gear} onUpgrade={g.upgradeGear} onReforge={g.reforgeGear} /></div></div>
+                                    {s.baseUpgrade && <JobCard title={tFac(`baseUp.lv${s.baseUpgrade.id}.name`)} job={s.baseUpgrade} now={nowTick} claimLabel={tFac('baseUp.done')} onClaim={g.claimBaseUpgrade} />}
+                  <div className="border-y border-border py-3"><b className="text-sm">{tFac('baseUp.labTitle')}</b><div className="mt-2"><AltarPanel altar={!!s.altar} baseLevel={s.base.level} remote={realGps} credits={s.inventionCredits} walkedMeters={Math.min(200, Math.max(0, ((s.walkSteps ?? 0) - Math.min(s.inventionWalkMark ?? 0, s.walkSteps ?? 0)) * 20))} onCredits={g.updateInventionCredits} inviteUrl={`${window.location.origin}/?invite=${encodeURIComponent(user?.id ?? "pioneer")}`} ready={actionReady} inBase={g.inBase} owned={[...s.backpack, ...s.storage]} inventions={s.inventions ?? []} onBuild={g.buildAltar} onInvent={g.invent} gear={s.gear} onUpgrade={g.upgradeGear} onReforge={g.reforgeGear} /></div></div>
                   {s.base.level < 3 && (() => {
-                    const nx = BASE_LEVELS[(s.base.level + 1) as 2 | 3];
+                    const nextLv = (s.base.level + 1) as 2 | 3;
+                    const nx = BASE_LEVELS[nextLv];
                     return (
                       <div className="pixel-frame bg-card p-2 text-xs">
-                        <b className="text-sm">{nx.name}(으)로 발전</b> — {nx.unlocks}
+                        <b className="text-sm">{tFac('baseUp.title', { name: tFac(`baseUp.lv${nextLv}.name`) })}</b> — {tFac(`baseUp.lv${nextLv}.unlocks`)}
                         <div className="my-1"><Stacks stacks={nx.cost} have={s.storage} /></div>
-                        <button type="button" disabled={!g.inBase || !g.canAfford(nx.cost) || !actionReady || !!s.baseUpgrade || (s.base?.level === 1 && !s.techs.includes('hut_building'))} onClick={g.upgradeBase} className="pixel-btn h-11 w-full bg-primary text-primary-foreground disabled:opacity-40">{s.baseUpgrade ? '공사 중' : `공사 시작 (${BASE_UPGRADE_MS[(s.base.level + 1) as 2 | 3] / 3_600_000}시간)`}</button>
+                        <button type="button" disabled={!g.inBase || !g.canAfford(nx.cost) || !actionReady || !!s.baseUpgrade || (s.base?.level === 1 && !s.techs.includes('hut_building'))} onClick={g.upgradeBase} className="pixel-btn h-11 w-full bg-primary text-primary-foreground disabled:opacity-40">{s.baseUpgrade ? tFac('baseUp.inProgress') : tFac('baseUp.startBtn', { hrs: BASE_UPGRADE_MS[nextLv] / 3_600_000 })}</button>
                       </div>
                     );
                   })()}
-<button type="button" onClick={g.placeBase} className="min-h-11 text-xs text-muted-foreground underline">현재 위치로 거점 옮기기 (나뭇가지 3)</button>
+<button type="button" onClick={g.placeBase} className="min-h-11 text-xs text-muted-foreground underline">{tFac('baseUp.relocate')}</button>
                   </>}
                   {baseTab === 'craft' && <>
                   <div>
-                    <b className="text-sm">제작</b>
+                    <b className="text-sm">{tFac('craft.title')}</b>
                     {s.level >= 5 && (
                       <div className="mt-1 flex gap-1 overflow-x-auto">
                         {CRAFT_CATS.map(c => (
-                          <button key={c.id} type="button" onClick={() => setCraftCat(c.id)} className={`pixel-btn min-h-11 shrink-0 px-2 text-xs ${craftCat === c.id ? 'bg-primary text-primary-foreground' : 'bg-card'}`}>{c.label}</button>
+                          <button key={c.id} type="button" onClick={() => setCraftCat(c.id)} className={`pixel-btn min-h-11 shrink-0 px-2 text-xs ${craftCat === c.id ? 'bg-primary text-primary-foreground' : 'bg-card'}`}>{tFac(`craft.cat.${c.id}`)}</button>
                         ))}
                       </div>
                     )}
@@ -2972,16 +2974,27 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                         const eraRecipe = (r.result === 'cooked_meat' && g.eraBenefits.cooking) || (r.result === 'bronze_ingot' && g.eraBenefits.bronze) || (r.result === 'steel_ingot' && g.eraBenefits.iron);
                         const known = eraRecipe || isRecipeUnlocked(r, s.techs);
                         const it = ITEMS[r.result];
-                        if (!known) return (
-                          <div key={r.id} className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="!h-4 !w-4" />??? — 「{techForRecipe(r.id)?.name}」 기술 필요</div>
-                        );
+                        if (!known) {
+                          const reqTech = techForRecipe(r.id);
+                          const techLabel = reqTech ? tFac(`tech.${reqTech.id}`) : '';
+                          return (
+                            <div key={r.id} className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="!h-4 !w-4" />{tFac('craft.needTech', { tech: techLabel })}</div>
+                          );
+                        }
                         const lvOk = eraRecipe || (r.minLevel ?? 1) <= s.level;
                         const ok = lvOk && g.inBase && (eraRecipe || (s.base?.level ?? 0) >= r.baseLevel) && g.canAfford(r.ingredients);
+                        const effText = it.weapon
+                          ? `${tFac('altarP.hintAtk', { val: it.weapon.atk })}${it.weapon.ranged ? tFac('altarP.hintRanged') : ''}`
+                          : it.armor
+                            ? tFac('altarP.hintDef', { val: it.armor.def })
+                            : it.tool
+                              ? tFac('altarP.hintGather', { val: it.tool.power })
+                              : gearEffect(it);
                         return (
                           <div key={r.id} className="pixel-frame flex items-center gap-2 bg-card p-2">
                             <Sprite k={it.sprite} />
-                            <div className="flex-1 text-xs"><b className="text-sm">{it.name}</b>{r.baseLevel > 1 && ` (거점 ${r.baseLevel}단계)`}{!lvOk && ` · 족장 Lv.${r.minLevel} 필요`}{gearEffect(it) && <p className="text-primary">효과: {gearEffect(it)}</p>}<div className="mt-1"><Stacks stacks={r.ingredients} have={s.storage} /></div></div>
-                            <button type="button" disabled={!ok} onClick={() => g.craft(r)} className="pixel-btn h-11 bg-primary px-3 text-primary-foreground disabled:opacity-40">제작</button>
+                            <div className="flex-1 text-xs"><b className="text-sm">{tItem(r.result, it.name)}</b>{r.baseLevel > 1 && tFac('craft.baseLvReq', { lv: r.baseLevel })}{!lvOk && tFac('craft.chiefLvReq', { lv: r.minLevel ?? 1 })}{effText && <p className="text-primary">{tFac('craft.effectPrefix', { effect: effText })}</p>}<div className="mt-1"><Stacks stacks={r.ingredients} have={s.storage} /></div></div>
+                            <button type="button" disabled={!ok} onClick={() => g.craft(r)} className="pixel-btn h-11 bg-primary px-3 text-primary-foreground disabled:opacity-40">{tFac('craft.btn')}</button>
                           </div>
                         );
                       })}
@@ -2989,14 +3002,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   </div>
 
                   {!!s.inventions?.length && (
-                    <div><b className="text-sm">나만의 발명 레시피</b><div className="mt-1 space-y-2">
+                    <div><b className="text-sm">{tFac('craft.myRecipes')}</b><div className="mt-1 space-y-2">
                       {s.inventions.map(inv => {
                         const cost = Object.entries(inv.materials).filter(([, q]) => q > 0).map(([itemId, count]) => ({ itemId: itemId as ItemId, count }));
                         const ok = g.inBase && actionReady && hasAll(addStacks(s.backpack, s.storage), cost);
                         return (
                           <div key={inv.id} className="pixel-frame flex items-center gap-2 bg-card p-2">
-                            <div className="flex-1 text-xs"><b className="text-sm">{inv.name}{inv.masterwork ? ' · 명품' : ''}</b>{gearEffect(ITEMS[inv.id as ItemId]) && <p className="text-primary">효과: {gearEffect(ITEMS[inv.id as ItemId])}</p>}<div className="mt-1"><Stacks stacks={cost} have={addStacks(s.backpack, s.storage)} /></div></div>
-                            <button type="button" disabled={!ok} onClick={() => g.craftInvention(inv.id)} className="pixel-btn h-11 bg-primary px-3 text-primary-foreground disabled:opacity-40">제작</button>
+                            <div className="flex-1 text-xs"><b className="text-sm">{inv.name}{inv.masterwork ? tFac('craft.masterwork') : ''}</b>{gearEffect(ITEMS[inv.id as ItemId]) && <p className="text-primary">{tFac('craft.effectPrefix', { effect: gearEffect(ITEMS[inv.id as ItemId]) ?? '' })}</p>}<div className="mt-1"><Stacks stacks={cost} have={addStacks(s.backpack, s.storage)} /></div></div>
+                            <button type="button" disabled={!ok} onClick={() => g.craftInvention(inv.id)} className="pixel-btn h-11 bg-primary px-3 text-primary-foreground disabled:opacity-40">{tFac('craft.btn')}</button>
                           </div>
                         );
                       })}
@@ -3005,7 +3018,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   </>}
                   {baseTab === 'storage' && <>
                   <div>
-                    <b className="text-sm">배낭 소지품</b>
+                    <b className="text-sm">{tFac('baseUp.bagTitle')}</b>
                     <div className="mt-1">
                       <InventoryMaterials
                         stacks={s.backpack}

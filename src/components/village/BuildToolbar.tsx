@@ -230,7 +230,7 @@ export default function BuildToolbar({
                 title="숲·바위 지형을 개간해 건설 부지를 확보하거나 도로를 잔디로 되돌립니다"
               >
                 <Trees className="h-3 w-3" />
-                🪓 지형 개간
+                {tFac('vbar.clearTerrain')}
               </button>
             </div>
           </div>
@@ -273,21 +273,21 @@ export default function BuildToolbar({
                       <span className="text-base shrink-0">{def.icon}</span>
                       <div className="min-w-0 flex-1 leading-tight">
                         <div className="flex items-center gap-1">
-                          <span className="truncate text-xs font-bold">{def.name}</span>
+                          <span className="truncate text-xs font-bold">{tFac(`vb.${def.id}`) === `vb.${def.id}` ? def.name : tFac(`vb.${def.id}`)}</span>
                           {active && <span className="text-[10px] text-amber-400">✓</span>}
                         </div>
                         <div className="flex items-center gap-1 text-[9px]">
                           <span className="rounded bg-[#2b1d14] px-1 text-amber-300/80">
-                            {def.footprintLabel}
+                            {tFac('vbar.tiles', { n: def.widthTiles * def.heightTiles, w: def.widthTiles, h: def.heightTiles })}
                           </span>
                           {!unlocked ? (
                             <span className="text-rose-400 font-semibold">Lv.{def.unlockBaseLevel}</span>
                           ) : capped ? (
-                            <span className="text-stone-400">상한</span>
+                            <span className="text-stone-400">{tFac('vbar.capped')}</span>
                           ) : !affordable ? (
-                            <span className="text-rose-400 font-semibold">재료 부족</span>
+                            <span className="text-rose-400 font-semibold">{tFac('vbar.noMats')}</span>
                           ) : (
-                            <span className="text-emerald-400 font-semibold">배치 가능</span>
+                            <span className="text-emerald-400 font-semibold">{tFac('vbar.canPlace')}</span>
                           )}
                         </div>
                       </div>
