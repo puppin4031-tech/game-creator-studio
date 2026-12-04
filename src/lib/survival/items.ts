@@ -203,6 +203,10 @@ export const ITEMS = def({
   beast_fur_boots: { name: '야수 털 부츠', desc: '거친 눈밭과 가시덤불로부터 발을 지켜주는 털 부츠. 방어력 +5.', category: 'armor', rarity: 'common', weight: 1.2, sprite: 'item-beast-fur-boots', armor: { def: 5 }, durability: 85 },
   turtle_shield: { name: '거북 등껍질 방패', desc: '고대 거대 거북의 단단한 등딱지로 제작한 튼튼한 방패. 방어력 +14.', category: 'armor', rarity: 'rare', weight: 3.5, sprite: 'item-turtle-shield', armor: { def: 14 }, durability: 140 },
   mammoth_coat: { name: '매머드 털외투', desc: '혹한의 추위와 야수의 발톱을 완전히 막아주는 두꺼운 통가죽 외투. 방어력 +16.', category: 'armor', rarity: 'epic', weight: 4.5, sprite: 'item-mammoth-coat', armor: { def: 16 }, durability: 180 },
+  // Lost-tech (Mysterious Altar branch)
+  unknown_artifact_fragment: { name: '알 수 없는 유물 파편', desc: '녹슨 금속 속에서 희미하게 푸른 빛이 새어 나오는 정체불명의 파편. 고급 광맥·우두머리·장거리 원정에서 드물게 발견된다.', category: 'material', rarity: 'epic', weight: 0.5, sprite: 'item-obsidian' },
+  mystic_stone: { name: '신비의 돌', desc: '빛이 그대로 통과하는 투명한 돌(유리). 번개 장치의 핵심 재료.', category: 'processed', rarity: 'rare', weight: 0.6, sprite: 'item-quartz' },
+  mystic_musket: { name: '신비의 살', desc: '한 번 쏘면 사라지는 조립식 머스켓. 방어를 완전히 무시하는 폭발 피해.', category: 'processed', rarity: 'epic', weight: 1.5, sprite: 'item-steel-ingot' },
   // Extra Prehistoric Materials & Discoveries
   dino_scale: { name: '단단한 공룡 비늘', desc: '원시 공룡의 피부에서 떨어진 무지갯빛 단단한 비늘.', category: 'material', rarity: 'rare', weight: 0.8, sprite: 'item-dino-scale' },
   amber_fossil: { name: '호박 곤충 화석', desc: '수천만 년 전 고대 곤충이 그대로 보존된 신비한 황금빛 화석.', category: 'material', rarity: 'rare', weight: 0.3, sprite: 'item-amber-fossil' },

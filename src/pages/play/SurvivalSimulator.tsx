@@ -124,6 +124,7 @@ import { MAX_TECH_LEVEL, techLevel, techUpgradeCost, longReachBonus } from '@/li
 import { eggReachRadius } from '@/lib/survival/utilitySkills';
 import PetPanel from '@/components/survival/PetPanel';
 import BaseVillageView from '@/components/survival/BaseVillageView';
+import MysteriousAltarModal, { MysteriousAltarArt } from '@/components/survival/MysteriousAltarModal';
 import RadarMapModal from '@/components/survival/RadarMapModal';
 import DinoExpeditionModal from '@/components/survival/DinoExpeditionModal';
 import StatusEquipmentModal from '@/components/survival/StatusEquipmentModal';
@@ -490,6 +491,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
     onAuto={() => { g.toggleExpeditionAuto(expeditionDestination, expeditionFocus); setWatchExpedition(true); }} onPocket={g.togglePocket} onMorale={g.rallyExpedition} onReturn={g.recallExpedition} onWatch={() => setView(v => v === 'expedition' ? 'user' : 'expedition')}
     tribe={s.tribe ? { count: s.tribe.count, trainLevel: s.tribe.trainLevel ?? 0, ratio: tribeRatio(s.tribe), maxHp: Math.max(1, Math.round(g.maxHp * tribeRatio(s.tribe) * s.tribe.count)), injured: tribeInjured(s.tribe, Date.now()), starving: !!s.tribe.starving, classId: s.tribe.classId, classCounts: s.tribe.classCounts, mercenaryName: s.mercenary?.name } : undefined} />;
   const [panel, setPanel] = useState<Panel>('none');
+  const [altarOpen, setAltarOpen] = useState(false);
   const [baseTab, setBaseTab] = useState<'village' | 'lab' | 'craft' | 'storage' | 'expedition' | 'pets'>('village');
   const [craftCat, setCraftCat] = useState<CraftCat>('all');
 
@@ -1506,6 +1508,23 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
           </button>
         </div>
       </div>}
+      <MysteriousAltarModal
+        open={altarOpen}
+        onOpenChange={setAltarOpen}
+        built={!!s.mysteriousAltarBuilt}
+        engineering={s.affinityState?.totals?.engineering ?? 0}
+        engineeringRequired={g.altarEngineeringRequired}
+        owned={[...s.storage, ...s.backpack]}
+        relics={s.mysteriousRelics ?? []}
+        activeGadgets={s.activeElectricGadgets ?? []}
+        charge={s.electricCharge ?? 0}
+        musketArmed={!!s.musketArmed}
+        onBuild={g.buildMysteriousAltar}
+        onCraft={g.craftMysteriousTech}
+        onCrank={g.crankElectric}
+        onToggleGadget={g.toggleElectricGadget}
+        onToggleMusket={g.toggleMusket}
+      />
       <StoryTutorialModal
         open={showStoryTutorial}
         onComplete={finishStoryIntro}
@@ -1557,6 +1576,12 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     worldScale={worldScale}
                   />
                 )}
+                {view === 'user' && s.activeElectricGadgets?.includes('arc_searchlight') && (s.electricCharge ?? 0) > 0 && visibleEntities
+                  .filter(e => e.kind === 'node' && /magnetite|iron|tin|gold|jade|obsidian|copper/.test(e.type) && distanceM(s.pos, e) <= 150)
+                  .map(e => {
+                    const pt = project(e);
+                    return <div key={`det-${e.id}`} aria-hidden className="pointer-events-none absolute h-12 w-12 rounded-full border-2 animate-pulse" style={{ left: pt.x, top: pt.y, transform: 'translate(-50%, -60%)', borderColor: '#38bdf8', boxShadow: '0 0 12px #38bdf8', zIndex: 5 }} />;
+                  })}
                 {view === 'user' && eggSpawns.map(egg => {
                   const p = project(egg);
                   const eggZIndex = computeEntityZIndex(egg.lat, activeMapCenter.lat);
@@ -2643,6 +2668,15 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                         <Button key={id} type="button" variant={baseTab === id ? 'default' : 'outline'} onClick={() => setBaseTab(id)} className="pixel-btn h-auto min-h-0 py-1.5 px-1 text-xs">{label}</Button>
                       ))}
                     </div>
+                  )}
+                  {baseTab === 'village' && s.mysteriousAltarUnlocked && (
+                    <button type="button" onClick={() => setAltarOpen(true)} className="mb-2 flex w-full min-h-11 items-center gap-2 rounded-sm p-2 text-left" style={{ background: '#2c1e1a', border: '2px solid #5e3222' }}>
+                      <MysteriousAltarArt size={44} />
+                      <span className="flex-1">
+                        <span className="block font-pixel text-sm" style={{ color: '#e9b892' }}>{s.mysteriousAltarBuilt ? '신비한 제단' : '히든 퀘스트 · 녹슨 거인의 뼈대'}</span>
+                        <span className="block text-[11px] text-stone-400">{s.mysteriousRelics?.includes('dynamo_cell') ? `⚡ ${s.electricCharge ?? 0} / 100` : '녹슨 쇳덩이에서 푸른 불꽃이 튄다'}</span>
+                      </span>
+                    </button>
                   )}
                   {baseTab === 'village' && (
                     <BaseVillageView

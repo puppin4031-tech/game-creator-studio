@@ -14,3 +14,4 @@
 
 - Historical eras use data/eraTechTree.ts and pure eraProgression.ts with one paid artifact milestone sequence, era-building levels linked to village tile UIDs, and shared yields; why: reloads and alternate screens must never bypass research, double-pay, or retain demolished bonuses.
 - Historical progress lives in the existing WorldSave payload and codex artifact field, independent of legacy civ skills and fossil content; why: migration preserves old inventory, quests, and GPS/simulator save isolation.
+- Mysterious Altar lost-tech: numbers and unlock gate live in pure mysteriousAltar.ts, recipes in data/mysteriousTechItems.ts; relics/gadgets are save flags (mysteriousRelics, activeElectricGadgets), not gear; why: electric bonuses must fall back to physical stats at 0⚡ without breaking equipment slots.

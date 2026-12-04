@@ -139,6 +139,7 @@ export const BUILDING_TARGETS: SpriteTargetEntry[] = [
   { key: 'base-tribal-hall', label: '🏕️ 거점 · 부족 대회당', category: 'building' },
   { key: 'base-village-bg', label: '🏕️ 거점 · 원시 마을 전경 배경', category: 'building' },
   { key: 'dolmen-shrine', label: '⛩️ 제단 · 고인돌 성소', category: 'building' },
+  { key: 'building_mysterious_altar', label: '⚙️ 제단 · 신비한 제단 (녹슨 유물)', category: 'building' },
   { key: 'wall-branch-fence', label: '🪵 방벽 · 나뭇가지 울타리', category: 'building' },
   { key: 'wall-stone-fence', label: '🪨 방벽 · 돌 울타리', category: 'building' },
   { key: 'wall-wood-pillar', label: '🪵 방벽 · 목재 기둥', category: 'building' },

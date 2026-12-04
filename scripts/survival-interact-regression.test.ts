@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { ITEMS, computeRangedReach, findAvailableAmmo } from '../src/lib/survival/items';
 import { creatureDef, nodeDef } from '../src/lib/survival/entities';
+import * as electricRules from '../src/lib/survival/mysteriousAltar';
 import { CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit, rollLoot } from '../src/lib/survival/combat';
 import { addStacks, removeStacks, stackWeight } from '../src/lib/survival/inventory';
 import { defaultAffinityState, applyEnergyGain } from '../src/data/affinitySystem';
@@ -42,6 +43,7 @@ function harness(ranged = false, indoor = false) {
     ITEMS, computeRangedReach, findAvailableAmmo, creatureDef, nodeDef,
     CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit,
     rollLoot: (loot: Parameters<typeof rollLoot>[0]) => rollLoot(loot, () => 0),
+    ...electricRules,
     expeditionLoot: () => [{ itemId: 'branch', count: 10 }],
     addStacks, removeStacks, stackWeight, defaultAffinityState, applyEnergyGain,
     C: { fistAtk: 3 },
