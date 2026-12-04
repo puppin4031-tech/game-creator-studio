@@ -1,3 +1,4 @@
+import type { EraProgress } from '@/lib/survival/eraProgression';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Check, Move, Trash2, X } from 'lucide-react';
 import {
@@ -58,6 +59,7 @@ import { FACILITY_ART_KEYS } from '@/data/spriteRegistry';
 export type TerrainToolKind = 'none' | 'path' | 'clear';
 
 interface VillageCanvasProps {
+  eraProgress?: EraProgress;
   simRef: React.MutableRefObject<VillageSimState>;
   vState: VillageState;
   gridSize: number;
@@ -179,6 +181,7 @@ function imageKeyForBuilding(id: VillageBuildingId): string {
 }
 
 export default function VillageCanvas({
+  eraProgress,
   simRef,
   vState,
   gridSize,
@@ -239,6 +242,7 @@ export default function VillageCanvas({
 
   // Keep latest props in ref for 60fps requestAnimationFrame loop
   const latestRef = useRef({
+    eraProgress,
     vState,
     gridSize,
     baseLevel,
@@ -256,6 +260,7 @@ export default function VillageCanvas({
     buildingBubbles,
   });
   latestRef.current = {
+    eraProgress,
     vState,
     gridSize,
     baseLevel,
@@ -385,6 +390,7 @@ export default function VillageCanvas({
 
       // 1. Advance pure simulation state
       tickVillageSim(sim, dt, props.vState, {
+        eraProgress: props.eraProgress,
         baseLevel: props.baseLevel,
         playerLevel: props.playerLevel,
         hasFoodInStorage: props.hasFoodInStorage,

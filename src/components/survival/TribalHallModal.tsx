@@ -36,6 +36,8 @@ import type { GearInstance, Stack } from '@/lib/survival/types';
 import type { Loadout } from '@/lib/survival/equipment';
 
 interface Props {
+  maxTribe?: number;
+  tribeBuff?: number;
   open: boolean;
   onClose: () => void;
   tribe: TribeState | undefined;
@@ -110,6 +112,7 @@ const labelStacks = (stacks: Stack[]): string =>
   stacks.map(s => `${ITEMS[s.itemId]?.name ?? s.itemId} ${s.count}개`).join(' · ');
 
 export default function TribalHallModal({
+  maxTribe = TRIBE_MAX, tribeBuff = 1,
   open,
   onClose,
   tribe,
@@ -136,9 +139,9 @@ export default function TribalHallModal({
   const count = tribe?.count ?? 0;
   const isInjured = tribeInjured(tribe, now);
   const trainLevel = tribe?.trainLevel ?? 0;
-  const hireCost = tribeHireCost(count);
+  const hireCost = count < maxTribe ? tribeHireCost(Math.min(count, 9)) : null;
   const trainCost = tribeTrainCost(trainLevel);
-  const powerRatio = Math.round(tribeRatio(tribe) * 100);
+  const powerRatio = Math.round(tribeRatio(tribe) * tribeBuff * 100);
 
   // Scan both materials (storage + backpack) AND unequipped equipment/tools across backpack & base storage
   const equippedUids = useMemo(
@@ -217,7 +220,7 @@ export default function TribalHallModal({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="font-bold text-foreground">
-              부족민 <b className="text-primary">{count}</b> / {TRIBE_MAX}명
+              부족민 <b className="text-primary">{count}</b> / {maxTribe}명
             </span>
             <div className="flex items-center gap-1">
               <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400">
@@ -431,11 +434,11 @@ export default function TribalHallModal({
                 <b className="text-sm flex items-center gap-1.5">
                   <UserPlus className="!h-4 !w-4 text-primary" />
                   <span>
-                    새 부족민 영입 ({count + 1}번째 / 최대 {TRIBE_MAX}명)
+                    새 부족민 영입 ({count + 1}번째 / 최대 {maxTribe}명)
                   </span>
                 </b>
                 <span className="text-xs font-bold text-primary">
-                  보유 인원: {count} / {TRIBE_MAX}
+                  보유 인원: {count} / {maxTribe}
                 </span>
               </div>
               <div className="pixel-box bg-background p-2 text-xs">
@@ -517,8 +520,8 @@ export default function TribalHallModal({
                         onClick={() => handleHire(cls.id)}
                         className="pixel-btn flex-1 py-2 text-xs font-bold"
                       >
-                        {count >= TRIBE_MAX
-                          ? '정원 마감 (10명)'
+                        {count >= maxTribe
+                          ? `정원 마감 (${maxTribe}명)`
                           : !canAffordHire
                             ? '재료 부족 (영입 불가)'
                             : `${cls.icon} ${cls.name} 영입하기`}

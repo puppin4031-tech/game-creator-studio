@@ -11,3 +11,6 @@
 - Dinosaur unique abilities live in pure petAbilities.ts keyed by fusionSpecies; same species never stacks (highest level only); why: renamed legacy pets share abilities and duplicates must not multiply bonuses.
 
 - Shaman journeys use pure shamanHiddenQuests.ts rules and WorldSave.shamanHiddenQuests; research/build/craft/affinity evidence gates discovery and one-time GPS-base rewards so UI cannot bypass progress.
+
+- Historical eras use data/eraTechTree.ts and pure eraProgression.ts with one paid artifact milestone sequence, era-building levels linked to village tile UIDs, and shared yields; why: reloads and alternate screens must never bypass research, double-pay, or retain demolished bonuses.
+- Historical progress lives in the existing WorldSave payload and codex artifact field, independent of legacy civ skills and fossil content; why: migration preserves old inventory, quests, and GPS/simulator save isolation.

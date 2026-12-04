@@ -1146,7 +1146,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
     );
   const eggSpawns = useMemo(() => !g.inBase ? eggSpawnsNear(s.pos, s.depleted, Date.now()).filter(e => distanceM(s.pos, e) <= EGG_SPAWN_RADIUS_M) : [],
     [g.inBase, s.pos, s.depleted]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hatchDiscount = g.codexProgress?.hatchDiscountPct ?? 0;
+  const hatchDiscount = g.hatchDiscountPct;
   const readyEgg = (s.dinoEggs ?? []).find(e => eggReady(e, s.walkSteps ?? 0, hatchDiscount));
   useEffect(() => {
     if (!readyEgg || !g.inBase || hatched || (realGps && !gps.ready && !gps.isIndoor)) return;
@@ -2004,7 +2004,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       {winterOn && <WinterThemeOverlay />}
       {!!s.dinoEggs?.length && s.dinoEggs[0] && <div className="pointer-events-none absolute bottom-[calc(7rem+env(safe-area-inset-bottom))] left-2 z-20 flex origin-bottom-left scale-[0.8] items-center gap-1 rounded bg-card/90 px-2 py-1 text-xs" aria-label="공룡 알 부화 진행">
         <img src={eggArt(s.dinoEggs[0]?.id ?? 'egg')} alt="" className="pixelated h-6 w-6 object-contain" />알 {s.dinoEggs.length}개 · {(() => {
-          const discount = g.codexProgress?.hatchDiscountPct ?? 0;
+          const discount = g.hatchDiscountPct;
           const valid = (s.dinoEggs ?? []).filter((x): x is CarriedEgg => !!x);
           if (!valid.length) return '';
           const sorted = [...valid].sort((a, b) => (eggNeedM(a, discount) - eggWalkedM(a, s.walkSteps ?? 0)) - (eggNeedM(b, discount) - eggWalkedM(b, s.walkSteps ?? 0)));
@@ -2123,7 +2123,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
 
           {s.dinoEggs?.[0] && (() => {
             const egg = s.dinoEggs[0];
-            const discount = g.codexProgress?.hatchDiscountPct ?? 0;
+            const discount = g.hatchDiscountPct;
             const walked = eggWalkedM(egg, s.walkSteps ?? 0);
             const need = eggNeedM(egg, discount);
             const pct = Math.min(100, Math.round((walked / need) * 100));
@@ -2646,6 +2646,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   )}
                   {baseTab === 'village' && (
                     <BaseVillageView
+                      eraProgress={s}
+                      onDevelopArtifact={g.developArtifact}
+                      onBuildEraBuilding={g.constructEraBuilding}
                       village={s.village}
                       baseLevel={s.base.level}
                       playerLevel={s.level}
@@ -2746,13 +2749,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     )}
                     <div className="mt-1 space-y-2">
                       {g.recipes.filter(r => s.level < 5 || craftCat === 'all' || craftCatOf(r.result) === craftCat).map((r) => {
-                        const known = isRecipeUnlocked(r, s.techs);
+                        const eraRecipe = (r.result === 'cooked_meat' && g.eraBenefits.cooking) || (r.result === 'bronze_ingot' && g.eraBenefits.bronze) || (r.result === 'steel_ingot' && g.eraBenefits.iron);
+                        const known = eraRecipe || isRecipeUnlocked(r, s.techs);
                         const it = ITEMS[r.result];
                         if (!known) return (
                           <div key={r.id} className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="!h-4 !w-4" />??? — 「{techForRecipe(r.id)?.name}」 기술 필요</div>
                         );
-                        const lvOk = (r.minLevel ?? 1) <= s.level;
-                        const ok = lvOk && g.inBase && (s.base?.level ?? 0) >= r.baseLevel && g.canAfford(r.ingredients);
+                        const lvOk = eraRecipe || (r.minLevel ?? 1) <= s.level;
+                        const ok = lvOk && g.inBase && (eraRecipe || (s.base?.level ?? 0) >= r.baseLevel) && g.canAfford(r.ingredients);
                         return (
                           <div key={r.id} className="pixel-frame flex items-center gap-2 bg-card p-2">
                             <Sprite k={it.sprite} />
@@ -2820,7 +2824,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     </div>
                   </div>
                   </>}
-                  {baseTab === 'pets' && <PetPanel pets={s.pets ?? []} defense={s.petDefense} now={nowTick} ready={atWorkshop(s) && (!realGps || gps.ready || gps.isIndoor || !gps.fix)} onFuse={g.mergePets} onDeploy={g.togglePetDeploy} onRole={g.assignPetRole} onFeed={g.feedPet} onLock={g.togglePetLock}
+                  {baseTab === 'pets' && <PetPanel growthMult={g.eraBenefits.petGrowthMult * g.eraBenefits.tribeBuff} pets={s.pets ?? []} defense={s.petDefense} now={nowTick} ready={atWorkshop(s) && (!realGps || gps.ready || gps.isIndoor || !gps.fix)} onFuse={g.mergePets} onDeploy={g.togglePetDeploy} onRole={g.assignPetRole} onFeed={g.feedPet} onLock={g.togglePetLock}
                     autoHuntUsed={g.petAutoHuntUsed}
                     autoHuntLimit={g.petAutoHuntLimit}
                     onOpenDinoExpedition={() => setDinoExpeditionOpen(true)}
@@ -2828,8 +2832,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       id: e.id,
                       name: '공룡 알',
                       walked: eggWalkedM(e, s.walkSteps ?? 0),
-                      need: eggNeedM(e, g.codexProgress?.hatchDiscountPct ?? 0),
-                      ready: eggReady(e, s.walkSteps ?? 0, g.codexProgress?.hatchDiscountPct ?? 0),
+                      need: eggNeedM(e, g.hatchDiscountPct),
+                      ready: eggReady(e, s.walkSteps ?? 0, g.hatchDiscountPct),
                     }))}
                     onHatch={(id) => { const baby = g.hatchEgg(id); if (baby) setHatched({ ...baby, eggId: id }); else toast.warning('거점 안에서 알이 배낭이나 창고에 있어야 부화해요'); }} />}
                   {baseTab === 'expedition' && <>
@@ -3132,6 +3136,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         </AlertDialogContent>
       </AlertDialog>
       <DinoExpeditionModal
+        growthMult={g.eraBenefits.petGrowthMult * g.eraBenefits.tribeBuff}
         open={dinoExpeditionOpen}
         onClose={() => setDinoExpeditionOpen(false)}
         pets={s.pets ?? []}

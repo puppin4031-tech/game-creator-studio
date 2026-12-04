@@ -47,6 +47,7 @@ export interface CodexAiInvention {
 }
 
 export interface CodexState {
+  developedArtifacts?: string[];
   discoveredResources: string[]; // ItemId[]
   discoveredPets: string[]; // speciesId[]
   aiInventions: CodexAiInvention[];
@@ -199,6 +200,7 @@ export const CODEX_BOSSES: CodexBossDef[] = [
 ];
 
 export interface SaveLikeForCodex {
+  developedArtifacts?: string[];
   backpack?: Stack[];
   storage?: Stack[];
   gathered?: Partial<Record<string, number>>;
@@ -351,6 +353,7 @@ export function syncCodexStateWithSave(save: SaveLikeForCodex): CodexState {
   return {
     discoveredResources,
     discoveredPets,
+    developedArtifacts: Array.from(new Set([...(cur.developedArtifacts ?? []), ...(save.developedArtifacts ?? [])])),
     aiInventions: cur.aiInventions ?? [],
     defeatedBosses: Array.from(new Set(cur.defeatedBosses ?? [])),
     hasUnseenNew: cur.hasUnseenNew ?? false,

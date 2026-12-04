@@ -46,6 +46,7 @@ interface FloatingDmg {
 }
 
 interface Props {
+  growthMult?: number;
   open: boolean;
   onClose: () => void;
   pets: OwnedPet[];
@@ -301,6 +302,7 @@ const ATTACK_4FRAME_OFFSETS = [
 ];
 
 export default function DinoExpeditionModal({
+  growthMult = 1,
   open,
   onClose,
   pets,
@@ -389,7 +391,7 @@ export default function DinoExpeditionModal({
       setNow(Date.now());
     }, isRoar ? 110 : 190);
     return () => window.clearInterval(iv);
-  }, [open, stage, roarUntil]);
+  }, [growthMult, open, stage, roarUntil]);
 
   // Main Side-Scrolling Expedition & Combat Loop (`DinoExpeditionCanvas` engine)
   const stateRef = useRef({
@@ -459,7 +461,7 @@ export default function DinoExpeditionModal({
       const dinoInterval = roarActive ? 420 : 840; // 2x attack speed during Wild Roar!
       if (t - lastDinoStrikeRef.current >= dinoInterval) {
         lastDinoStrikeRef.current = t;
-        const totalAtk = squad.reduce((sum, p) => sum + Math.round(petStats(p.level).attack), 0);
+        const totalAtk = squad.reduce((sum, p) => sum + Math.round(petStats(p.level, growthMult).attack), 0);
         const playerAtkBonus = (activeBuffs ?? []).find(b => b.expiresAt > t && b.effects.atkBonusPct)?.effects.atkBonusPct ?? 0;
         let dmg = Math.max(4, totalAtk + Math.floor(Math.random() * 5));
         if (playerAtkBonus > 0) {
@@ -501,7 +503,7 @@ export default function DinoExpeditionModal({
         lastEnemyStrikeRef.current = t;
         const frontDino = squad[0];
         if (!frontDino) return;
-        const frontMaxHp = petStats(frontDino.level).maxHp;
+        const frontMaxHp = petStats(frontDino.level, growthMult).maxHp;
         const playerDrPct = (activeBuffs ?? []).find(b => b.expiresAt > t && b.effects.drPct)?.effects.drPct ?? 0;
         let enemyDmg = Math.max(2, enc.atk - PET_DEFENSE);
         if (playerDrPct > 0) {
@@ -531,7 +533,7 @@ export default function DinoExpeditionModal({
       }
     }, 150);
     return () => window.clearInterval(timer);
-  }, [open, stage, onPermadeathPet, onUpdatePetHp]);
+  }, [growthMult, open, stage, onPermadeathPet, onUpdatePetHp]);
 
   if (!open) return null;
 
@@ -542,11 +544,11 @@ export default function DinoExpeditionModal({
 
   const handleMeatHeal = () => {
     if (stage !== 'running' || activePets.length === 0) return;
-    const allFull = activePets.every(p => p.hp >= petStats(p.level).maxHp);
+    const allFull = activePets.every(p => p.hp >= petStats(p.level, growthMult).maxHp);
     if (allFull) return;
     if (!onConsumeCookedMeat()) return;
     activePets.forEach((p, idx) => {
-      const maxHp = petStats(p.level).maxHp;
+      const maxHp = petStats(p.level, growthMult).maxHp;
       const healed = Math.min(maxHp, p.hp + DINO_MEAT_HEAL_AMOUNT);
       onUpdatePetHp(p.uid, healed);
       pushFloat(18 + idx * 8, 38, `+${DINO_MEAT_HEAL_AMOUNT}🍖`, 'loot');
@@ -635,7 +637,7 @@ export default function DinoExpeditionModal({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {pets.map(p => {
                 const selected = selectedUids.includes(p.uid);
-                const stats = petStats(p.level);
+                const stats = petStats(p.level, growthMult);
                 const pName = petById(p.speciesId)?.name ?? p.name;
                 return (
                   <button
@@ -708,7 +710,7 @@ export default function DinoExpeditionModal({
                     {petById(p.speciesId)?.name ?? p.name} Lv.{p.level}
                   </b>
                   <span className="text-[10px] text-muted-foreground">
-                    HP {p.hp}/{petStats(p.level).maxHp}
+                    HP {p.hp}/{petStats(p.level, growthMult).maxHp}
                   </span>
                 </div>
               ))}
@@ -830,7 +832,7 @@ export default function DinoExpeditionModal({
             <div className="absolute bottom-11 left-5 z-20 flex items-end gap-2.5">
               {[...activePets].reverse().map((p, idx) => {
                 const isLead = p.uid === activePets[0]?.uid;
-                const stats = petStats(p.level);
+                const stats = petStats(p.level, growthMult);
                 const pName = petById(p.speciesId)?.name ?? p.name;
                 const frameOffset = isLead
                   ? animOffsets
@@ -997,7 +999,7 @@ export default function DinoExpeditionModal({
               onClick={handleMeatHeal}
               disabled={
                 cookedMeatCount < 1 ||
-                activePets.every(p => p.hp >= petStats(p.level).maxHp)
+                activePets.every(p => p.hp >= petStats(p.level, growthMult).maxHp)
               }
               className="pixel-btn flex h-auto min-h-11 flex-col items-center justify-center gap-0.5 bg-emerald-700 py-1.5 px-2 text-xs font-bold text-white hover:bg-emerald-600"
             >

@@ -269,3 +269,23 @@ html, body { touch-action: manipulation; }
   opacity: 0.4 !important;
   background-size: 12px 12px !important;
 }
+
+/* Scoped stone-and-wood civilization console; the main game keeps its light theme. */
+.era-civilization {
+  --background: 28 12% 10%;
+  --foreground: 40 24% 92%;
+  --card: 28 14% 16%;
+  --card-foreground: 40 24% 92%;
+  --primary: 42 63% 55%;
+  --primary-foreground: 28 30% 10%;
+  --secondary: 28 20% 21%;
+  --secondary-foreground: 40 24% 92%;
+  --muted: 28 12% 22%;
+  --muted-foreground: 38 14% 70%;
+  --border: 30 20% 30%;
+  --input: 30 20% 30%;
+  --ring: 42 63% 55%;
+  --accent: 28 20% 24%;
+  --accent-foreground: 40 24% 92%;
+  --destructive: 5 75% 68%;
+}

@@ -1,3 +1,5 @@
+import { ERA_ARTIFACTS, HISTORICAL_ERAS } from '@/data/eraTechTree';
+import { Button } from '@/components/ui/button';
 import React, { useMemo, useState } from 'react';
 import {
   CODEX_BOSSES,
@@ -22,7 +24,7 @@ interface TribeCodexModalProps {
   save?: SaveLikeForCodex;
 }
 
-type CodexTab = 'pets' | 'resources' | 'inventions' | 'bosses';
+type CodexTab = 'artifacts' | 'pets' | 'resources' | 'inventions' | 'bosses';
 type ResourceFilter = 'all' | 'material' | 'ore' | 'food' | 'processed';
 
 const CATEGORY_LABELS: Record<Exclude<ResourceFilter, 'all'>, string> = {
@@ -62,6 +64,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
     return {
       discoveredResources: codex.discoveredResources ?? [],
       discoveredPets: (codex.discoveredPets ?? []).map(normalizeCodexPetId),
+      developedArtifacts: codex.developedArtifacts ?? [],
       aiInventions: codex.aiInventions ?? [],
       defeatedBosses: codex.defeatedBosses ?? [],
       hasUnseenNew: codex.hasUnseenNew ?? false,
@@ -183,6 +186,8 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
           </div>
         </div>
 
+        <Button variant="outline" className="min-h-11 w-full" onClick={() => setTab('artifacts')}>역사 유물 ({effectiveCodex.developedArtifacts?.length ?? 0}/{ERA_ARTIFACTS.length})</Button>
+        {tab === 'artifacts' && <div className="era-civilization space-y-2 bg-background p-3 text-foreground">{ERA_ARTIFACTS.map(a => <article key={a.id} className="rounded border border-border bg-card p-3 text-xs"><b>{a.name}</b><p className="mt-1 text-muted-foreground">{HISTORICAL_ERAS[a.era - 1].name} · {effectiveCodex.developedArtifacts?.includes(a.id) ? '개발 완료' : '미개발'}</p></article>)}</div>}
         {/* 4개 카테고리 탭 선택 */}
         <div className="grid grid-cols-4 gap-1 border-b border-stone-800 pb-1">
           <button

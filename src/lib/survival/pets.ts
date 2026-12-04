@@ -1,3 +1,4 @@
+import { eraBenefits, type EraProgress } from './eraProgression';
 import { creatureDef } from './entities';
 import { resolveCreatureHit, rollLoot } from './combat';
 import { distanceM, offsetM } from './geo';
@@ -22,9 +23,9 @@ export interface PetDefense {
   logs: { at: number; text: string }[];
 }
 export interface PetHit { at: number; petUid: string; target: WorldCreature; damage: number; counterDamage: number; killed: boolean }
-export const petStats = (level: number) => {
+export const petStats = (level: number, growthMult = 1) => {
   const scale = 1 + (Math.min(PET_MAX_LEVEL, Math.max(1, level)) - 1) * 0.25;
-  return { maxHp: 80 * scale, attack: 12 * scale };
+  return { maxHp: 80 * scale * growthMult, attack: 12 * scale * growthMult };
 };
 /** Flat damage reduction pets get when beasts retaliate. */
 export const PET_DEFENSE = 3;
@@ -81,22 +82,24 @@ export function petPatrolPoint(base: LatLng, radius: number, uid: string, now: n
   return offsetM(base, Math.cos(angle) * r, Math.sin(angle) * r);
 }
 
-export interface PetDefenseSave {
+export interface PetDefenseSave extends Partial<EraProgress> {
   pets?: OwnedPet[]; petDefense?: PetDefense; damage: Record<string, number>;
   depleted: Record<string, number>; storage: Stack[];
 }
 /** One visible-time exchange against a boundary beast. Shared damage/depletion makes all fighters settle the same kill once. */
 export function advancePetDefense<T extends PetDefenseSave>(save: T, base: LatLng, radius: number, nearby: WorldCreature[], now: number, isNight: boolean, random: () => number = Math.random): { state: T; hits: PetHit[] } {
-  const pets = (save.pets ?? []).map(p => p.restUntil > 0 && p.restUntil <= now ? { ...p, hp: petStats(p.level).maxHp, restUntil: 0 } : p);
+  const perks = eraBenefits(save);
+  const growth = perks.petGrowthMult * perks.tribeBuff;
+  const pets = (save.pets ?? []).map(p => p.restUntil > 0 && p.restUntil <= now ? { ...p, hp: petStats(p.level, growth).maxHp, restUntil: 0 } : p);
   const defense = save.petDefense ?? emptyPetDefense();
   const daily = defense.day === petDay(now) ? defense : { ...defense, day: petDay(now), claims: 0 };
   let state: T = { ...save, pets, petDefense: daily };
   const hits: PetHit[] = [];
   if (now - defense.lastHitAt < PET_ATTACK_MS) return { state, hits };
-  const guards = pets.filter(p => p.deployed && p.restUntil <= now && p.hp > petStats(p.level).maxHp * 0.25);
+  const guards = pets.filter(p => p.deployed && p.restUntil <= now && p.hp > petStats(p.level, growth).maxHp * 0.25);
   const target = nearby.filter(e => {
     const d = creatureDef(e.type), dist = distanceM(base, e);
-    return !save.depleted[e.id] && !d.boss && d.atk > 0 && d.temper !== 'passive' && (d.temper === 'aggressive' || (isNight && d.nightAggressive) || (save.damage[e.id] ?? 0) > 0) && dist >= radius + 15 && dist <= radius + 15 + PET_BOUNDARY_REACH_M;
+    return !save.depleted[e.id] && !d.boss && d.atk > 0 && d.temper !== 'passive' && (d.temper === 'aggressive' || (isNight && d.nightAggressive) || (save.damage[e.id] ?? 0) > 0) && dist >= radius + 15 && dist <= radius + 15 + PET_BOUNDARY_REACH_M * perks.defenseRangeMult;
   }).sort((a, b) => distanceM(base, a) - distanceM(base, b))[0];
   if (!target || !guards.length) return { state, hits };
   const damage = { ...save.damage }, depleted = { ...save.depleted };
@@ -104,12 +107,12 @@ export function advancePetDefense<T extends PetDefenseSave>(save: T, base: LatLn
   const logs = [...daily.logs];
   for (const guard of guards) {
     if (depleted[target.id]) break;
-    const hit = resolveCreatureHit(target.type, damage[target.id] ?? 0, petStats(guard.level).attack, 3, false);
+    const hit = resolveCreatureHit(target.type, damage[target.id] ?? 0, petStats(guard.level, growth).attack, 3, false);
     hits.push({ at: now, petUid: guard.uid, target, damage: hit.dealt - (damage[target.id] ?? 0), counterDamage: hit.counterDamage, killed: hit.defeated });
     const hp = Math.max(1, guard.hp - hit.counterDamage);
-    const resting = hp <= petStats(guard.level).maxHp * 0.25;
+    const resting = hp <= petStats(guard.level, growth).maxHp * 0.25;
     const index = pets.findIndex(p => p.uid === guard.uid);
-    pets[index] = { ...guard, hp, restUntil: resting ? now + PET_REST_MS : 0 };
+    pets[index] = { ...guard, hp, restUntil: resting ? now + PET_REST_MS / perks.petGrowthMult : 0 };
     if (resting) logs.push({ at: now, text: `${guard.name} · 안전 귀환, 60초 휴식` });
     if (hit.defeated) {
       depleted[target.id] = now;

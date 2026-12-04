@@ -12,7 +12,8 @@ import { fusionSpecies } from '@/lib/survival/pets';
 import { abilitiesFor, abilityText } from '@/lib/survival/petAbilities';
 import PetFusionModal, { type PetFusionResult } from './PetFusionModal';
 
-export default function PetPanel({ pets, defense, ready, now, onFuse, onDeploy, onLock, onRole, onFeed, onOpenDinoExpedition, eggs = [], onHatch, autoHuntUsed = 0, autoHuntLimit = PET_DAILY_AUTO_HUNT_LIMIT }: {
+export default function PetPanel({ growthMult = 1, pets, defense, ready, now, onFuse, onDeploy, onLock, onRole, onFeed, onOpenDinoExpedition, eggs = [], onHatch, autoHuntUsed = 0, autoHuntLimit = PET_DAILY_AUTO_HUNT_LIMIT }: {
+  growthMult?: number;
   onFeed?: (uid: string) => void;
   onOpenDinoExpedition?: () => void;
   eggs?: { id: string; name: string; walked: number; need: number; ready: boolean }[]; onHatch?: (id: string) => void;
@@ -76,7 +77,7 @@ export default function PetPanel({ pets, defense, ready, now, onFuse, onDeploy, 
     </div>}
     {!pets.length && <p className="py-6 text-center text-sm text-muted-foreground">아직 부화한 펫이 없습니다.</p>}
     {pets.map(p => {
-      const partner = fusionPartner(pets, p), stats = petStats(p.level);
+      const partner = fusionPartner(pets, p), stats = petStats(p.level, growthMult);
       const resting = p.restUntil > now;
       const same = pets.filter(q => fusionSpecies(q.speciesId) === fusionSpecies(p.speciesId) && q.level === p.level).length;
       return <article key={p.uid} data-pet-uid={p.uid} className="pixel-frame space-y-2 bg-card p-2">

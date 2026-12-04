@@ -13,6 +13,7 @@ import {
 import shamanImg from '@/assets/survival/npc-shaman.png';
 
 interface Props {
+  onOpenEraResearch?: () => void;
   open: boolean;
   journey: ShamanJourney;
   onAcceptJourney?: (id: string) => boolean;
@@ -33,7 +34,7 @@ interface Props {
 }
 
 export default function WanderingShamanModal({
-  open, journey, onAcceptJourney, onClaimJourney,
+  onOpenEraResearch, open, journey, onAcceptJourney, onClaimJourney,
   onClose,
   onOpenShamanQuest,
   questState,
@@ -126,6 +127,7 @@ export default function WanderingShamanModal({
 
       </div>
 
+      {onOpenEraResearch && <div className="px-3 py-2"><Button variant="outline" className="pixel-btn min-h-11 w-full text-xs" onClick={onOpenEraResearch}>유물 연구 · 건물 빌드</Button></div>}
       {/* Mode Tabs */}
       <div className="grid grid-cols-2 gap-1 border-b border-border bg-background px-3 py-2">
         <Button

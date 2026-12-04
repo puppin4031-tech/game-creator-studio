@@ -1,3 +1,4 @@
+import { eraBenefits, type EraProgress } from '@/lib/survival/eraProgression';
 import {
   buildingAtTile,
   VILLAGE_BUILDINGS,
@@ -125,12 +126,14 @@ export function tickVillageSim(
   dt: number,
   vState: VillageState,
   context: {
+    eraProgress?: EraProgress;
     baseLevel: number;
     playerLevel: number;
     hasFoodInStorage: boolean;
     onHaulerDeposit?: (itemId: ItemId, count: number) => void;
   }
 ): void {
+  const eraPerks = eraBenefits(context.eraProgress ?? {});
   const clampedDt = Math.min(0.1, Math.max(0.001, dt));
   const { gridSize, totalSize } = state;
   const margin = VILLAGE_SPAWN_MARGIN; // 2
@@ -401,7 +404,7 @@ export function tickVillageSim(
     // Ranged residents fire every ~0.9s
     if (state.enemies.length > 0 && Math.random() < clampedDt * 2.4) {
       for (const defUnit of rangedDefenders) {
-        const range = defUnit.kind === 'pet' ? 3.2 : 5.5;
+        const range = (defUnit.kind === 'pet' ? 3.2 : 5.5) * eraPerks.defenseRangeMult;
         let closest: SimEnemy | null = null;
         let closestDist = range;
         for (const en of state.enemies) {
@@ -416,7 +419,7 @@ export function tickVillageSim(
           // Check if enemy is inside campfire light radius (+25% damage/accuracy bonus!)
           const inCampfireLight =
             campfire && Math.hypot(closest.x - (campfire.x + 0.5), closest.y - (campfire.y + 0.5)) <= 4.5;
-          const dmg = Math.round((defUnit.kind === 'class_npc' ? 26 : 18) * (inCampfireLight ? 1.25 : 1) * (isBlessed ? 1.25 : 1));
+          const dmg = Math.round((defUnit.kind === 'class_npc' ? 26 : 18) * (inCampfireLight ? 1.25 : 1) * (isBlessed ? 1.25 : 1) * eraPerks.tribeBuff);
           state.projectiles.push({
             id: `proj-${nowMs}-${Math.random()}`,
             fromX: defUnit.x,
@@ -528,7 +531,7 @@ export function tickVillageSim(
           const hasTankGuard = state.residents.some(
             r => r.tribeClass === 'tank' && Math.hypot(r.x - en.x, r.y - en.y) <= 2.5
           );
-          const dmg = Math.max(2, Math.round(en.atk * (hasTankGuard ? 0.65 : 1.0)));
+          const dmg = Math.max(2, Math.round(en.atk * (hasTankGuard ? 0.65 : 1.0) * eraPerks.raidDamageMult));
           const afterHp = Math.max(0, blockingHp - dmg);
           state.buildingHpMap[blockingBld.uid] = afterHp;
           state.activeSiegeWallDamage += dmg;

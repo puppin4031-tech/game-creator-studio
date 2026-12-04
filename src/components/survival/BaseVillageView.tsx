@@ -1,3 +1,6 @@
+import EraCivilizationModal from './EraCivilizationModal';
+import { HISTORICAL_ERAS } from '@/data/eraTechTree';
+import { eraBenefits, type EraProgress } from '@/lib/survival/eraProgression';
 import type { ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
@@ -78,6 +81,9 @@ import FacilityDrawer, { type UnifiedFacilityModal } from '@/components/village/
 type FacilityModalKind = UnifiedFacilityModal | null;
 
 interface Props {
+  eraProgress: EraProgress;
+  onDevelopArtifact: (id: string) => boolean;
+  onBuildEraBuilding: (id: string) => boolean;
   village: VillageState | undefined;
   baseLevel: 1 | 2 | 3;
   playerLevel?: number;
@@ -233,6 +239,7 @@ function getTribeDialogueLines(
 }
 
 export default function BaseVillageView({
+  eraProgress, onDevelopArtifact, onBuildEraBuilding, ready,
   village,
   baseLevel,
   playerLevel = 1,
@@ -299,6 +306,8 @@ export default function BaseVillageView({
   onCookShamanDish,
   onClaimShamanCooking,
 }: Props) {
+  const [showEraConsole, setShowEraConsole] = useState(false);
+  const eraPerks = eraBenefits(eraProgress);
   const vState = useMemo(() => ensureVillageState(village, hasAltar), [village, hasAltar]);
   const activeShamanLevel = (vState.shamanLevel ?? shamanLevel ?? 1) as ShamanLevel;
   const dominantClass = mapAffinityToShamanClass(affinityState?.dominantAffinity ?? null);
@@ -730,7 +739,7 @@ export default function BaseVillageView({
       <VillageHUD
         baseLevel={baseLevel}
         gridSize={villageGridSize}
-        eraTitleBadge={eraBadge.titleBadge}
+        eraTitleBadge={HISTORICAL_ERAS[eraProgress.currentEra - 1].name}
         onOpenCivTech={() => setActiveModal('civ_tech')}
         woodCount={woodCount}
         stoneCount={stoneCount}
@@ -758,8 +767,11 @@ export default function BaseVillageView({
         onHarvestAllBubbles={onHarvestAllBubbles ? () => onHarvestAllBubbles() : undefined}
       />
 
+      <Button variant="outline" className="pixel-btn min-h-11 w-full gap-2 text-xs" onClick={() => setShowEraConsole(true)}>유물 연구 · 건물 빌드 · {HISTORICAL_ERAS[eraProgress.currentEra - 1].name}</Button>
+      <EraCivilizationModal open={showEraConsole} onClose={() => setShowEraConsole(false)} progress={eraProgress} storage={storage} backpack={backpack} ready={ready && inBase} onDevelop={onDevelopArtifact} onBuild={onBuildEraBuilding} />
       {/* 2. Star of the Show: 60fps True Isometric & Top-Down Interactive Village Canvas */}
       <VillageCanvas
+        eraProgress={eraProgress}
         simRef={simRef}
         vState={vState}
         gridSize={villageGridSize}
@@ -1311,6 +1323,7 @@ export default function BaseVillageView({
         onDiscover={(inp, naming) => (onInvent ? onInvent(inp, naming) : null)}
       />
       <WanderingShamanModal
+        onOpenEraResearch={() => setShowEraConsole(true)}
         open={activeModal === 'shaman'}
         journey={{ civilizationTechs, affinityState, village: vState, crafted: questState?.stats.crafted ?? {}, kills: questState?.stats.kills ?? 0, shamanHiddenQuests }}
         onAcceptJourney={onAcceptJourney}
@@ -1404,6 +1417,8 @@ export default function BaseVillageView({
         onEatDish={id => onEatDish?.(id)}
       />
       <TribalHallModal
+        maxTribe={10 + eraPerks.tribeBonus}
+        tribeBuff={eraPerks.tribeBuff}
         onOpenCivTech={() => setActiveModal('civ_tech')}
         open={activeModal === 'tribal_hall'}
         onClose={() => setActiveModal(null)}

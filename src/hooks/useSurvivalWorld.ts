@@ -1,3 +1,5 @@
+import { HISTORICAL_ERAS } from '@/data/eraTechTree';
+import { migrateEraProgress, eraBenefits, developEraArtifact, buildEraBuilding, settleEraYields, scaledEraLoot, canStoreEraStack, type EraProgress } from '@/lib/survival/eraProgression';
 import { acceptJourneyQuest, claimJourneyQuest, type ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
 // @refresh reset
 import { armorySuccessChance, armoryUpgradeCost, gearMult, upgradeCost, weaponAtkWithPlus, weaponAuraForPlus } from '@/lib/survival/upgrade';
@@ -103,11 +105,11 @@ import type { GearInstance, LatLng, Stack, WorldEntity, Quality } from '@/lib/su
 import { advancePetDefense, deployPet, setPetRole, settlePetHunts, petRole, PET_GUARD_SLOTS, maxGuardSlotsFor, PET_FOLLOW_SLOTS, PET_FOLLOW_ATK, PET_DAILY_AUTO_HUNT_LIMIT, petStats, type PetRole, fusePets, hatchPet, migratePets, type OwnedPet, type PetDefense, type PetHit } from '@/lib/survival/pets';
 
 const SAVE_KEY = 'survival-world-v1';
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 const EXPLORE_STEP_M = 20;
 const MAX_EXPLORED = 3000;
 
-export interface WorldSave extends WorldProgress {
+export interface WorldSave extends WorldProgress, EraProgress {
   shamanHiddenQuests?: ShamanQuestRecord;
   saveVersion?: number;
   lastActiveAt?: number;
@@ -213,6 +215,7 @@ export interface WorldSave extends WorldProgress {
 
 const fresh = (start: LatLng): WorldSave => ({
   ...freshProgress(),
+  ...migrateEraProgress(null),
   saveVersion: CURRENT_SAVE_VERSION,
   pos: start, hp: C.baseMaxHp, hunger: 100, backpack: [], storage: [], gear: [], base: null,
   depleted: {}, damage: {}, gathered: {}, techs: [], explored: [start], terrainZones: {}, parkCells: {}, shamanLevel: 1, shamanClass: 'NONE', classResource: 100, classSkills: [], civilizationTechs: ['tech_fire_gathering'],
@@ -430,6 +433,7 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
   const merged: WorldSave = {
     ...baseFresh,
     ...petsMigrated,
+    ...migrateEraProgress(p),
     saveVersion: CURRENT_SAVE_VERSION,
     backpack: Array.isArray(p.backpack) ? p.backpack : [],
     storage: Array.isArray(p.storage) ? p.storage : [],
@@ -623,7 +627,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       raw.gear !== prev.gear ||
       raw.storedGear !== prev.storedGear ||
       raw.pets !== prev.pets ||
-      raw.village !== prev.village;
+      raw.village !== prev.village || raw.developedArtifacts !== prev.developedArtifacts;
 
     let nextCodex = raw.codex ?? prev?.codex ?? defaultCodexState();
     if (codexInputsChanged) {
@@ -1022,7 +1026,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       const codexHpBonus = computeCodexProgress(p.codex).petHpBonusPct ?? 0;
       const pets = shelterMult > 1 && p.pets?.length
         ? p.pets.map(pt => {
-            const max = Math.round(petStats(pt.level).maxHp * (1 + codexHpBonus / 100));
+            const max = Math.round(petStats(pt.level, eraBenefits(p).petGrowthMult * eraBenefits(p).tribeBuff).maxHp * (1 + codexHpBonus / 100));
             return pt.hp < max ? { ...pt, hp: Math.min(max, pt.hp + 2) } : pt;
           })
         : p.pets;
@@ -1035,10 +1039,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   // Survival tick: hunger drain, starvation, base regen (wild_vitality level & tribe_shelter boost rest regen).
   useEffect(() => {
     if (!enabled || now - s.lastTickAt < C.tickMs) return;
-    const locationRegen = inBase && baseDef ? baseDef.regenPerTick * villageBonuses.regenSpeedMult : inSanctuary ? SANCTUARY_REGEN_PER_TICK : 0;
+    const locationRegen = inBase && baseDef ? baseDef.regenPerTick * villageBonuses.regenSpeedMult * eraBenefits(s).restMult : inSanctuary ? SANCTUARY_REGEN_PER_TICK : 0;
     const regen = locationRegen > 0 && s.techs.includes('wild_vitality') ? locationRegen + wildVitalityRegenBonus(techLevel(s.techLevels, 'wild_vitality')) : locationRegen;
-    setS((p) => advanceSurvivalVitals(p, now, regen, maxHpOf(p)));
-  }, [now, s.lastTickAt, inBase, inSanctuary, baseDef, enabled, setS, s.techs, s.techLevels, villageBonuses.regenSpeedMult]);
+    setS((p) => {
+      const settled = settleEraYields(p, now);
+      const fed = eraBenefits(p).yields.food > 0 && now - p.lastTickAt > C.tickMs * 2;
+      const vitals = advanceSurvivalVitals(settled, now, regen, maxHpOf(p));
+      return fed ? { ...vitals, hunger: Math.max(p.hunger, vitals.hunger) } : vitals;
+    });
+  }, [now, s.lastTickAt, inBase, inSanctuary, baseDef, enabled, setS, s.techs, s.techLevels, villageBonuses.regenSpeedMult, s.eraBuildings]);
 
   // Auto deposit on entering base. Shell currency stays in the backpack (and is
   // pulled back out of storage) so it can be spent at traders.
@@ -1168,12 +1177,12 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const raw = startObservedExpedition(p.base, destination, now, focus);
     if (!raw) { toast.warning('거점에서 10~1,500m 이내 목표를 선택하세요'); return false; }
     const tribeReady = (p.tribe?.count ?? 0) > 0 && !tribeInjured(p.tribe, now);
-    const merc = tribeReady && mercActive(p.mercenary, now) ? p.mercenary!.name : undefined;
+    const merc = tribeReady && mercActive(p.mercenary, now) ? p.mercenary?.name : undefined;
     const hasAmbacho = merc === '암바초' || (p.tribe?.classCounts?.gatherer ?? 0) > 0;
 
     const chosenClass: TribeClassId = classId ?? (hasAmbacho ? 'gatherer' : (p.tribe?.classId ?? DEFAULT_TRIBE_CLASS));
     const cls = getTribeClass(chosenClass);
-    const ratio = tribeRatio(p.tribe);
+    const ratio = tribeRatio(p.tribe) * eraBenefits(p).tribeBuff;
     const members = Math.max(1, p.tribe?.count ?? 1);
     const maxHp = Math.max(1, Math.round(maxHpOf(p) * ratio * members * cls.hpMult));
     const crew = merc ? { ...raw, mercenary: merc, tribeClass: chosenClass, statMult: ratio, members, maxHp, hp: maxHp } : { ...raw, tribeClass: chosenClass };
@@ -1263,8 +1272,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const p = ref.current; const now = Date.now();
     if (!p.base) { toast.warning('거점이 있어야 부족민을 영입할 수 있어요'); return false; }
     const count = p.tribe?.count ?? 0;
-    const cost = tribeHireCost(count);
-    if (!cost) { toast.info('부족민이 가득 찼어요 (10/10)'); return false; }
+    const maxTribe = 10 + eraBenefits(p).tribeBonus;
+    const cost = count < maxTribe ? tribeHireCost(Math.min(count, 9)) : null;
+    if (!cost) { toast.info(`부족민이 가득 찼어요 (${maxTribe}/${maxTribe})`); return false; }
     const paid = payCost(p, cost);
     if (!paid) { toast.warning(`재료가 부족해요: ${fmt(cost)}`); return false; }
     const chosenClass = classId ?? 'tank';
@@ -1283,7 +1293,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         classCounts: { ...prevCounts, [chosenClass]: (prevCounts[chosenClass] ?? 0) + 1 },
         upkeepAt: p.tribe?.upkeepAt ?? now,
       },
-      expeditionLogs: appendLog(p, `${cls.icon} ${cls.name} 영입 · ${count + 1}/10명`, now),
+      expeditionLogs: appendLog(p, `${cls.icon} ${cls.name} 영입 · ${count + 1}/${maxTribe}명`, now),
     });
     setTimeout(flushSave, 0);
     toast.success(`${cls.icon} ${cls.name} 영입 완료! (총 ${count + 1}명)`);
@@ -1361,7 +1371,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (!residents || !p.base) return;
 
     // Immediately resolve hunger if storage now contains any edible food!
-    const hasFood = hasEdibleFoodInStorage(p.storage);
+    const hasFood = hasEdibleFoodInStorage(p.storage) || eraBenefits(p).yields.food > 0;
     if (t?.starving && hasFood) {
       setS(q => ({
         ...q,
@@ -1380,14 +1390,14 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       return;
     }
 
-    const r = settleUpkeep(
+    const r = eraBenefits(p).foodPerHour > 0 ? { storage: p.storage, starving: false, consumedCount: 0 } : settleUpkeep(
       p.storage,
       upkeepDemand(t?.count ?? 0, p.pets?.length ?? 0, p.companions?.length ?? 0),
       hours
     );
 
     const wasStarving = !!t?.starving;
-    const isNowStarving = r.starving;
+    const isNowStarving = eraBenefits(p).yields.food > 0 ? false : r.starving;
 
     setS(q => ({
       ...q,
@@ -1569,6 +1579,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       }
       const canRepeatAuto = nextAuto && (autoRunsToday + 1 < DAILY_EXPEDITION_AUTO_RUNS_LIMIT);
       const result = advanceExpedition(crew, nearby, at, outdoors, canRepeatAuto, Math.random, p.damage);
+      result.rewards = scaledEraLoot(p, result.rewards);
       if (nextAuto && result.autoCycleCompleted) {
         autoRunsToday += 1;
       } else if (nextAuto && result.finished && !result.crew.downed) {
@@ -1732,7 +1743,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const sellItem = useCallback((itemId: ItemId, uid?: string) => {
     const p = ref.current;
-    const price = sellPrice(itemId);
+    const price = Math.floor(sellPrice(itemId) * eraBenefits(p).tradeMult);
     if (!price) { toast.warning('판매할 수 없는 아이템입니다.'); return; }
     if (uid) {
       const g = p.gear.find(x => x.uid === uid);
@@ -2223,7 +2234,8 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   const research = useCallback((techId: string) => {
     const result = startResearch(ref.current, techId, enabledRef.current, Date.now());
     if (result.ok === false) { toast.warning(result.reason); return; }
-    setS(result.state);
+    const speed = eraBenefits(ref.current).researchSpeed;
+    setS({ ...result.state, researchJobs: result.state.researchJobs?.map(job => job.id === techId ? { ...job, readyAt: job.startedAt + Math.ceil((job.readyAt - job.startedAt) / speed) } : job) });
     toast.success(`${techById(techId)?.name} 연구 시작`);
   }, [setS]);
   const claimTech = useCallback((id: string) => {
@@ -2247,16 +2259,18 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   const claimExpedition = useCallback(() => {
     const p = ref.current; const e = p.expedition;
     if (!e || Date.now() < e.readyAt || !p.base) return;
-    setS({ ...p, expedition: null, storage: addStacks(p.storage, expeditionRewards(e.seed)), scoutReport: scoutReport(e.seed, p.base) });
+    setS({ ...p, expedition: null, storage: addStacks(p.storage, scaledEraLoot(p, expeditionRewards(e.seed))), scoutReport: scoutReport(e.seed, p.base) });
     toast.success('원정대 귀환! 전리품을 창고에 넣었습니다', { description: '정찰 보고서가 도착했어요' });
   }, [setS]);
 
   const craft = useCallback((r: Recipe) => {
     const p = ref.current;
     if (!enabledRef.current || !atWorkshop(p)) return;
-    if (!isRecipeUnlocked(r, p.techs)) { toast.error('아직 제작법을 모릅니다'); return; }
-    if ((r.minLevel ?? 1) > p.level) { toast.error(`족장 Lv.${r.minLevel}부터 만들 수 있어요`); return; }
-    if (!p.base || p.base.level < r.baseLevel) { toast.error(`거점 ${r.baseLevel}단계 이상 필요`); return; }
+    const eraPerks = eraBenefits(p);
+    const eraRecipe = (r.result === 'cooked_meat' && eraPerks.cooking) || (r.result === 'bronze_ingot' && eraPerks.bronze) || (r.result === 'steel_ingot' && eraPerks.iron);
+    if (!eraRecipe && !isRecipeUnlocked(r, p.techs)) { toast.error('아직 제작법을 모릅니다'); return; }
+    if (!eraRecipe && (r.minLevel ?? 1) > p.level) { toast.error(`족장 Lv.${r.minLevel}부터 만들 수 있어요`); return; }
+    if (!p.base || (!eraRecipe && p.base.level < r.baseLevel)) { toast.error(`거점 ${r.baseLevel}단계 이상 필요`); return; }
     const paid = payCost(p, r.ingredients);
     if (!paid) { toast.error('재료가 부족합니다'); return; }
     const left = paid.storage;
@@ -2270,7 +2284,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }
     const next = { ...p, backpack: paid.backpack, affinityState: craftAff, crafted: { ...p.crafted, [r.result]: (p.crafted[r.result] ?? 0) + r.count } };
     if (it.durability !== undefined) {
-      const g: GearInstance = { uid: crypto.randomUUID(), itemId: r.result, quality: 'NORMAL', durability: it.durability, maxDurability: it.durability };
+      const g: GearInstance = { uid: crypto.randomUUID(), itemId: r.result, quality: 'NORMAL', durability: Math.round(it.durability * eraPerks.gearDurability), maxDurability: Math.round(it.durability * eraPerks.gearDurability) };
       setS({ ...next, storage: left, gear: [...(paid.gear ?? p.gear), g], storedGear: paid.storedGear ?? p.storedGear });
     } else if (r.result === 'arrow' || r.result === 'sling_stone' || (r.result as string) === 'javelin') {
       setS({ ...next, storage: left, backpack: addStacks(paid.backpack, [{ itemId: r.result, count: r.count }]), gear: paid.gear ?? p.gear, storedGear: paid.storedGear ?? p.storedGear });
@@ -2279,6 +2293,29 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }
     toast.success(`${it.name} 제작 완료!`, { description: it.durability !== undefined || r.result === 'arrow' || r.result === 'sling_stone' || (r.result as string) === 'javelin' ? '배낭에 담았어요' : '창고에 넣었어요' });
   }, []);
+
+  const developArtifact = useCallback((id: string): boolean => {
+    const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p)) { toast.warning('유물 연구는 거점에서 진행해 주세요.'); return false; }
+    const next = developEraArtifact(p, id);
+    if (!next) { toast.warning('이전 시대 과제와 연구 재료를 확인해 주세요.'); return false; }
+    setS({ ...next, codex: { ...(p.codex ?? defaultCodexState()), developedArtifacts: next.developedArtifacts, hasUnseenNew: true } });
+    setTimeout(flushSave, 0);
+    toast.success(next.currentEra > p.currentEra ? `${HISTORICAL_ERAS[next.currentEra - 1].name} 시대 개막!` : '유물 개발 완료 · 부족 도감 등록');
+    return true;
+  }, [setS, flushSave]);
+  const constructEraBuilding = useCallback((id: string): boolean => {
+    const p = ref.current;
+    if (!enabledRef.current || !atMainBase(p)) { toast.warning('건설은 거점에서 진행해 주세요.'); return false; }
+    // Settle only the previous buildings' elapsed yield before a purchase; no retroactive income.
+    const settled = settleEraYields(p, Date.now());
+    const next = buildEraBuilding(settled, id, crypto.randomUUID());
+    if (!next) { toast.warning('설계도·건설 재료·마을의 빈 공간을 확인해 주세요.'); return false; }
+    setS({ ...next, eraYieldAt: Date.now() });
+    setTimeout(flushSave, 0);
+    toast.success('문명 건물 완성! 거점 산출과 효과가 적용됩니다.');
+    return true;
+  }, [setS, flushSave]);
 
   const acceptShamanJourney = useCallback((id: string): boolean => {
     const p = ref.current;
@@ -2688,7 +2725,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const updatedSkill: PlayerModularSkill = {
       ...playerSkill,
       totalCasts: (playerSkill.totalCasts ?? 0) + 1,
-      masteryExp: (playerSkill.masteryExp ?? 0) + 1,
+      masteryExp: (playerSkill.masteryExp ?? 0) + eraBenefits(p).masteryMult,
     };
 
     const expReq = expRequiredForMasteryLevel(updatedSkill.masteryLevel);
@@ -2905,6 +2942,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   const storeOne = useCallback((itemId: ItemId, count = 1) => {
     const p = ref.current;
     if (!enabledRef.current || !atWorkshop(p)) { toast.warning('거점 안에서만 보관할 수 있습니다'); return; }
+    if (!canStoreEraStack(p, [{ itemId, count }])) { toast.warning('창고 적재 공간이 부족합니다. 곡창을 건설하면 50% 늘어납니다.'); return; }
     const moved = transferStack(p.backpack, p.storage, itemId, count);
     if (!moved) { toast.warning('보관할 수량을 다시 확인하세요'); return; }
     setS({ ...p, backpack: moved.source, storage: moved.destination });
@@ -2989,7 +3027,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const inv: InventedItem = known ?? { id, hash: check.hash, name: naming?.name ?? id, desc: naming?.desc ?? '', category: input.category, materials: input.materials, heat: input.heat, sacred: input.sacred, masterwork: naming?.masterwork, ranged: naming?.ranged, power: check.power, createdAt: Date.now() };
     const inventions = known ? p.inventions ?? [] : [...(p.inventions ?? []), inv];
     registerInventions(inventions);
-    const g: GearInstance = { uid: crypto.randomUUID(), itemId: id as ItemId, quality: naming?.masterwork ? 'MASTERWORK' : 'NORMAL', durability: INVENTED_DURABILITY, maxDurability: INVENTED_DURABILITY };
+    const g: GearInstance = { uid: crypto.randomUUID(), itemId: id as ItemId, quality: naming?.masterwork ? 'MASTERWORK' : 'NORMAL', durability: Math.round(INVENTED_DURABILITY * eraBenefits(p).gearDurability), maxDurability: Math.round(INVENTED_DURABILITY * eraBenefits(p).gearDurability) };
     const aff = applyEnergyGain(paid.affinityState ?? defaultAffinityState(), {
       energy: 'machinery',
       amount: 6,
@@ -3022,7 +3060,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const inv: InventedItem = known ?? { id, hash, name: naming.name, desc: naming.desc, analysis: naming.analysis, category, materials: catalysts, heat: true, sacred: true, grade, ranged: baseDef.weapon?.ranged, basePower, baseTier: baseDef.tool ? Math.max(baseDef.tool.chop, baseDef.tool.mine) : undefined, reforgedFrom: g.itemId, power: reforgePower(category, basePower, check.power, grade), createdAt: Date.now() };
     const inventions = known ? p.inventions ?? [] : [...(p.inventions ?? []), inv];
     registerInventions(inventions);
-        setS({ ...paid, inventions, gear: paid.gear.map(x => x.uid === uid ? { ...x, itemId: id as ItemId, quality: 'NORMAL', durability: INVENTED_DURABILITY, maxDurability: INVENTED_DURABILITY } : x) });
+        setS({ ...paid, inventions, gear: paid.gear.map(x => x.uid === uid ? { ...x, itemId: id as ItemId, quality: 'NORMAL', durability: Math.round(INVENTED_DURABILITY * eraBenefits(p).gearDurability), maxDurability: Math.round(INVENTED_DURABILITY * eraBenefits(p).gearDurability) } : x) });
     toast.success(`${grade === 'legend' ? '레전드 등급! ' : grade === 'masterwork' ? '명품 등급! ' : ''}${baseDef.name} → ${inv.name} 재련 완료!`, { description: g.plus ? `강화 +${g.plus} 단계는 그대로 이어집니다` : '착용 중이었다면 그대로 착용됩니다' });
     return inv;
   }, [setS]);
@@ -3050,7 +3088,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const cost = Object.entries(inv.materials).filter(([, q]) => q > 0).map(([itemId, count]) => ({ itemId: itemId as ItemId, count }));
     const paid = payAccessible(p, cost);
     if (!paid) { toast.error('재료가 부족합니다 (배낭 또는 창고)'); return; }
-    const g: GearInstance = { uid: crypto.randomUUID(), itemId: id as ItemId, quality: 'NORMAL', durability: INVENTED_DURABILITY, maxDurability: INVENTED_DURABILITY };
+    const g: GearInstance = { uid: crypto.randomUUID(), itemId: id as ItemId, quality: 'NORMAL', durability: Math.round(INVENTED_DURABILITY * eraBenefits(p).gearDurability), maxDurability: Math.round(INVENTED_DURABILITY * eraBenefits(p).gearDurability) };
     setS({ ...paid, gear: [...paid.gear, g] });
     toast.success(`${inv.name} 제작 완료! 배낭에 담았어요`);
   }, [setS]);
@@ -3114,7 +3152,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const codexProg = computeCodexProgress(p.codex);
     const sandalsDiscount = p.classSkills?.includes('straw_sandals') ? 20 : 0;
     const discount = (codexProg.hatchDiscountPct ?? 0) + sandalsDiscount;
-    const needM = Math.round(eggNeedM(egg) * (1 - discount / 100));
+    const needM = Math.round(eggNeedM(egg) * (1 - discount / 100) / eraBenefits(p).petGrowthMult);
     const walked = eggWalkedM(egg, p.walkSteps ?? 0);
     if (!enabledRef.current || !atWorkshop(p) || walked < needM) return null;
     const fromPack = removeStacks(p.backpack, [{ itemId: 'dino_egg', count: 1 }]);
@@ -3170,7 +3208,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   const feedPet = useCallback((uid: string) => {
     const p = ref.current;
     const pet = (p.pets ?? []).find(x => x.uid === uid); if (!pet) return;
-    const max = petStats(pet.level).maxHp;
+    const max = petStats(pet.level, eraBenefits(p).petGrowthMult * eraBenefits(p).tribeBuff).maxHp;
     if (pet.hp >= max) { toast('체력이 이미 가득해요'); return; }
     const id = CREW_HEAL_FOODS.find(f => (p.storage.find(x => x.itemId === f)?.count ?? 0) > 0);
     if (!id) { toast.warning('창고에 고기나 과일이 없어요'); return; }
@@ -3241,7 +3279,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         ...p,
         pets: (p.pets ?? []).map(pt => {
           if (pt.uid !== uid) return pt;
-          const maxHp = Math.round(petStats(pt.level).maxHp * (1 + codexHpBonus / 100));
+          const maxHp = Math.round(petStats(pt.level, eraBenefits(p).petGrowthMult * eraBenefits(p).tribeBuff).maxHp * (1 + codexHpBonus / 100));
           return { ...pt, hp: Math.max(0, Math.min(maxHp, hp)) };
         }),
         lastTickAt: Date.now(),
@@ -3277,7 +3315,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const next = gainXp(
       {
         ...p,
-        storage: addStacks(p.storage, loot),
+        storage: addStacks(p.storage, scaledEraLoot(p, loot)),
         dinoEggs: nextEggs,
         gathered,
         expeditionCount: (p.expeditionCount ?? 0) + 1,
@@ -3401,7 +3439,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     registerInventions([inv]);
 
     const isEngineer = p.shamanClass === 'engineer' || p.village?.shamanClass === 'engineer';
-    const gearDur = isEngineer ? INVENTED_DURABILITY * 3 : INVENTED_DURABILITY;
+    const gearDur = Math.round((isEngineer ? INVENTED_DURABILITY * 3 : INVENTED_DURABILITY) * eraBenefits(p).gearDurability);
 
     const gearPiece: GearInstance = {
       uid: crypto.randomUUID(),
@@ -3453,15 +3491,18 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const v = ensureVillageState(p.village, !!p.altar);
     const target = v.buildings.find(b => b.uid === uid);
     const nextV = removeVillageBuilding(v, uid);
+    const eraBuildings = Object.fromEntries(Object.entries(p.eraBuildings).filter(([, b]) => b.uid !== uid));
+
     if (nextV === v) { toast.warning('중심 모닥불은 최소 1개 남겨야 합니다'); return; }
     let nextBackpack = p.backpack;
     if (target) {
       const def = VILLAGE_BUILDINGS[target.buildingId];
-      if (def?.cost?.length) {
+      const isEraBuilding = Object.values(p.eraBuildings).some(b => b.uid === uid);
+      if (!isEraBuilding && def?.cost?.length) {
         nextBackpack = addStacks(nextBackpack, def.cost);
       }
     }
-    setS({ ...p, backpack: nextBackpack, village: nextV, lastTickAt: Date.now() });
+    setS({ ...p, backpack: nextBackpack, village: nextV, eraBuildings, eraYieldAt: Date.now(), lastTickAt: Date.now() });
     toast.success('시설을 철거하고 건설 재료를 회수했습니다');
   }, [setS]);
 
@@ -3782,7 +3823,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (!def) return false;
     const paid = payAccessible(p, cost);
     if (!paid) { toast.error(`무기 제작 재료 부족: ${fmt(cost)}`); return false; }
-    const dur = def.durability ?? 40;
+    const dur = Math.round((def.durability ?? 40) * eraBenefits(p).gearDurability);
     const g: GearInstance = { uid: crypto.randomUUID(), itemId, quality: 'NORMAL', durability: dur, maxDurability: dur };
     setS({ ...paid, gear: [...paid.gear, g], lastTickAt: Date.now() });
     toast.success(`🔥 ${def.name} 제작 완료! 아래 [무기 강화]에서 +1~+10강을 시도해 보세요`);
@@ -3944,7 +3985,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       outputItemId: outItem,
       outputCount: n,
       startedAt: nowAt,
-      readyAt: nowAt + SMOKE_CURING_MS,
+      readyAt: nowAt + Math.ceil(SMOKE_CURING_MS / eraBenefits(p).craftSpeed),
     };
     setS({
       ...paid,
@@ -4072,7 +4113,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         id: `cook_${nowAt}_${Math.random().toString(36).slice(2, 6)}`,
         recipeId: r.id,
         startedAt: nowAt,
-        readyAt: nowAt + r.cookTimeSec * 1000,
+        readyAt: nowAt + Math.ceil(r.cookTimeSec * 1000 / eraBenefits(p).craftSpeed),
       };
       setS({
         ...paid,
@@ -4270,7 +4311,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     return chosen;
   }, [saveKey, userId, setS, flushSave]);
 
-  return { acceptShamanJourney, claimShamanJourney, codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
+  return { hatchDiscountPct: 100 * (1 - (1 - Math.min(80, (codexProgress.hatchDiscountPct ?? 0) + (s.classSkills?.includes('straw_sandals') ? 20 : 0)) / 100) / eraBenefits(s).petGrowthMult), developArtifact, constructEraBuilding, eraBenefits: eraBenefits(s), acceptShamanJourney, claimShamanJourney, codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
     modularSkills: s.modularSkills ?? defaultModularSkillsState(),
     fuseModularSkill,
     useModularSkill,
