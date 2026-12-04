@@ -1013,7 +1013,11 @@ export default function VillageCanvas({
   };
 
   // Pointer Down / Move / Up handlers for Pan, Wall Line-Drag, Long-Press Building Move, and Tap
+  const isUiOverlayEvent = (target: EventTarget | null) =>
+    Boolean((target as HTMLElement | null)?.closest('[data-village-ui="true"]'));
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isUiOverlayEvent(e.target)) return;
     const host = containerRef.current;
     if (!host) return;
     const rect = host.getBoundingClientRect();
@@ -1067,22 +1071,21 @@ export default function VillageCanvas({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isUiOverlayEvent(e.target)) return;
     const host = containerRef.current;
     if (!host) return;
+    const ds = dragStateRef.current;
+
+    // Do NOT overwrite the tapped ghostTile on passive hover: moving the pointer toward
+    // the floating "건설 확정" bar must keep the preview locked on the tile the user tapped.
+    if (!ds.isDown) {
+      return;
+    }
+
     const rect = host.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     const { tileX, tileY } = screenToGrid(sx, sy, rect.width, rect.height);
-    const ds = dragStateRef.current;
-
-    if (!ds.isDown) {
-      if (buildMode && tileX >= 0 && tileY >= 0 && tileX < gridSize && tileY < gridSize) {
-        if (!ghostTile || ghostTile.x !== tileX || ghostTile.y !== tileY) {
-          onGhostTileChange({ x: tileX, y: tileY });
-        }
-      }
-      return;
-    }
 
     // Mobile Touch Swipe Harvest across roof bubbles!
     if (!buildMode && trySwipeHarvestAtPoint(e.clientX, e.clientY)) {
@@ -1132,13 +1135,19 @@ export default function VillageCanvas({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const host = containerRef.current;
     const ds = dragStateRef.current;
     if (ds.longPressTimer) {
       window.clearTimeout(ds.longPressTimer);
       ds.longPressTimer = null;
     }
 
+    // Ignore pointerup if the press did not begin on the canvas or ended on a floating UI overlay
+    if (!ds.isDown || isUiOverlayEvent(e.target)) {
+      ds.isDown = false;
+      return;
+    }
+
+    const host = containerRef.current;
     if (!host) {
       ds.isDown = false;
       return;
@@ -1359,12 +1368,16 @@ export default function VillageCanvas({
             <button
               key={`bub-${b.uid}`}
               type="button"
+              data-village-ui="true"
               data-harvest-bubble={b.buildingId}
               data-harvest-uid={b.uid}
               aria-label={`${def.name} 방치 보상 ${bub.label} +${bub.count} 수확`}
               onPointerDown={e => {
                 e.stopPropagation();
                 onHarvestBubble(b);
+              }}
+              onPointerUp={e => {
+                e.stopPropagation();
               }}
               onClick={e => {
                 e.stopPropagation();
@@ -1394,7 +1407,17 @@ export default function VillageCanvas({
 
       {/* Clash-of-Clans Style Ghost Placement Confirmation Bar + Adjacency Synergy Preview */}
       {buildMode && ghostTile && ghostEvaluation && terrainTool === 'none' && (
-        <div className="pointer-events-auto absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 w-[92%] max-w-md rounded-lg border-2 border-amber-400 bg-[#1c130d]/95 p-2 text-xs text-amber-100 shadow-2xl">
+        <div
+          data-village-ui="true"
+          onPointerDown={e => e.stopPropagation()}
+          onPointerMove={e => e.stopPropagation()}
+          onPointerUp={e => e.stopPropagation()}
+          onClick={e => e.stopPropagation()}
+          onTouchStart={e => e.stopPropagation()}
+          onTouchMove={e => e.stopPropagation()}
+          onTouchEnd={e => e.stopPropagation()}
+          className="pointer-events-auto absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 w-[92%] max-w-md rounded-lg border-2 border-amber-400 bg-[#1c130d]/95 p-2 text-xs text-amber-100 shadow-2xl"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -1428,7 +1451,8 @@ export default function VillageCanvas({
               <button
                 type="button"
                 disabled={!ghostEvaluation.check.ok}
-                onClick={() => {
+                onClick={e => {
+                  e.stopPropagation();
                   if (onConfirmPlaceBuilding(selectedBuildId, ghostTile.x, ghostTile.y)) {
                     onGhostTileChange(null);
                   }
@@ -1440,7 +1464,10 @@ export default function VillageCanvas({
               </button>
               <button
                 type="button"
-                onClick={() => onGhostTileChange(null)}
+                onClick={e => {
+                  e.stopPropagation();
+                  onGhostTileChange(null);
+                }}
                 className="pixel-btn rounded bg-stone-800 hover:bg-stone-700 p-1.5 text-stone-200"
                 aria-label="미리보기 취소"
               >
@@ -1453,7 +1480,17 @@ export default function VillageCanvas({
 
       {/* Selected Placed Building Floating Action Bar (Select -> Info / Move / Demolish) */}
       {selectedPlaced && !ghostTile && (
-        <div className="pointer-events-auto absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 w-[92%] max-w-md rounded-lg border-2 border-amber-500/80 bg-[#1c130d]/95 p-2 text-xs text-amber-100 shadow-2xl">
+        <div
+          data-village-ui="true"
+          onPointerDown={e => e.stopPropagation()}
+          onPointerMove={e => e.stopPropagation()}
+          onPointerUp={e => e.stopPropagation()}
+          onClick={e => e.stopPropagation()}
+          onTouchStart={e => e.stopPropagation()}
+          onTouchMove={e => e.stopPropagation()}
+          onTouchEnd={e => e.stopPropagation()}
+          className="pointer-events-auto absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 w-[92%] max-w-md rounded-lg border-2 border-amber-500/80 bg-[#1c130d]/95 p-2 text-xs text-amber-100 shadow-2xl"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
