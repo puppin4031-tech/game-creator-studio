@@ -6,6 +6,7 @@ import { ITEMS } from '@/lib/survival/items';
 import { countOf } from '@/lib/survival/inventory';
 import { MELCHIZEDEK_WORDS, RITES, SHRINES, canBless, nearestUnfound, type Shrine, type ShrineState } from '@/lib/survival/sanctuaries';
 import type { LatLng, Stack } from '@/lib/survival/types';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface Props {
   shrine: Shrine;
@@ -23,6 +24,7 @@ interface Props {
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m)}m`);
 
 export default function ShrineSheet({ shrine, state, pos, inRange, backpack, words, onAwaken, onRite, onBless, onClose }: Props) {
+  const { tTut } = useLanguage();
   const awakened = state.found.includes(shrine.id);
   const bless = canBless(state, shrine.id, Date.now());
   const next = nearestUnfound(pos, state);
@@ -35,12 +37,8 @@ export default function ShrineSheet({ shrine, state, pos, inRange, backpack, wor
           <p className="text-[11px] text-muted-foreground">성소 네트워크 {state.found.length}/{SHRINES.length} · 신성력 {state.sacred}</p></div>
         <div className="flex items-center gap-1.5">
           <ContextualHelpButton
-            title="고대 거석 성소"
-            bullets={[
-              "실제 위치에 다가가 성소를 깨우면 성소 네트워크가 연결됩니다.",
-              "정기적으로 제단의 축복을 받아 생명의 떡과 정화의 이슬을 얻으세요.",
-              "고대의 제사를 올려 부족의 신성력을 높이고 고대 가호를 받으세요."
-            ]}
+            title={tTut('help.shrine.title')}
+            bullets={[tTut('help.shrine.b1'), tTut('help.shrine.b2'), tTut('help.shrine.b3')]}
           />
           <button type="button" aria-label="닫기" onClick={onClose} className="flex h-11 w-11 items-center justify-center"><X className="!h-7 !w-7" /></button>
         </div>

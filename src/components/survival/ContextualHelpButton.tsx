@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { HelpCircle, X } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface ContextualHelpButtonProps {
   title: string;
@@ -8,6 +9,7 @@ interface ContextualHelpButtonProps {
 }
 
 export function ContextualHelpButton({ title, bullets, className = '' }: ContextualHelpButtonProps) {
+  const { tTut } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -18,7 +20,7 @@ export function ContextualHelpButton({ title, bullets, className = '' }: Context
           e.stopPropagation();
           setIsOpen(true);
         }}
-        aria-label={`${title} 도움말`}
+        aria-label={tTut('tut.helpAria', { title })}
         className={`pixelated flex h-7 w-7 items-center justify-center rounded border-2 border-[#2b1d14] bg-[#7a7267] text-amber-200 shadow-[2px_2px_0_0_#2b1d14] hover:bg-[#8e8578] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer shrink-0 ${className}`}
       >
         <span className="font-pixel text-xs font-bold leading-none">?</span>
@@ -44,7 +46,7 @@ export function ContextualHelpButton({ title, bullets, className = '' }: Context
               <div className="flex items-center gap-1.5">
                 <HelpCircle className="h-5 w-5 text-[#8b5a2b]" />
                 <h3 className="font-bold text-sm tracking-wide text-[#3d2716]">
-                  {title} 안내
+                  {tTut('tut.helpSuffix', { title })}
                 </h3>
               </div>
               <button
@@ -73,7 +75,7 @@ export function ContextualHelpButton({ title, bullets, className = '' }: Context
                 onClick={() => setIsOpen(false)}
                 className="pixelated border-2 border-[#2b1d14] bg-[#8b5a2b] px-3 py-1 text-xs font-bold text-amber-100 shadow-[2px_2px_0_0_#2b1d14] hover:bg-[#9d6732] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
               >
-                확인
+                {tTut('tut.confirm')}
               </button>
             </div>
           </div>

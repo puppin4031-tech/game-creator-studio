@@ -17,6 +17,7 @@ import { BLUEPRINTS, matchBlueprint } from '@/lib/survival/blueprints';
 import { addStacks } from '@/lib/survival/inventory';
 import type { Stack } from '@/lib/survival/types';
 import altarImg from '@/assets/survival/dolmen-shrine.png';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 const CATS: { id: InventionCategory; label: string; effect: string }[] = [
   { id: 'relic', label: '🔮 특수 유물·부적', effect: '신성 보너스' },
@@ -45,6 +46,7 @@ export default function AncientAltarModal({
   inventions,
   onDiscover,
 }: Props) {
+  const { tTut } = useLanguage();
   const [tab, setTab] = useState<'altar' | 'codex'>('altar');
   const [cat, setCat] = useState<InventionCategory>('relic');
   const [mats, setMats] = useState<Record<string, number>>({});
@@ -114,12 +116,8 @@ export default function AncientAltarModal({
         </div>
         <div className="flex items-center gap-1.5">
           <ContextualHelpButton
-            title="고대 제단 · 유물 조합"
-            bullets={[
-              "서로 다른 재료 2~4종을 슬롯에 올려 고대 유물과 미지의 장비를 발견하세요.",
-              "불 피우기 여부와 재료의 순서·조합 비율에 따라 완전히 다른 결과물이 탄생합니다.",
-              "발견된 레시피는 유물 도감에 영구 기록되어 언제든 다시 제작할 수 있습니다."
-            ]}
+            title={tTut('help.altar.title')}
+            bullets={[tTut('help.altar.b1'), tTut('help.altar.b2'), tTut('help.altar.b3')]}
           />
           <button
             type="button"

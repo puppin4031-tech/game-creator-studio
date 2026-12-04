@@ -11,6 +11,7 @@ import { eggArt } from './eggArt';
 import { fusionSpecies } from '@/lib/survival/pets';
 import { abilitiesFor, abilityText } from '@/lib/survival/petAbilities';
 import PetFusionModal, { type PetFusionResult } from './PetFusionModal';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export default function PetPanel({ growthMult = 1, pets, defense, ready, now, onFuse, onDeploy, onLock, onRole, onFeed, onOpenDinoExpedition, eggs = [], onHatch, autoHuntUsed = 0, autoHuntLimit = PET_DAILY_AUTO_HUNT_LIMIT }: {
   growthMult?: number;
@@ -21,6 +22,7 @@ export default function PetPanel({ growthMult = 1, pets, defense, ready, now, on
   autoHuntUsed?: number; autoHuntLimit?: number;
   onFuse: (first: string, second: string) => OwnedPet | boolean | null; onDeploy: (uid: string) => void; onLock: (uid: string) => void; onRole?: (uid: string, role: PetRole) => void;
 }) {
+  const { tTut } = useLanguage();
   const [pair, setPair] = useState<[string, string] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [fusionResult, setFusionResult] = useState<PetFusionResult | null>(null);
@@ -56,12 +58,8 @@ export default function PetPanel({ growthMult = 1, pets, defense, ready, now, on
         </span>
         <span>· 수호 전리품 {defense?.day === petDay(now) ? defense.claims : 0}/{PET_DAILY_LOOT_CAP}</span>
         <ContextualHelpButton
-          title="공룡 펫 & 알 부화"
-          bullets={[
-            "공룡 알을 배낭에 넣고 걸으면 부화 거리가 누적되어 새 공룡이 태어납니다.",
-            "수호/사냥/동행 역할을 부여해 거점 방어와 야생 탐험에 활용하세요.",
-            "같은 종의 공룡 2마리를 융합하면 상위 세대와 강력한 고유 스킬이 발현됩니다."
-          ]}
+          title={tTut('help.pet.title')}
+          bullets={[tTut('help.pet.b1'), tTut('help.pet.b2'), tTut('help.pet.b3')]}
         />
       </div>
     </div>

@@ -12,6 +12,10 @@ import { worldKo, type WorldContentKey } from './content/world.ko';
 import { worldEn } from './content/world.en';
 import { worldZh } from './content/world.zh';
 import { worldJa } from './content/world.ja';
+import { tutorialKo, type TutorialKey } from './content/tutorial.ko';
+import { tutorialEn } from './content/tutorial.en';
+import { tutorialZh } from './content/tutorial.zh';
+import { tutorialJa } from './content/tutorial.ja';
 
 const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = {
   ko,
@@ -32,6 +36,13 @@ const WORLD_DICTIONARIES: Record<Language, Record<WorldContentKey, string>> = {
   en: worldEn,
   zh: worldZh,
   ja: worldJa,
+};
+
+const TUTORIAL_DICTIONARIES: Record<Language, Record<TutorialKey, string>> = {
+  ko: tutorialKo,
+  en: tutorialEn,
+  zh: tutorialZh,
+  ja: tutorialJa,
 };
 
 function isSupportedLanguage(v: unknown): v is Language {
@@ -94,6 +105,20 @@ export function translateWorld(
   );
 }
 
+export function translateTutorial(
+  lang: Language,
+  key: TutorialKey | (string & {}),
+  params?: TranslationParams
+): string {
+  const dict = TUTORIAL_DICTIONARIES[lang] as Record<string, string> | undefined;
+  const fallback = tutorialKo as Record<string, string>;
+  const template = dict?.[key] ?? fallback[key] ?? key;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (_, token: string) =>
+    params[token] !== undefined ? String(params[token]) : `{${token}}`
+  );
+}
+
 interface LanguageContextValue {
   lang: Language;
   setLang: (next: Language) => void;
@@ -104,6 +129,7 @@ interface LanguageContextValue {
   tMob: (mobId: string, fallbackName?: string) => string;
   tNode: (nodeId: string, fallbackName?: string) => string;
   tPet: (petId: string, fallbackName?: string) => string;
+  tTut: (key: TutorialKey | (string & {}), params?: TranslationParams) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
@@ -116,6 +142,7 @@ const LanguageContext = createContext<LanguageContextValue>({
   tMob: (id, fb) => fb ?? id,
   tNode: (id, fb) => fb ?? id,
   tPet: (id, fb) => fb ?? id,
+  tTut: (key, params) => translateTutorial('ko', key, params),
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
@@ -189,9 +216,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
+  const tTut = useCallback(
+    (key: TutorialKey | (string & {}), params?: TranslationParams) =>
+      translateTutorial(lang, key, params),
+    [lang]
+  );
+
   const value = useMemo(
-    () => ({ lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet }),
-    [lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet]
+    () => ({ lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet, tTut }),
+    [lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet, tTut]
   );
 
   return (
@@ -260,6 +293,12 @@ export function useLanguage(): LanguageContextValue {
           return res === k ? (fallbackName ?? petId) : res;
         };
 
+  const safeTTut =
+    typeof ctx?.tTut === 'function'
+      ? ctx.tTut
+      : (key: TutorialKey | (string & {}), params?: TranslationParams) =>
+          translateTutorial(lang, key, params);
+
   return {
     lang,
     setLang: typeof ctx?.setLang === 'function' ? ctx.setLang : () => {},
@@ -270,7 +309,8 @@ export function useLanguage(): LanguageContextValue {
     tMob: safeTMob,
     tNode: safeTNode,
     tPet: safeTPet,
+    tTut: safeTTut,
   };
 }
 
-export type { Language, TranslationKey, ProgressionKey, WorldContentKey, TranslationParams };
+export type { Language, TranslationKey, ProgressionKey, WorldContentKey, TutorialKey, TranslationParams };

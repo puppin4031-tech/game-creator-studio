@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Play, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getSettings, setBgmPlaying } from '@/lib/survival/gameSettings';
+import { useLanguage } from '@/i18n/LanguageContext';
 import scene1Img from '@/assets/survival/tutorial-1.jpg';
 import scene2Img from '@/assets/survival/tutorial-2.jpg';
 import scene3Img from '@/assets/survival/tutorial-3.jpg';
@@ -13,61 +14,41 @@ export const STORY_TUTORIAL_SEEN_KEY = 'colonion.storyTutorialSeen.v1';
 
 export interface StorySlide {
   step: number;
-  title: string;
+  titleKey: string;
   image: string;
-  lines: string[];
+  lineKeys: string[];
 }
 
-/**
- * 1~5 오프닝 스토리 튜토리얼 (요청에 따라 1번과 2번 이미지·스토리를 서로 교체하여
- * 1번: 용맹한 쿵쿵카 부족 -> 2번: 밥만 축내고 똥만 싼다고 쫓겨나는 가우가 -> 3~5번 순서로 구성)
- */
 export const STORY_TUTORIAL_SLIDES: StorySlide[] = [
   {
     step: 1,
-    title: "1. 세상에 두려울 것 없는 전사들, '쿵쿵카' 부족",
+    titleKey: 'story.1.title',
     image: scene1Img,
-    lines: [
-      "거대한 맘모스와 흉폭한 공룡마저 맨손으로 때려잡는 전사들의 무리, '쿵쿵카' 부족.",
-      '그들은 세상에 두려울 것이 없는, 누구보다 강하고 용맹한 자들이었습니다.',
-    ],
+    lineKeys: ['story.1.line1', 'story.1.line2'],
   },
   {
     step: 2,
-    title: "2. 매몰차게 쫓겨난 꼬마 원시인 '가우가'",
+    titleKey: 'story.2.title',
     image: scene2Img,
-    lines: [
-      "하지만 오직 힘의 논리만이 지배하는 그곳에서, '가우가'는 너무나도 작고 하찮았습니다.",
-      '매일 밥만 축내고 똥만 싼다는 억울한(?) 이유로, 가우가는 결국 쿵쿵카 부족에서 매몰차게 쫓겨나고 맙니다.',
-    ],
+    lineKeys: ['story.2.line1', 'story.2.line2'],
   },
   {
     step: 3,
-    title: "3. 어두운 숲속의 기묘한 '하얀 잎사귀'",
+    titleKey: 'story.3.title',
     image: scene3Img,
-    lines: [
-      '척박하고 어두운 숲속을 홀로 헤매던 가우가.',
-      "지독한 굶주림에 쓰러지기 직전, 그는 뭐라도 먹고 죽자는 심정으로 미친 듯이 땅을 파헤쳐 '하얀 잎사귀'를 맺은 기묘한 식물을 캐냅니다.",
-    ],
+    lineKeys: ['story.3.line1', 'story.3.line2'],
   },
   {
     step: 4,
-    title: "4. 차원을 넘어 '당신'과 연결된 시선!",
+    titleKey: 'story.4.title',
     image: scene4Img,
-    lines: [
-      '신비한 빛을 내뿜는 잎사귀와 딱딱한 뿌리를 와작 베어 문 그 순간... 찌릿!',
-      "가우가의 시선이 차원을 넘어 화면 밖의 '당신'과 마주쳐버렸습니다.",
-      '이제 가우가는 당신과 연결되어, 이 세상에 없던 지식을 깨우치고 스스로 살아남는 법을 배워나갈 것입니다.',
-    ],
+    lineKeys: ['story.4.line1', 'story.4.line2', 'story.4.line3'],
   },
   {
     step: 5,
-    title: '5. 가우가와 요란한 동료들의 대환장 생존기!',
+    titleKey: 'story.5.title',
     image: scene5Img,
-    lines: [
-      '어딘가 나사가 빠진 원주민들과 모자란 공룡 동료들이 함께하는 대환장 생존기!',
-      '과연 가우가와 이 요란한 녀석들은 무사히 원시 시대를 살아갈 수 있을까요?',
-    ],
+    lineKeys: ['story.5.line1', 'story.5.line2'],
   },
 ];
 
@@ -102,8 +83,9 @@ export function StoryTutorialModal({
   open,
   onComplete,
   onSkip,
-  finishLabel = '원시 세계로 출발하기',
+  finishLabel,
 }: ModalProps) {
+  const { tTut } = useLanguage();
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -117,6 +99,8 @@ export function StoryTutorialModal({
 
   const slide = STORY_TUTORIAL_SLIDES[index];
   const isLast = index === STORY_TUTORIAL_SLIDES.length - 1;
+  const slideTitle = tTut(slide.titleKey);
+  const resolvedFinishLabel = finishLabel ?? tTut('story.defaultFinish');
 
   const finish = () => {
     markStoryTutorialSeen();
@@ -128,7 +112,7 @@ export function StoryTutorialModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="콜로니온 오프닝 스토리 튜토리얼"
+      aria-label={tTut('story.aria')}
       data-story-tutorial
       className="fixed inset-0 z-[1400] flex h-[100dvh] w-full flex-col bg-black font-pixel text-white select-none"
     >
@@ -137,7 +121,7 @@ export function StoryTutorialModal({
         <div className="flex items-center gap-1.5">
           <Sparkles className="!h-4 !w-4 text-amber-400" />
           <b className="text-xs text-amber-300">
-            콜로니온 프롤로그 ({index + 1} / {STORY_TUTORIAL_SLIDES.length})
+            {tTut('story.prologue', { cur: index + 1, total: STORY_TUTORIAL_SLIDES.length })}
           </b>
         </div>
         <div className="flex items-center gap-1.5">
@@ -145,7 +129,7 @@ export function StoryTutorialModal({
             <button
               key={s.step}
               type="button"
-              aria-label={`${s.step}장 보기`}
+              aria-label={`STEP ${s.step}`}
               onClick={() => setIndex(idx)}
               className={`h-2 rounded-full transition-all ${
                 idx === index ? 'w-6 bg-amber-400' : idx < index ? 'w-2.5 bg-amber-400/60' : 'w-2.5 bg-white/25'
@@ -162,7 +146,7 @@ export function StoryTutorialModal({
           }}
           className="pixel-btn flex items-center gap-1 border-white/40 bg-zinc-900 py-1 px-2 text-[11px] text-zinc-200 hover:bg-zinc-800"
         >
-          <span>건너뛰기</span>
+          <span>{tTut('tut.skipShort')}</span>
           <X className="!h-3.5 !w-3.5" />
         </button>
       </div>
@@ -178,7 +162,7 @@ export function StoryTutorialModal({
           <motion.img
             key={slide.step}
             src={slide.image}
-            alt={slide.title}
+            alt={slideTitle}
             initial={{ opacity: 0, scale: 1.03 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
@@ -191,11 +175,11 @@ export function StoryTutorialModal({
       {/* Bottom Story Caption Box */}
       <div className="border-t-4 border-amber-500/70 bg-zinc-950/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-xl space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
-              {slide.title}
+          <div className="flex items-center justify-between gap-2">
+            <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300 truncate">
+              {slideTitle}
             </span>
-            <span className="text-[11px] text-zinc-400">
+            <span className="text-[11px] text-zinc-400 shrink-0">
               STEP {slide.step} / {STORY_TUTORIAL_SLIDES.length}
             </span>
           </div>
@@ -209,8 +193,8 @@ export function StoryTutorialModal({
               transition={{ duration: 0.25 }}
               className="min-h-[5.25rem] space-y-1.5 rounded border-2 border-zinc-700 bg-zinc-900/90 p-3 text-xs sm:text-sm leading-relaxed text-zinc-100"
             >
-              {slide.lines.map((line, idx) => (
-                <p key={idx}>{line}</p>
+              {slide.lineKeys.map((lk, idx) => (
+                <p key={idx}>{tTut(lk)}</p>
               ))}
             </motion.div>
           </AnimatePresence>
@@ -225,7 +209,7 @@ export function StoryTutorialModal({
               className="pixel-btn h-11 gap-1 border-zinc-600 bg-zinc-900 px-3 text-xs text-white hover:bg-zinc-800 disabled:opacity-30"
             >
               <ChevronLeft className="!h-4 !w-4" />
-              이전 장면
+              {tTut('tut.prevScene')}
             </Button>
 
             {!isLast ? (
@@ -234,7 +218,7 @@ export function StoryTutorialModal({
                 onClick={() => setIndex(i => i + 1)}
                 className="pixel-btn h-11 flex-1 gap-1 bg-amber-500 text-sm font-bold text-black hover:bg-amber-400"
               >
-                <span>다음 이야기 ({index + 1}/5)</span>
+                <span>{tTut('tut.nextStoryCount', { cur: index + 1 })}</span>
                 <ChevronRight className="!h-4 !w-4" />
               </Button>
             ) : (
@@ -244,7 +228,7 @@ export function StoryTutorialModal({
                 className="pixel-btn h-11 flex-1 gap-1.5 bg-gradient-to-r from-amber-400 to-orange-500 text-sm font-extrabold text-black hover:from-amber-300 hover:to-orange-400"
               >
                 <Play className="!h-4 !w-4 fill-current" />
-                <span>{finishLabel}</span>
+                <span>{resolvedFinishLabel}</span>
               </Button>
             )}
           </div>
