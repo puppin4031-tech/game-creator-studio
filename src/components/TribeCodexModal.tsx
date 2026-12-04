@@ -41,7 +41,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
   codex,
   save,
 }) => {
-  const { t, tContent, tWorld } = useLanguage();
+  const { t, tContent, tWorld, tPet, tItem, tMob } = useLanguage();
   const [tab, setTab] = useState<CodexTab>('pets');
   const [resFilter, setResFilter] = useState<ResourceFilter>('all');
 

@@ -3,7 +3,7 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { HISTORICAL_ERAS } from '@/data/eraTechTree';
 import { eraBenefits, type EraProgress } from '@/lib/survival/eraProgression';
 import type { ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';

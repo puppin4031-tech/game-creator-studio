@@ -204,7 +204,73 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useLanguage(): LanguageContextValue {
-  return useContext(LanguageContext);
+  const ctx = useContext(LanguageContext);
+  const lang: Language = ctx && isSupportedLanguage(ctx.lang) ? ctx.lang : 'ko';
+
+  const safeT =
+    typeof ctx?.t === 'function'
+      ? ctx.t
+      : (key: TranslationKey, params?: TranslationParams) => translate(lang, key, params);
+
+  const safeTContent =
+    typeof ctx?.tContent === 'function'
+      ? ctx.tContent
+      : (key: ProgressionKey | (string & {}), params?: TranslationParams) =>
+          translateContent(lang, key, params);
+
+  const safeTWorld =
+    typeof ctx?.tWorld === 'function'
+      ? ctx.tWorld
+      : (key: WorldContentKey | (string & {}), params?: TranslationParams) =>
+          translateWorld(lang, key, params);
+
+  const safeTItem =
+    typeof ctx?.tItem === 'function'
+      ? ctx.tItem
+      : (itemId: string, fallbackName?: string) => {
+          const k = `item.${itemId}`;
+          const res = translateWorld(lang, k);
+          return res === k ? (fallbackName ?? itemId) : res;
+        };
+
+  const safeTMob =
+    typeof ctx?.tMob === 'function'
+      ? ctx.tMob
+      : (mobId: string, fallbackName?: string) => {
+          const k = `mob.${mobId}`;
+          const res = translateWorld(lang, k);
+          return res === k ? (fallbackName ?? mobId) : res;
+        };
+
+  const safeTNode =
+    typeof ctx?.tNode === 'function'
+      ? ctx.tNode
+      : (nodeId: string, fallbackName?: string) => {
+          const k = `node.${nodeId}`;
+          const res = translateWorld(lang, k);
+          return res === k ? (fallbackName ?? nodeId) : res;
+        };
+
+  const safeTPet =
+    typeof ctx?.tPet === 'function'
+      ? ctx.tPet
+      : (petId: string, fallbackName?: string) => {
+          const k = `pet.${petId}`;
+          const res = translateWorld(lang, k);
+          return res === k ? (fallbackName ?? petId) : res;
+        };
+
+  return {
+    lang,
+    setLang: typeof ctx?.setLang === 'function' ? ctx.setLang : () => {},
+    t: safeT,
+    tContent: safeTContent,
+    tWorld: safeTWorld,
+    tItem: safeTItem,
+    tMob: safeTMob,
+    tNode: safeTNode,
+    tPet: safeTPet,
+  };
 }
 
 export type { Language, TranslationKey, ProgressionKey, WorldContentKey, TranslationParams };
