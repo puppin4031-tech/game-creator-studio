@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSpriteAnimations, type SpriteAction } from '@/hooks/useSpriteAnimations';
 import SpriteAnimator from './SpriteAnimator';
 import { heroSpriteKey } from '@/lib/survival/heroTier';
+import { resolveAttackAction } from '@/lib/survival/weaponSprite';
 import idle from '@/assets/survival/tribe-idle.png';
 import walk1 from '@/assets/survival/tribe-walk1.png';
 import walk2 from '@/assets/survival/tribe-walk2.png';
@@ -15,23 +16,31 @@ const CHOP_FRAMES = [attack, walk1, attack, idle];
 
 export default function CharacterSprite({
   height = 64,
-  action = 'idle',
+  action: requestedAction = 'idle',
   level = 1,
   className = '',
+  weaponItemId,
 }: {
+  weaponItemId?: string | null;
   height?: number;
   action?: SpriteAction;
   level?: number;
   className?: string;
 }) {
   const tierKey = heroSpriteKey(level);
+  const weaponAction = resolveAttackAction(requestedAction, weaponItemId);
+  const action: SpriteAction = weaponAction.startsWith('attack_') ? 'attack' : requestedAction;
   const isCustomTier = tierKey !== 'hunter';
   const { data: baseRemote, isLoading: baseLoading } = useSpriteAnimations('hunter');
   const { data: tierRemote, isLoading: tierLoading } = useSpriteAnimations(isCustomTier ? tierKey : 'hunter');
   const [frame, setFrame] = useState(0);
 
   // Exact action priority: tier action -> base hunter action -> alias fallback -> intelligent action fallbacks -> idle -> walk
+  const weaponAnim = weaponAction !== action
+    ? (tierRemote?.[weaponAction as Exclude<SpriteAction, 'scale'>] ?? baseRemote?.[weaponAction as Exclude<SpriteAction, 'scale'>])
+    : undefined;
   const anim =
+    weaponAnim ??
     (action !== 'scale' ? tierRemote?.[action] : undefined) ??
     (action !== 'scale' ? baseRemote?.[action] : undefined) ??
     (action === 'nose_pick' ? (tierRemote?.pick_nose ?? baseRemote?.pick_nose) : undefined) ??

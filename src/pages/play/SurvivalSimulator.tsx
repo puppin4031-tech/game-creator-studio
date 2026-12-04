@@ -2115,7 +2115,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                             <motion.div initial={false} animate={{ x: dx, y: dy }} transition={{ duration: actorTarget ? 0.22 : 0.38, ease: 'easeOut' }}>
                               <HitFlash hit={hit}>
                                 <div style={{ transform: isFacingLeft ? 'scaleX(-1)' : undefined, opacity: crew ? 0.35 : 1, transition: 'opacity 0.3s' }}>
-                                  <CharacterSprite action={action} level={s.level} height={PLAYER_SPRITE_HEIGHT} />
+                                  <CharacterSprite action={action} level={s.level} height={PLAYER_SPRITE_HEIGHT} weaponItemId={g.weapon?.itemId ?? null} />
                                 </div>
                               </HitFlash>
                             </motion.div>

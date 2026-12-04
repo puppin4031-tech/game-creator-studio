@@ -26,6 +26,11 @@ export type CharacterAction = (typeof CHARACTER_ACTIONS)[number];
 export const SPRITE_ACTIONS = [
   ...CHARACTER_ACTIONS,
   'nose_pick',   // Alias for pick_nose
+  'attack_dagger',
+  'attack_axe',
+  'attack_club',
+  'attack_spear',
+  'attack_bow',
   'scale',
 ] as const;
 export type SpriteAction = (typeof SPRITE_ACTIONS)[number];
@@ -42,6 +47,11 @@ export const SPRITE_ACTION_LABELS: Record<SpriteAction, string> = {
   nose_pick: '8. 코딱지파기 (대기 시 20% 확률)',
   celebrate: '9. 신난다 (달성·우두머리·희귀 광석)',
   hurt: '10. 피격 (공격받을 때)',
+  attack_dagger: '무기 공격 · 단검',
+  attack_axe: '무기 공격 · 도끼',
+  attack_club: '무기 공격 · 몽둥이',
+  attack_spear: '무기 공격 · 투창',
+  attack_bow: '무기 공격 · 화살(원거리)',
   scale: '크기 비율 (스케일)',
 };
 

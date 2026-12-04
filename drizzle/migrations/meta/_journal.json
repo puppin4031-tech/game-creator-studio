@@ -169,6 +169,13 @@
       "when": 1796336418206,
       "tag": "0023_widen_custom_mob_stat_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796394797845,
+      "tag": "0024_weapon_attack_sprite_actions",
+      "breakpoints": true
     }
   ]
 }
