@@ -1,6 +1,6 @@
 import type { EraProgress } from '@/lib/survival/eraProgression';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Check, Move, Trash2, X } from 'lucide-react';
+import { Check, Crosshair, Trash2, X } from 'lucide-react';
 import {
   buildingAtTile,
   buildingFootprintCells,
@@ -70,8 +70,10 @@ interface VillageCanvasProps {
   playerLevel: number;
   hasFoodInStorage: boolean;
   isoView: boolean;
-  zoom: number;
-  onZoomChange: (nextZoom: number) => void;
+  /** Optional fixed scale override; defaults to optimal crisp mobile scale (zoom disabled). */
+  zoom?: number;
+  /** Give canvas extra vertical space when the top village header is collapsed. */
+  headerCollapsed?: boolean;
   heatmap: HeatmapOverlayKind;
   buildMode: boolean;
   lineDragMode: boolean;
@@ -211,8 +213,8 @@ export default function VillageCanvas({
   playerLevel,
   hasFoodInStorage,
   isoView,
-  zoom,
-  onZoomChange,
+  zoom = 1.35,
+  headerCollapsed = false,
   heatmap,
   buildMode,
   lineDragMode,
@@ -258,7 +260,6 @@ export default function VillageCanvas({
     draggingMoveUid: null,
     longPressTimer: null,
   });
-  const pinchRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
   const [draggingMoveUid, setDraggingMoveUid] = useState<string | null>(null);
   const [, setHudTick] = useState(0);
 
@@ -342,6 +343,8 @@ export default function VillageCanvas({
   }, [overrideSig]);
 
   // Coordinate conversions between Inner Village Grid (x, y) and Canvas CSS Pixels (px, py)
+  const PAN_MARGIN_PX = 32;
+
   const getTransformMetrics = useCallback(
     (w: number, h: number, currentZoom = latestRef.current.zoom, isIso = latestRef.current.isoView) => {
       const gSize = latestRef.current.gridSize;
@@ -358,6 +361,69 @@ export default function VillageCanvas({
     },
     []
   );
+
+  /**
+   * Strictly clamp camera pan offset within `[minX, maxX]` and `[minY, maxY]` based on
+   * `(gridPixelSize - viewportSize) / 2 + 32px` margin. If a grid axis fits inside the viewport,
+   * lock panning on that axis at `0` (centered) so the village can NEVER drift off-screen.
+   */
+  const clampCameraOffset = useCallback(
+    (panX: number, panY: number, w: number, h: number): { x: number; y: number } => {
+      const { tileW, tileH, gSize } = getTransformMetrics(w, h);
+      const gridPixelW = gSize * tileW;
+      const gridPixelH = gSize * tileH;
+      const maxPanX = gridPixelW <= w ? 0 : (gridPixelW - w) / 2 + PAN_MARGIN_PX;
+      const maxPanY = gridPixelH <= h ? 0 : (gridPixelH - h) / 2 + PAN_MARGIN_PX;
+      return {
+        x: Math.max(-maxPanX, Math.min(maxPanX, panX)),
+        y: Math.max(-maxPanY, Math.min(maxPanY, panY)),
+      };
+    },
+    [getTransformMetrics]
+  );
+
+  /** Center camera cleanly on the Base Campfire (or grid center if no campfire yet), strictly clamped. */
+  const recenterOnCampfire = useCallback(() => {
+    const host = containerRef.current;
+    if (!host) {
+      panRef.current = { x: 0, y: 0 };
+      return;
+    }
+    const w = host.clientWidth || 360;
+    const h = host.clientHeight || 360;
+    const { tileW, tileH, isIso, gSize } = getTransformMetrics(w, h);
+    const campfire = latestRef.current.vState.buildings.find(b => b.buildingId === 'campfire');
+    if (!campfire) {
+      panRef.current = clampCameraOffset(0, 0, w, h);
+      return;
+    }
+    const def = VILLAGE_BUILDINGS.campfire;
+    const cx = campfire.x + (def?.widthTiles ?? 1) / 2;
+    const cy = campfire.y + (def?.heightTiles ?? 1) / 2;
+    const targetPanX = isIso ? -((cx - cy) * (tileW / 2)) : -((cx - gSize / 2) * tileW);
+    const targetPanY = isIso ? -((cx + cy - gSize) * (tileH / 2)) : -((cy - gSize / 2) * tileH);
+    panRef.current = clampCameraOffset(targetPanX, targetPanY, w, h);
+  }, [getTransformMetrics, clampCameraOffset]);
+
+  // Auto-center on Base Campfire when opening Base Village or switching perspective / grid size
+  useEffect(() => {
+    recenterOnCampfire();
+  }, [isoView, gridSize, recenterOnCampfire]);
+
+  // Keep pan clamped on viewport resize (e.g., header collapse/expand or orientation change)
+  useEffect(() => {
+    const host = containerRef.current;
+    if (!host || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      if (w > 0 && h > 0) {
+        panRef.current = clampCameraOffset(panRef.current.x, panRef.current.y, w, h);
+      }
+    });
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [clampCameraOffset]);
 
   const gridToScreen = useCallback(
     (gx: number, gy: number, w: number, h: number) => {
@@ -1148,12 +1214,14 @@ export default function VillageCanvas({
       return;
     }
 
-    // 1-Finger Camera Pan
+    // 1-Finger Camera Pan (strictly clamped to village bounds + 32px cozy margin)
     if (ds.movedPx > 5) {
-      panRef.current = {
-        x: Math.max(-260, Math.min(260, ds.startPanX + dx)),
-        y: Math.max(-220, Math.min(220, ds.startPanY + dy)),
-      };
+      panRef.current = clampCameraOffset(
+        ds.startPanX + dx,
+        ds.startPanY + dy,
+        rect.width,
+        rect.height
+      );
     }
   };
 
@@ -1241,22 +1309,6 @@ export default function VillageCanvas({
     ds.isDown = false;
   };
 
-  // Focal-Point Wheel & Pinch Zoom (keeps cursor/pinch point anchored!)
-  const applyFocalZoom = (nextZoomRaw: number, focalX: number, focalY: number) => {
-    const host = containerRef.current;
-    if (!host) return;
-    const clamped = Math.round(Math.max(0.75, Math.min(2.2, nextZoomRaw)) * 100) / 100;
-    if (clamped === zoom) return;
-    const ratio = clamped / zoom;
-    const cx = host.clientWidth / 2;
-    const cy = host.clientHeight / 2;
-    panRef.current = {
-      x: Math.max(-280, Math.min(280, (panRef.current.x - (focalX - cx)) * ratio + (focalX - cx))),
-      y: Math.max(-240, Math.min(240, (panRef.current.y - (focalY - cy)) * ratio + (focalY - cy))),
-    };
-    onZoomChange(clamped);
-  };
-
   const hostW = containerRef.current?.clientWidth ?? 360;
   const hostH = containerRef.current?.clientHeight ?? 360;
   const selectedPlaced = vState.buildings.find(b => b.uid === selectedPlacedUid) ?? null;
@@ -1286,45 +1338,14 @@ export default function VillageCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[54dvh] min-h-[320px] max-h-[540px] select-none overflow-hidden rounded-lg border-2 border-[#3d2b1f] bg-[#131f0e] shadow-inner touch-none"
+      className={`relative w-full select-none overflow-hidden rounded-lg border-2 border-[#3d2b1f] bg-[#131f0e] shadow-inner touch-none transition-[height] duration-200 ${
+        headerCollapsed
+          ? 'h-[62dvh] min-h-[360px] max-h-[600px]'
+          : 'h-[54dvh] min-h-[320px] max-h-[540px]'
+      }`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onWheel={e => {
-        if (Math.abs(e.deltaY) > 3 && containerRef.current) {
-          const rect = containerRef.current.getBoundingClientRect();
-          applyFocalZoom(
-            zoom + (e.deltaY < 0 ? 0.14 : -0.14),
-            e.clientX - rect.left,
-            e.clientY - rect.top
-          );
-        }
-      }}
-      onTouchStart={e => {
-        if (e.touches.length === 2 && containerRef.current) {
-          const rect = containerRef.current.getBoundingClientRect();
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          pinchRef.current = {
-            dist: Math.hypot(dx, dy),
-            midX: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
-            midY: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
-          };
-        }
-      }}
-      onTouchMove={e => {
-        if (e.touches.length === 2 && pinchRef.current) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          const dist = Math.hypot(dx, dy);
-          const delta = (dist - pinchRef.current.dist) / 160;
-          pinchRef.current.dist = dist;
-          applyFocalZoom(zoom + delta, pinchRef.current.midX, pinchRef.current.midY);
-        }
-      }}
-      onTouchEnd={() => {
-        pinchRef.current = null;
-      }}
     >
       {/* 60fps Hardware-Accelerated Village Canvas */}
       <canvas ref={canvasRef} className="block w-full h-full" />
@@ -1427,6 +1448,25 @@ export default function VillageCanvas({
           <span className="text-amber-300 animate-pulse">· ✋ 건물을 원하는 타일로 끌어 놓으세요</span>
         )}
       </div>
+
+      {/* Subtle Campfire Recenter Button [🎯] */}
+      <button
+        type="button"
+        data-village-ui="true"
+        aria-label="거점 모닥불 중앙으로 시점 정렬"
+        title="모닥불 중앙으로 정렬"
+        onPointerDown={e => e.stopPropagation()}
+        onPointerUp={e => e.stopPropagation()}
+        onTouchStart={e => e.stopPropagation()}
+        onTouchEnd={e => e.stopPropagation()}
+        onClick={e => {
+          e.stopPropagation();
+          recenterOnCampfire();
+        }}
+        className="pointer-events-auto absolute right-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded border-2 border-[#8b5a2b] bg-[#2b1d14]/90 text-amber-200 shadow-md hover:bg-[#3d281a] active:scale-95"
+      >
+        <Crosshair className="h-3.5 w-3.5" />
+      </button>
 
       {/* Clash-of-Clans Style Ghost Placement Confirmation Bar + Adjacency Synergy Preview */}
       {buildMode && ghostTile && ghostEvaluation && terrainTool === 'none' && (

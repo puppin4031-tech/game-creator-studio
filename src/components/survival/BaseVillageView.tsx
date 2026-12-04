@@ -477,8 +477,24 @@ export default function BaseVillageView({
   const [bottomTab, setBottomTab] = useState<BottomDockTab>('build');
   const [buildMode, setBuildMode] = useState(false);
   const [isoView, setIsoView] = useState(true);
-  const [zoom, setZoom] = useState<number>(1);
-  const clampZoom = (v: number) => Math.round(Math.max(0.75, Math.min(2.2, v)) * 100) / 100;
+  const [hudCollapsed, setHudCollapsed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('colonion.villageHudCollapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleHudCollapsed = useCallback(() => {
+    setHudCollapsed(prev => {
+      const next = !prev;
+      try {
+        sessionStorage.setItem('colonion.villageHudCollapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const [heatmap, setHeatmap] = useState<HeatmapOverlayKind>('none');
   const [catFilter, setCatFilter] = useState<'all' | VillageBuildingCategory>('all');
   const [selectedBuildId, setSelectedBuildId] = useState<VillageBuildingId>('branch_fence');
@@ -759,15 +775,17 @@ export default function BaseVillageView({
         onSelectHeatmap={setHeatmap}
         isoView={isoView}
         onToggleIsoView={() => setIsoView(v => !v)}
-        zoom={zoom}
-        onZoomIn={() => setZoom(z => clampZoom(z + 0.2))}
-        onZoomOut={() => setZoom(z => clampZoom(z - 0.2))}
-        onZoomReset={() => setZoom(1)}
+        collapsed={hudCollapsed}
+        onToggleCollapsed={toggleHudCollapsed}
         totalReadyBubbles={totalReadyBubbles}
         onHarvestAllBubbles={onHarvestAllBubbles ? () => onHarvestAllBubbles() : undefined}
       />
 
-      <Button variant="outline" className="pixel-btn min-h-11 w-full gap-2 text-xs" onClick={() => setShowEraConsole(true)}>유물 연구 · 건물 빌드 · {HISTORICAL_ERAS[eraProgress.currentEra - 1].name}</Button>
+      {!hudCollapsed && (
+        <Button variant="outline" className="pixel-btn min-h-10 w-full gap-2 text-xs" onClick={() => setShowEraConsole(true)}>
+          유물 연구 · 건물 빌드 · {HISTORICAL_ERAS[eraProgress.currentEra - 1].name}
+        </Button>
+      )}
       <EraCivilizationModal open={showEraConsole} onClose={() => setShowEraConsole(false)} progress={eraProgress} storage={storage} backpack={backpack} ready={ready && inBase} onDevelop={onDevelopArtifact} onBuild={onBuildEraBuilding} />
       {/* 2. Star of the Show: 60fps True Isometric & Top-Down Interactive Village Canvas */}
       <VillageCanvas
@@ -779,8 +797,7 @@ export default function BaseVillageView({
         playerLevel={playerLevel}
         hasFoodInStorage={foodCount > 0}
         isoView={isoView}
-        zoom={zoom}
-        onZoomChange={setZoom}
+        headerCollapsed={hudCollapsed}
         heatmap={heatmap}
         buildMode={buildMode}
         lineDragMode={lineDragMode}

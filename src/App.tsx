@@ -110,16 +110,19 @@ const App = () => (
     <GoogleMapsProvider>
       <TooltipProvider>
         <Toaster />
-        {/* Top-center compact notifications with high safe margin so close buttons remain clickable */}
+        {/* Center-lower non-overlapping notifications cleanly above the bottom stone dock so Top-Left HP/Hunger card stays 100% unobstructed */}
         <Sonner
-          position="top-center"
-          visibleToasts={1}
+          position="bottom-center"
+          visibleToasts={2}
           duration={1800}
-          offset="calc(env(safe-area-inset-top) + 54px)"
+          offset="calc(env(safe-area-inset-bottom) + 112px)"
+          style={{ pointerEvents: 'none' }}
           toastOptions={{
             style: {
-              maxWidth: '75vw',
+              maxWidth: '280px',
+              width: 'fit-content',
               margin: '0 auto',
+              pointerEvents: 'none',
             },
           }}
         />

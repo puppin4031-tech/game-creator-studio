@@ -1,17 +1,9 @@
 import React from 'react';
 import {
-  Flame,
-  Heart,
-  Layers,
-  Moon,
+  ChevronDown,
+  ChevronUp,
   Rotate3d,
-  Shield,
-  Sparkles,
-  Sun,
   Swords,
-  Users,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import type { HeatmapOverlayKind, SimDayPhase } from '@/lib/sim/state';
 
@@ -38,10 +30,8 @@ interface VillageHUDProps {
   onSelectHeatmap: (h: HeatmapOverlayKind) => void;
   isoView: boolean;
   onToggleIsoView: () => void;
-  zoom: number;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onZoomReset: () => void;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
   totalReadyBubbles: number;
   onHarvestAllBubbles?: () => void;
 }
@@ -84,22 +74,79 @@ export default function VillageHUD({
   onSelectHeatmap,
   isoView,
   onToggleIsoView,
-  zoom,
-  onZoomIn,
-  onZoomOut,
-  onZoomReset,
+  collapsed,
+  onToggleCollapsed,
   totalReadyBubbles,
   onHarvestAllBubbles,
 }: VillageHUDProps) {
   const phaseMeta = PHASE_BADGE[phase];
 
+  if (collapsed) {
+    return (
+      <div
+        className="flex items-center justify-between gap-2 rounded-lg border-2 border-[#8b5a2b] bg-[#2b1d14]/95 px-2.5 py-1.5 text-xs text-amber-100 shadow-md"
+        onPointerDown={e => e.stopPropagation()}
+        onTouchStart={e => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={e => {
+            e.stopPropagation();
+            onToggleCollapsed();
+          }}
+          aria-expanded={false}
+          aria-label="부족거점 상단 정보 펼치기"
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+        >
+          <span className="truncate font-bold text-amber-200">
+            🔥 부족거점 ({gridSize}×{gridSize}) Lv.{baseLevel}
+          </span>
+          <span className="shrink-0 text-[10px] text-amber-300/80">
+            {phaseMeta.icon} {dayNumber}일차
+          </span>
+        </button>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {totalReadyBubbles > 0 && onHarvestAllBubbles && (
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                onHarvestAllBubbles();
+              }}
+              className="pixel-btn animate-pulse rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-black hover:bg-amber-300"
+            >
+              ✨ {totalReadyBubbles}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              onToggleCollapsed();
+            }}
+            aria-label="상단 정보 펼치기"
+            title="상단 정보 펼치기"
+            className="pixel-btn flex h-6 w-6 items-center justify-center rounded border border-[#8b5a2b] bg-[#1e150f] text-amber-200 hover:bg-[#3b281c] active:scale-95"
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="rounded-lg border-2 border-[#3d2b1f] bg-[#1e150f] p-2 text-xs text-amber-100 shadow-md space-y-1.5">
-      {/* Row 1: Title, Dynamic Grid Size (No hardcoded 16x16!), Day/Night Clock & Siege Trigger */}
+    <div
+      className="rounded-lg border-2 border-[#8b5a2b] bg-[#2b1d14]/95 p-2 text-xs text-amber-100 shadow-md space-y-1.5"
+      onPointerDown={e => e.stopPropagation()}
+      onTouchStart={e => e.stopPropagation()}
+    >
+      {/* Row 1: Title, Dynamic Grid Size, Day/Night Clock, Siege Trigger & Collapse Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <b className="text-sm text-amber-200">
-            🌿 부족 거점 ({gridSize}×{gridSize} 영토) · Lv.{baseLevel}
+            🔥 부족거점 ({gridSize}×{gridSize}) · Lv.{baseLevel}
           </b>
           <button
             type="button"
@@ -134,11 +181,24 @@ export default function VillageHUD({
               밤 습격 ({upcomingRaidDir})
             </button>
           )}
+          <button
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              onToggleCollapsed();
+            }}
+            aria-expanded={true}
+            aria-label="상단 정보 접기"
+            title="상단 정보 접기"
+            className="pixel-btn flex h-6 w-6 items-center justify-center rounded border border-[#8b5a2b] bg-[#1e150f] text-amber-200 hover:bg-[#3b281c] active:scale-95"
+          >
+            <ChevronUp className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
 
-      {/* Row 2: Compact Core Resources + SimCity Resident Needs & Camera/Heatmap Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#332318] pt-1.5 text-[11px]">
+      {/* Row 2: Compact Core Resources + SimCity Resident Needs & Heatmap/Perspective Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#4a3322] pt-1.5 text-[11px]">
         <div className="flex flex-wrap items-center gap-2">
           <span title="보유 목재 (통나무+나뭇가지)">
             🪵 목재 <b className="text-amber-300">{woodCount}</b>
@@ -172,7 +232,7 @@ export default function VillageHUD({
           </span>
         </div>
 
-        {/* Heatmap Overlay Selector & Camera Controls */}
+        {/* Heatmap Overlay Selector & Perspective Toggle (Zoom disabled for crisp clamped camera) */}
         <div className="flex flex-wrap items-center gap-1">
           <div className="flex items-center rounded border border-[#4a3322] bg-[#140e0a] p-0.5">
             {HEATMAP_BTNS.map(b => (
@@ -194,43 +254,12 @@ export default function VillageHUD({
           <button
             type="button"
             onClick={onToggleIsoView}
-            className="pixel-btn flex items-center gap-0.5 rounded border border-[#5c3a1e] bg-[#2b1d14] px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-[#3b281c]"
+            className="pixel-btn flex items-center gap-0.5 rounded border border-[#8b5a2b] bg-[#1e150f] px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-[#3b281c]"
             title="진정한 2.5D 아이소메트릭 / 탑다운 전환"
           >
             <Rotate3d className="h-3 w-3" />
             {isoView ? '아이소' : '탑다운'}
           </button>
-
-          <div
-            className="flex items-center rounded border border-[#5c3a1e] bg-[#140e0a]"
-            role="group"
-            aria-label="마을 화면 확대 축소"
-          >
-            <button
-              type="button"
-              aria-label="마을 축소"
-              onClick={onZoomOut}
-              className="px-1.5 py-0.5 text-amber-200 hover:bg-[#2b1d14]"
-            >
-              <ZoomOut className="h-3 w-3" />
-            </button>
-            <button
-              type="button"
-              aria-label="마을 배율 초기화"
-              onClick={onZoomReset}
-              className="border-x border-[#3d281a] px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              type="button"
-              aria-label="마을 확대"
-              onClick={onZoomIn}
-              className="px-1.5 py-0.5 text-amber-200 hover:bg-[#2b1d14]"
-            >
-              <ZoomIn className="h-3 w-3" />
-            </button>
-          </div>
         </div>
       </div>
     </div>
