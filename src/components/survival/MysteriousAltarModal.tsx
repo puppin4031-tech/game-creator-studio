@@ -7,6 +7,7 @@ import type { Stack } from '@/lib/survival/types';
 import { ELECTRIC_GADGETS, MYSTERIOUS_ALTAR_COST, MYSTERIOUS_RECIPES, type ElectricGadgetId, type MysteriousRelicId } from '@/data/mysteriousTechItems';
 import { MAX_ELECTRIC_CHARGE } from '@/lib/survival/mysteriousAltar';
 import SpriteAnimator from '@/components/survival/SpriteAnimator';
+import altarArt from '@/assets/mysterious/mysterious-altar.webp.asset.json';
 import { useSpriteAnimations } from '@/hooks/useSpriteAnimations';
 
 const RUST = { bg: '#2c1e1a', rust: '#5e3222', iron: '#3a3a3c', spark: '#38bdf8' };
@@ -64,6 +65,7 @@ export function MysteriousAltarArt({ size = 96 }: { size?: number }) {
   if (idle?.url && !idle.url.startsWith('local://')) {
     return <SpriteAnimator url={idle.url} frames={idle.frame_count} fps={idle.fps} height={size} />;
   }
+  if (altarArt.url) return <img src={altarArt.url} alt="신비한 제단" height={size} style={{ height: size, width: 'auto', imageRendering: 'pixelated' }} />;
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" shapeRendering="crispEdges" aria-label="신비한 제단">
       <rect x="5" y="26" width="22" height="4" fill="#3a3a3c" />
@@ -126,7 +128,7 @@ export default function MysteriousAltarModal(p: Props) {
           {!p.built ? (
             <div className="space-y-2">
               <p className="text-xs font-bold" style={{ color: '#e9b892' }}>히든 퀘스트 · 녹슨 거인의 뼈대</p>
-              <p className="text-[11px] text-stone-300">유물 파편이 공학의 기운({p.engineering}/{p.engineeringRequired})에 반응한다. 쇳덩이를 모아 제단을 세우자.</p>
+              <p className="text-[11px] text-stone-300">유물 파편이 기계 기운({p.engineering}/{p.engineeringRequired})에 반응한다. 쇳덩이를 모아 제단을 세우자.</p>
               <CostLine cost={MYSTERIOUS_ALTAR_COST} owned={p.owned} />
               <button type="button" className={`${btn} w-full`} style={btnStyle} onClick={() => run(p.onBuild)}>제단 세우기</button>
             </div>

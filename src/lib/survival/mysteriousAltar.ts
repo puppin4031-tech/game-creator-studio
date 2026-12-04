@@ -1,7 +1,8 @@
 import type { ElectricGadgetId, MysteriousRelicId } from '@/data/mysteriousTechItems';
 import type { Stack } from './types';
 
-export const ALTAR_ENGINEERING_REQUIRED = 120;
+/** Machinery sub-energy that opens the hidden quest; the Shaman then grants the fragment. */
+export const ALTAR_MACHINERY_REQUIRED = 80;
 export const MAX_ELECTRIC_CHARGE = 100;
 export const WALK_CHARGE_PER_100M = 5;
 export const SHOCK_COST = 5;
@@ -31,17 +32,14 @@ export function fragmentCount(stacks: Stack[][]): number {
   return stacks.flat().reduce((n, s) => n + (s.itemId === 'unknown_artifact_fragment' ? s.count : 0), 0);
 }
 
-/** Hidden quest appears only with engineering >= 120 AND at least one fragment owned. */
-export function shouldUnlockAltar(engineering: number, fragments: number): boolean {
-  return engineering >= ALTAR_ENGINEERING_REQUIRED && fragments >= 1;
+/** Hidden quest appears once machinery sub-energy reaches 80. */
+export function shouldUnlockAltar(machinery: number): boolean {
+  return machinery >= ALTAR_MACHINERY_REQUIRED;
 }
 
-/** Low drop chance for the fragment by source. */
-export function fragmentDropChance(source: { kind: 'node'; type: string } | { kind: 'boss' } | { kind: 'expedition'; distanceM: number }): number {
-  if (source.kind === 'boss') return 0.25;
-  if (source.kind === 'expedition') return source.distanceM >= 1000 ? 0.15 : 0;
-  const t = source.type.toLowerCase();
-  return t.includes('magnetite') || t.includes('iron') ? 0.04 : 0;
+/** Zero wild-drop rule: the fragment comes only from the Shaman's hidden quest. */
+export function fragmentDropChance(_source: { kind: 'node'; type: string } | { kind: 'boss' } | { kind: 'expedition'; distanceM: number }): number {
+  return 0;
 }
 
 export const clampCharge = (v: number, max = MAX_ELECTRIC_CHARGE) => Math.max(0, Math.min(max, Math.round(v)));

@@ -51,6 +51,7 @@ export const SPRITE_META = {
   'item-obsidian-pickaxe': { w: 32, h: 32 },
   'item-obsidian-spear': { w: 32, h: 32 },
   'item-obsidian': { w: 32, h: 32 },
+  'item-artifact-fragment': { w: 32, h: 64 },
   'item-ochre': { w: 32, h: 32 },
   'item-quartz': { w: 32, h: 32 },
   'item-raw-meat': { w: 32, h: 32 },

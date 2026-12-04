@@ -204,7 +204,7 @@ export const ITEMS = def({
   turtle_shield: { name: '거북 등껍질 방패', desc: '고대 거대 거북의 단단한 등딱지로 제작한 튼튼한 방패. 방어력 +14.', category: 'armor', rarity: 'rare', weight: 3.5, sprite: 'item-turtle-shield', armor: { def: 14 }, durability: 140 },
   mammoth_coat: { name: '매머드 털외투', desc: '혹한의 추위와 야수의 발톱을 완전히 막아주는 두꺼운 통가죽 외투. 방어력 +16.', category: 'armor', rarity: 'epic', weight: 4.5, sprite: 'item-mammoth-coat', armor: { def: 16 }, durability: 180 },
   // Lost-tech (Mysterious Altar branch)
-  unknown_artifact_fragment: { name: '알 수 없는 유물 파편', desc: '녹슨 금속 속에서 희미하게 푸른 빛이 새어 나오는 정체불명의 파편. 고급 광맥·우두머리·장거리 원정에서 드물게 발견된다.', category: 'material', rarity: 'epic', weight: 0.5, sprite: 'item-obsidian' },
+  unknown_artifact_fragment: { name: '알 수 없는 유물 파편', desc: '녹슨 금속 속에서 희미하게 푸른 빛이 새어 나오는 정체불명의 파편. 야생에서는 얻을 수 없고, 기계 기운이 깨어난 자에게 주술사만이 건넨다.', category: 'material', rarity: 'epic', weight: 0.5, sprite: 'item-artifact-fragment' },
   mystic_stone: { name: '신비의 돌', desc: '빛이 그대로 통과하는 투명한 돌(유리). 번개 장치의 핵심 재료.', category: 'processed', rarity: 'rare', weight: 0.6, sprite: 'item-quartz' },
   mystic_musket: { name: '신비의 살', desc: '한 번 쏘면 사라지는 조립식 머스켓. 방어를 완전히 무시하는 폭발 피해.', category: 'processed', rarity: 'epic', weight: 1.5, sprite: 'item-steel-ingot' },
   // Extra Prehistoric Materials & Discoveries

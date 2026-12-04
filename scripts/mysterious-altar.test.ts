@@ -2,10 +2,9 @@ import { describe, expect, it } from 'bun:test';
 import { shouldUnlockAltar, walkCharge, spendCharge, shieldAbsorb, pouchCapacity, fragmentDropChance, isHeavyHit } from '../src/lib/survival/mysteriousAltar';
 
 describe('mysterious altar rules', () => {
-  it('unlocks only with engineering >= 120 and a fragment', () => {
-    expect(shouldUnlockAltar(120, 1)).toBe(true);
-    expect(shouldUnlockAltar(119, 5)).toBe(false);
-    expect(shouldUnlockAltar(300, 0)).toBe(false);
+  it('unlocks at machinery 80', () => {
+    expect(shouldUnlockAltar(80)).toBe(true);
+    expect(shouldUnlockAltar(79)).toBe(false);
   });
   it('charges +5 per 100m walked, capped at 100', () => {
     expect(walkCharge(0, 60, 250)).toEqual({ charge: 15, accM: 10 });
@@ -24,10 +23,9 @@ describe('mysterious altar rules', () => {
     expect(pouchCapacity(30, true)).toBe(214);
     expect(pouchCapacity(30, false)).toBe(30);
   });
-  it('fragment drops from magnetite, bosses and long expeditions only', () => {
-    expect(fragmentDropChance({ kind: 'node', type: 'magnetite_vein' })).toBe(0.04);
-    expect(fragmentDropChance({ kind: 'node', type: 'oak' })).toBe(0);
-    expect(fragmentDropChance({ kind: 'boss' })).toBe(0.25);
-    expect(fragmentDropChance({ kind: 'expedition', distanceM: 500 })).toBe(0);
+  it('fragment never drops in the wild', () => {
+    expect(fragmentDropChance({ kind: 'node', type: 'magnetite_vein' })).toBe(0);
+    expect(fragmentDropChance({ kind: 'boss' })).toBe(0);
+    expect(fragmentDropChance({ kind: 'expedition', distanceM: 5000 })).toBe(0);
   });
 });

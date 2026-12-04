@@ -14,7 +14,8 @@ import { ITEMS, requiredRangedAmmo, findAvailableAmmo, computeRangedReach, type 
 import { CREATURES, NODES, creatureDef, nodeDef, type LootRoll } from '@/lib/survival/entities';
 import { activePetAbilities, bleedDamage, walkLimitKmh, regenHp, REGEN_INTERVAL_MS } from '@/lib/survival/petAbilities';
 import { MAX_WALK_KMH } from '@/lib/survival/walkPace';
-import { ALTAR_ENGINEERING_REQUIRED, CRANK_CHARGE, CRANK_COOLDOWN_MS, MAX_ELECTRIC_CHARGE, DETECTOR_RADIUS_M, MUSKET_DAMAGE, SEARCHLIGHT_COST_PER_MIN, SHIELD_COST, SHOCK_COST, SHOCK_STUN_MS, clampCharge, fragmentCount, fragmentDropChance, isHeavyHit, pouchCapacity, shieldAbsorb, shockBonus, shouldUnlockAltar, spendCharge, walkCharge, type ElectricState } from '@/lib/survival/mysteriousAltar';
+import { SUB_ENERGY_HIDDEN_QUESTS, unlockedHiddenQuestIds } from '@/data/subEnergyHiddenQuests';
+import { ALTAR_MACHINERY_REQUIRED, CRANK_CHARGE, CRANK_COOLDOWN_MS, MAX_ELECTRIC_CHARGE, DETECTOR_RADIUS_M, MUSKET_DAMAGE, SEARCHLIGHT_COST_PER_MIN, SHIELD_COST, SHOCK_COST, SHOCK_STUN_MS, clampCharge, fragmentCount, fragmentDropChance, isHeavyHit, pouchCapacity, shieldAbsorb, shockBonus, shouldUnlockAltar, spendCharge, walkCharge, type ElectricState } from '@/lib/survival/mysteriousAltar';
 import { MYSTERIOUS_ALTAR_COST, MYSTERIOUS_RECIPES, type ElectricGadgetId } from '@/data/mysteriousTechItems';
 import { CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit, rollLoot } from '@/lib/survival/combat';
 import { RECIPES, type Recipe } from '@/lib/survival/recipes';
@@ -113,6 +114,7 @@ const MAX_EXPLORED = 3000;
 
 export interface WorldSave extends WorldProgress, EraProgress, ElectricState {
   shamanHiddenQuests?: ShamanQuestRecord;
+  hiddenOmensSeen?: string[];
   saveVersion?: number;
   lastActiveAt?: number;
   pos: LatLng;
@@ -514,6 +516,7 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
   // Lost-tech electric state (safe defaults for older saves)
   merged.mysteriousAltarUnlocked = p.mysteriousAltarUnlocked === true;
   merged.mysteriousAltarBuilt = p.mysteriousAltarBuilt === true;
+  merged.hiddenOmensSeen = Array.isArray(p.hiddenOmensSeen) ? p.hiddenOmensSeen.filter((x: unknown) => typeof x === 'string') : [];
   merged.maxElectricCharge = MAX_ELECTRIC_CHARGE;
   merged.electricCharge = clampCharge(Number(p.electricCharge) || 0);
   merged.mysteriousRelics = Array.isArray(p.mysteriousRelics) ? p.mysteriousRelics.filter(x => typeof x === 'string') : [];
@@ -3068,13 +3071,26 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     toast.success(`${ACTIVE_SKILLS[id].name} Lv.${lv + 1}`);
   }, [setS]);
   // ---- Mysterious Altar (lost-tech branch) ----
-  const engineeringTotal = s.affinityState?.totals?.engineering ?? 0;
-  const fragmentsOwned = fragmentCount([s.backpack, s.storage]);
+  const machineryEnergy = s.affinityState?.energies?.machinery ?? 0;
   useEffect(() => {
-    if (s.mysteriousAltarUnlocked || !shouldUnlockAltar(engineeringTotal, fragmentsOwned)) return;
-    setS(p => ({ ...p, mysteriousAltarUnlocked: true }));
-    toast.success('🔩 히든 퀘스트 「녹슨 거인의 뼈대」', { description: '파편이 공학의 기운에 반응합니다. 거점에 신비한 제단을 세워 보세요.' });
-  }, [engineeringTotal, fragmentsOwned, s.mysteriousAltarUnlocked, setS]);
+    if (s.mysteriousAltarUnlocked || !shouldUnlockAltar(machineryEnergy)) return;
+    // Zero wild-drop rule: the Shaman hands over the fragment when the quest opens.
+    setS(p => ({ ...p, mysteriousAltarUnlocked: true, storage: fragmentCount([p.backpack, p.storage]) > 0 ? p.storage : addStacks(p.storage, [{ itemId: 'unknown_artifact_fragment', count: 1 }]) }));
+    toast.success('🔩 히든 퀘스트 「붉게 녹슨 쇳조각」', { description: '주술사가 [알 수 없는 유물 파편]을 건넸습니다. 거점에 신비한 제단을 세워 보세요.' });
+  }, [machineryEnergy, s.mysteriousAltarUnlocked, setS]);
+  // Sub-energy hidden omens: announce each newly crossed threshold once.
+  const omenIds = unlockedHiddenQuestIds(s.affinityState?.energies).join(',');
+  useEffect(() => {
+    if (!omenIds) return;
+    const seen = new Set(s.hiddenOmensSeen ?? []);
+    const fresh = omenIds.split(',').filter(id => !seen.has(id));
+    if (!fresh.length) return;
+    fresh.forEach(id => {
+      const q = SUB_ENERGY_HIDDEN_QUESTS.find(x => x.id === id);
+      if (q) toast.success(`✨ 히든 징조 「${q.title}」`, { description: `주술사가 무언가를 알아챈 듯합니다. (${q.objective})` });
+    });
+    setS(p => ({ ...p, hiddenOmensSeen: [...new Set([...(p.hiddenOmensSeen ?? []), ...fresh])] }));
+  }, [omenIds, s.hiddenOmensSeen, setS]);
   // Searchlight drains 1⚡ per minute while on; empties fall back gracefully.
   const searchlightOn = !!s.activeElectricGadgets?.includes('arc_searchlight');
   useEffect(() => {
@@ -4459,7 +4475,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     return chosen;
   }, [saveKey, userId, setS, flushSave]);
 
-  return { buildMysteriousAltar, craftMysteriousTech, crankElectric, toggleElectricGadget, toggleMusket, altarEngineeringRequired: ALTAR_ENGINEERING_REQUIRED, hatchDiscountPct: 100 * (1 - (1 - Math.min(80, (codexProgress.hatchDiscountPct ?? 0) + (s.classSkills?.includes('straw_sandals') ? 20 : 0)) / 100) / eraBenefits(s).petGrowthMult), developArtifact, constructEraBuilding, eraBenefits: eraBenefits(s), acceptShamanJourney, claimShamanJourney, codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
+  return { buildMysteriousAltar, craftMysteriousTech, crankElectric, toggleElectricGadget, toggleMusket, altarEngineeringRequired: ALTAR_MACHINERY_REQUIRED, hatchDiscountPct: 100 * (1 - (1 - Math.min(80, (codexProgress.hatchDiscountPct ?? 0) + (s.classSkills?.includes('straw_sandals') ? 20 : 0)) / 100) / eraBenefits(s).petGrowthMult), developArtifact, constructEraBuilding, eraBenefits: eraBenefits(s), acceptShamanJourney, claimShamanJourney, codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
     modularSkills: s.modularSkills ?? defaultModularSkillsState(),
     fuseModularSkill,
     useModularSkill,

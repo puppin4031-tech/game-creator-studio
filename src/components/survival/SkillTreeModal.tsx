@@ -26,6 +26,7 @@ import {
   defaultAffinityState,
 } from '@/data/affinitySystem';
 import type { Stack } from '@/lib/survival/types';
+import { FUSION_ENERGY_REQUIRED, hiddenQuestFor, nextEnergyMilestone } from '@/data/subEnergyHiddenQuests';
 import type { ShamanClassId } from '@/lib/survival/shamanEvolution';
 import { X, Lock, Check, Sparkles, ChevronRight, Wand2, Shield, Swords, Flame, RotateCcw, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -186,7 +187,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
               <b className="text-amber-300">💡 4대 성향과 12대 서브 에너지</b>
               <p className="text-stone-300 text-[11px] mt-1">
                 강제된 직업 선택 없이 실제 생존 행동(걷기, 채집, 사냥, 전투, 건축, 요리, 기도)을 통해 자연스럽게 기운을 수련합니다.
-                서브 에너지가 <b>30</b> 이상 축적되면 해당 기운을 기본 동작에 융합할 수 있습니다.
+                서브 에너지는 상한 없이 계속 쌓입니다. <b>30</b> 이상이면 기본 동작에 융합할 수 있고, <b>60~80</b>에 도달하면 기운마다 숨겨진 주술사 퀘스트의 징조가 나타납니다.
               </p>
             </div>
 
@@ -194,8 +195,11 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
               {(Object.keys(SUB_ENERGIES) as SubEnergyId[]).map(energyId => {
                 const def = SUB_ENERGIES[energyId];
                 const val = aff.energies?.[energyId] ?? 0;
-                const pct = Math.min(100, Math.round((val / 100) * 100));
-                const isReadyForFusion = val >= 30;
+                const hq = hiddenQuestFor(energyId);
+                const goal = nextEnergyMilestone(energyId, val);
+                const omen = !!hq && val >= hq.threshold;
+                const pct = goal ? Math.min(100, Math.round((val / goal) * 100)) : 100;
+                const isReadyForFusion = val >= FUSION_ENERGY_REQUIRED;
 
                 return (
                   <div
@@ -213,23 +217,20 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                         </div>
                       </div>
                       <span className={`text-xs font-mono font-bold ${isReadyForFusion ? 'text-amber-300' : 'text-stone-400'}`}>
-                        {val} / 100
+                        {goal ? `${val} / ${goal}` : val}
                       </span>
                     </div>
 
                     <p className="text-[10px] text-stone-300 line-clamp-1">{def.howToGain}</p>
+                    {omen && hq && (
+                      <span title={`주술사를 찾아가 보세요 · ${hq.objective}`} className="self-start rounded-full border border-cyan-400/60 bg-cyan-950/50 px-2 py-0.5 text-[9px] font-bold text-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.45)] animate-pulse">✨ 히든 징조 · {hq.title}</span>
+                    )}
 
-                    {/* Progress Bar with 30-mark indicator */}
+                    {/* Progress toward the next milestone */}
                     <div className="relative h-2.5 w-full rounded-full bg-[#1c1917] overflow-hidden border border-[#44403c]">
                       <div
                         className="h-full rounded-full transition-all duration-300 bg-gradient-to-r from-amber-600 to-amber-400"
                         style={{ width: `${pct}%` }}
-                      />
-                      {/* 30% indicator dot */}
-                      <div
-                        className="absolute top-0 bottom-0 w-0.5 bg-white/70"
-                        style={{ left: '30%' }}
-                        title="30 기운: 스킬 조합 해금 기준"
                       />
                     </div>
                   </div>
@@ -310,7 +311,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                         <div className="min-w-0 flex-1">
                           <b className="block truncate text-[11px] text-stone-200">{def.name}</b>
                           <span className={`text-[9px] font-mono ${isEnough ? 'text-amber-300' : 'text-stone-500'}`}>
-                            {val}/30
+                            {isEnough ? `${val} · 융합 가능` : `${val}/${FUSION_ENERGY_REQUIRED}`}
                           </span>
                         </div>
                       </button>

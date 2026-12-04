@@ -274,6 +274,7 @@ export const ITEM_TARGETS: SpriteTargetEntry[] = [
   { key: 'item-limestone', label: '⬜ 재료 · 석회석', category: 'item' },
   { key: 'item-sulfur', label: '💛 재료 · 유황', category: 'item' },
   { key: 'item-obsidian', label: '🖤 광물 · 흑요석', category: 'item' },
+  { key: 'item-artifact-fragment', label: '🔩 유물 · 알 수 없는 유물 파편', category: 'item' },
   { key: 'item-quartz', label: '💎 광물 · 석영', category: 'item' },
   { key: 'item-ochre', label: '🎨 광물 · 황토 안료', category: 'item' },
   { key: 'item-jade', label: '🟢 광물 · 옥', category: 'item' },
