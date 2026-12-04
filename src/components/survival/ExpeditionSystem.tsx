@@ -7,6 +7,7 @@ import { distanceM } from '@/lib/survival/geo';
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { bundledSpriteUrl } from '@/hooks/useItemCatalog';
 import { ExpeditionOverlayLayer } from './ExpeditionOverlayLayer';
+import TribeSprite from './TribeSprite';
 
 export const ExpeditionMarker = ExpeditionOverlayLayer;
 

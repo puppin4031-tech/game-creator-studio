@@ -2610,7 +2610,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const updatedEquipped = nextSlots.filter((id): id is string => Boolean(id));
 
     // Strictly deduct -30 from spendableEnergies[subEnergyId] while preserving lifetimeEnergies intact
-    const nextAffinity = consumeSpendableEnergy(aff, subEnergyId, SKILL_FUSION_ENERGY_COST);
+    const nextAffinity = consumeSpendableEnergy(aff, subEnergyId, SKILL_FUSION_ENERGY_COST).next;
     const energyName = SUB_ENERGIES[subEnergyId]?.name ?? subEnergyId;
 
     const next: WorldSave = {

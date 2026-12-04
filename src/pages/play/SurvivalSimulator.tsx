@@ -1121,11 +1121,11 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
     }
 
     if (eff.category === 'attack') {
-      flashAction('attack', 550);
+      playAction('attack', 550);
       playSample('strike');
       triggerShake(eff.isCrit ? 190 : 110);
     } else {
-      flashAction('celebrate', 650);
+      playAction('celebrate', 650);
       playSfx('notify');
     }
 
