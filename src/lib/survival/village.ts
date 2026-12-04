@@ -34,6 +34,7 @@ export type VillageBuildingId =
   | 'smokehouse'
   | 'primitive_tavern'
   | 'tribe_shelter'
+  | 'dino_shelter'
   | 'expedition_barracks'
   | 'build_workshop'
   | 'stone_smeltery'
@@ -459,6 +460,22 @@ export const VILLAGE_BUILDINGS: Record<VillageBuildingId, VillageBuildingDef> = 
       amountPerCycle: 1,
       maxCount: 8,
     },
+  },
+  dino_shelter: {
+    id: 'dino_shelter',
+    name: '공룡 쉼터',
+    category: 'facility',
+    unlockBaseLevel: 2,
+    maxHp: 520,
+    cost: [S('log', 6), S('hide', 3), S('bone', 4)],
+    desc: '공룡 펫과 부족민이 쉬어 가는 둥지형 쉼터. 거점 회복 속도를 2배로 올립니다.',
+    effectLabel: '4칸 (2×2) · 펫·부족민 회복 속도 2배',
+    icon: '🦕',
+    restSpot: true,
+    maxCount: 1,
+    widthTiles: 2,
+    heightTiles: 2,
+    footprintLabel: '4칸 (2×2)',
   },
   expedition_barracks: {
     id: 'expedition_barracks',
@@ -910,7 +927,7 @@ export function removeVillageBuilding(state: VillageState, uid: string): Village
 export function computeVillageBonuses(state: VillageState | undefined) {
   const list = state?.buildings ?? [];
   const torches = list.filter(b => b.buildingId === 'torch' && b.hp > 0).length;
-  const shelters = list.filter(b => b.buildingId === 'tribe_shelter' && b.hp > 0).length;
+  const shelters = list.filter(b => (b.buildingId === 'tribe_shelter' || b.buildingId === 'dino_shelter') && b.hp > 0).length;
   const storages = list.filter(b => b.buildingId === 'primitive_storage' && b.hp > 0).length;
   const smelteries = list.filter(b => b.buildingId === 'stone_smeltery' && b.hp > 0).length;
   const wallBuildings = list.filter(b => (VILLAGE_BUILDINGS[b.buildingId]?.category === 'wall' || b.customMechanics?.includes('WALL_BLOCK')) && b.hp > 0);

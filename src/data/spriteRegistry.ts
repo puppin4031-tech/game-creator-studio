@@ -162,6 +162,9 @@ export const FACILITY_ART_KEYS: ReadonlyArray<readonly [string, string]> = [
   ['bld_workshop', 'bld-workshop'],
   ['bld_barracks', 'bld-barracks'],
   ['bld_altar', 'bld-altar'],
+  ['bld_watchtower', 'bld-watchtower'],
+  ['bld_treehouse', 'bld-treehouse'],
+  ['bld_dino_shelter', 'bld-dino-shelter'],
 ];
 
 export const NODE_TARGETS: SpriteTargetEntry[] = [

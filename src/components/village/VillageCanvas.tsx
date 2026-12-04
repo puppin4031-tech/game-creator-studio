@@ -49,6 +49,9 @@ import smelteryArt from '@/assets/survival/buildings/smeltery.png';
 import workshopArt from '@/assets/survival/buildings/workshop.png';
 import barracksArt from '@/assets/survival/buildings/barracks.png';
 import altarArt from '@/assets/survival/buildings/altar.png';
+import watchtowerArt from '@/assets/survival/buildings/watchtower.webp.asset.json';
+import treehouseArt from '@/assets/survival/buildings/treehouse.webp.asset.json';
+import dinoShelterArt from '@/assets/survival/buildings/dino_shelter.webp.asset.json';
 import { useSpriteAnimations } from '@/hooks/useSpriteAnimations';
 import tribeTankArt from '@/assets/survival/tribe/tank.png';
 import tribeGathererArt from '@/assets/survival/tribe/gatherer.png';
@@ -118,7 +121,24 @@ const IMAGE_URLS: Record<string, string> = {
   bld_workshop: workshopArt,
   bld_barracks: barracksArt,
   bld_altar: altarArt,
+  bld_watchtower: watchtowerArt.url,
+  bld_treehouse: treehouseArt.url,
+  bld_dino_shelter: dinoShelterArt.url,
 };
+
+/** Era buildings borrow a village type for gameplay; this picks their own look by tile uid (visual only). */
+const ERA_ART_KEYS: Record<string, string> = {
+  watchtower: 'bld_watchtower',
+  lean_to: 'bld_treehouse',
+  pit_village: 'bld_treehouse',
+  animal_pen: 'bld_dino_shelter',
+};
+function eraArtKeyForUid(era: EraProgress | undefined, uid: string): string | null {
+  for (const [id, st] of Object.entries(era?.eraBuildings ?? {})) {
+    if (st?.uid === uid && ERA_ART_KEYS[id]) return ERA_ART_KEYS[id];
+  }
+  return null;
+}
 
 /** Admin uploads (idle sheet, first frame) override bundled facility art per key. */
 function useFacilityArtOverrides(): Record<string, { url: string; frames: number }> {
@@ -149,7 +169,9 @@ function imageKeyForBuilding(id: VillageBuildingId): string {
     case 'marble_wall':
       return 'wall_marble';
     case 'tribe_shelter':
-      return 'hut';
+      return 'bld_treehouse';
+    case 'dino_shelter':
+      return 'bld_dino_shelter';
     case 'primitive_tavern':
       return 'bld_tavern';
     case 'smokehouse':
@@ -779,7 +801,8 @@ export default function VillageCanvas({
             }
 
             // Upright Sprite (NEVER squished by CSS rotateX!)
-            const imgKey = imageKeyForBuilding(b.buildingId);
+            const imgKey = eraArtKeyForUid(props.eraProgress, b.uid)
+              ?? (b.customCategory === 'tower' ? 'bld_watchtower' : imageKeyForBuilding(b.buildingId));
             const img = imgs[imgKey];
             const sprW = tileW * Math.max(0.85, bw * 0.78);
             const sprH = sprW * (b.buildingId === 'tribal_hall' ? 1.25 : 0.95);

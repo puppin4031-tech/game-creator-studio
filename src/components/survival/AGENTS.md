@@ -8,3 +8,4 @@
 - World screen views (user/base/expedition) come from worldView.ts: one view state picks camera focus and which controls render; why: contextual UI prevents overlapping HUDs without changing gameplay rules.
 - Facility menus (armory, smokehouse, tavern, altar) open only when isFacilityUnlocked in village.ts finds their building; shaman, tribal hall and build workshop stay open; why: new bases start with hall + shaman and unlock features by construction.
 - Tribe classes render bundled per-class art (assets/survival/tribe) ahead of the generic tribe sheet; facilities use assets/survival/buildings with admin bld-* overrides; why: classes and facilities must never share one look.
+- Era buildings keep their borrowed village type for gameplay; VillageCanvas picks their art by tile uid (ERA_ART_KEYS) and tower-category custom buildings use the watchtower art; why: art swaps must not change facility unlocks or quests.

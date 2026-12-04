@@ -93,7 +93,7 @@ export function settleUpkeep(
   hours: number
 ): { storage: Stack[]; starving: boolean; consumedCount: number } {
   let left = storage.map(s => ({ ...s }));
-  const h = Math.min(Math.max(1, hours), 48);
+  const h = Math.min(Math.max(1, hours), 24 * 7);
 
   // If old-style demand was passed or new demand:
   let residents = 0;

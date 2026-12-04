@@ -1092,9 +1092,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const regen = locationRegen > 0 && s.techs.includes('wild_vitality') ? locationRegen + wildVitalityRegenBonus(techLevel(s.techLevels, 'wild_vitality')) : locationRegen;
     setS((p) => {
       const settled = settleEraYields(p, now);
-      const fed = eraBenefits(p).yields.food > 0 && now - p.lastTickAt > C.tickMs * 2;
-      const vitals = advanceSurvivalVitals(settled, now, regen, maxHpOf(p));
-      return fed ? { ...vitals, hunger: Math.max(p.hunger, vitals.hunger) } : vitals;
+      return advanceSurvivalVitals(settled, now, regen, maxHpOf(p));
     });
   }, [now, s.lastTickAt, inBase, inSanctuary, baseDef, enabled, setS, s.techs, s.techLevels, villageBonuses.regenSpeedMult, s.eraBuildings]);
 
@@ -1445,14 +1443,14 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       return;
     }
 
-    const r = eraBenefits(p).foodPerHour > 0 ? { storage: p.storage, starving: false, consumedCount: 0 } : settleUpkeep(
+    const r = settleUpkeep(
       p.storage,
       upkeepDemand(t?.count ?? 0, p.pets?.length ?? 0, p.companions?.length ?? 0),
       hours
     );
 
     const wasStarving = !!t?.starving;
-    const isNowStarving = eraBenefits(p).yields.food > 0 ? false : r.starving;
+    const isNowStarving = r.starving;
 
     setS(q => ({
       ...q,

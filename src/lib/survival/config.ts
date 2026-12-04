@@ -44,6 +44,8 @@ export const SURVIVAL_CONFIG = {
   starveHpPerTick: 0.5,
   /** Max ticks applied after the app was closed (prevents offline starvation). */
   maxOfflineTicks: 5,
+  /** Hunger keeps draining for real offline time up to 7 days. */
+  maxOfflineHungerTicks: 7 * 24 * 60,
   /** Field outpost rules. */
   outpostMinDistFromBaseM: 150,
   outpostRadiusM: 30,

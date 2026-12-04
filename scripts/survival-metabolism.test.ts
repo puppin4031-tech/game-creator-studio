@@ -13,12 +13,15 @@ describe('gentler survival depletion', () => {
   test('starvation costs only 0.5 HP per minute', () => {
     expect(advanceSurvivalVitals({ hp: 100, hunger: 0, lastTickAt: 0 }, minute).hp).toBe(99.5);
   });
-  test('a day away applies at most five minutes and never replays the backlog', () => {
-    const resumedAt = 24 * 60 * minute;
+  test('hunger drains for real offline time and never replays the backlog', () => {
+    const resumedAt = 60 * minute;
     const state = advanceSurvivalVitals({ hp: 100, hunger: 20, lastTickAt: 0 }, resumedAt);
-    expect(state.hunger).toBe(18.75);
+    expect(state.hunger).toBe(5);
     expect(state.lastTickAt).toBe(resumedAt);
     expect(advanceSurvivalVitals(state, resumedAt + 5000)).toBe(state);
+  });
+  test('a week away empties hunger', () => {
+    expect(advanceSurvivalVitals({ hp: 100, hunger: 100, lastTickAt: 0 }, 7 * 24 * 60 * minute).hunger).toBe(0);
   });
   test('offline starvation is capped at 2.5 HP', () => {
     expect(advanceSurvivalVitals({ hp: 100, hunger: 0, lastTickAt: 0 }, 24 * 60 * minute).hp).toBe(97.5);
@@ -37,5 +40,13 @@ describe('gentler survival depletion', () => {
     expect(state.lastTickAt).toBe(minute);
     expect(state.hp).toBe(1);
     expect(advanceSurvivalVitals({ hp: 99, hunger: 100, lastTickAt: 0 }, minute, 3).hp).toBe(100);
+  });
+});
+import { settleUpkeep, upkeepDemand } from '../src/lib/survival/mercenaries';
+describe('tribe food upkeep follows real time', () => {
+  test('two residents eat 21 food over a week offline', () => {
+    const r = settleUpkeep([{ itemId: 'jerky', count: 30 }], upkeepDemand(2, 0, 0), 24 * 7);
+    expect(r.storage.find(s => s.itemId === 'jerky')?.count).toBe(9);
+    expect(r.starving).toBe(false);
   });
 });
