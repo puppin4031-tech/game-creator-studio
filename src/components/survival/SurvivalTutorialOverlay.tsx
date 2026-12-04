@@ -8,6 +8,7 @@ import TribeSprite from './TribeSprite';
 import { TutorialDialogue } from './TutorialDialogue';
 import { toast } from 'sonner';
 import type { LatLng } from '@/lib/survival/types';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export const TUTORIAL_COMPLETED_KEY = 'colonion.tutorialCompleted.v2';
 
@@ -94,6 +95,7 @@ export function SurvivalTutorialOverlay({
   onRecruitAmbacho,
   onCompleteTutorial,
 }: Props) {
+  const { tWorld } = useLanguage();
   const [tourIndex, setTourIndex] = useState(0);
 
   // During phase1_meet, phase1_mute, or phase1_intro, automatically plant starter campfire
@@ -107,17 +109,17 @@ export function SurvivalTutorialOverlay({
   useEffect(() => {
     if (step === 'phase1_gather' && collectedBranches >= 3) {
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate([100, 50, 100]);
-      toast.success('🌿 나뭇가지 3개를 모두 주웠습니다! 주술사의 이야기를 들어보세요.');
+      toast.success(tWorld('tut.collectedAll'));
       onSetStep('phase1_explain');
     }
-  }, [step, collectedBranches, onSetStep]);
+  }, [step, collectedBranches, onSetStep, tWorld]);
 
   if (!open) return null;
 
   // Floating top guide during branch gathering on the map
   if (step === 'phase1_gather') {
     return (
-      <aside aria-label="튜토리얼 진행 안내" className="pointer-events-none fixed top-4 inset-x-2 z-[1200] flex justify-center">
+      <aside aria-label={tWorld('tut.gatherBannerTitle')} className="pointer-events-none fixed top-4 inset-x-2 z-[1200] flex justify-center">
         <motion.div
           initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -127,9 +129,9 @@ export function SurvivalTutorialOverlay({
             <span className="text-xl animate-bounce">🌿</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-bold text-xs text-emerald-400">떠돌이 주술사의 선물</p>
-            <p className="text-[11px] text-foreground leading-tight">
-              발밑 땅바닥의 <b>나뭇가지 3개</b>를 터치하여 주우세요!
+            <p className="font-bold text-xs text-emerald-400 truncate">{tWorld('tut.gatherBannerTitle')}</p>
+            <p className="i18n-card-text text-[11px] text-foreground leading-tight">
+              {tWorld('tut.gatherBannerDesc')}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
@@ -140,11 +142,11 @@ export function SurvivalTutorialOverlay({
               type="button"
               onClick={() => {
                 onCompleteTutorial();
-                toast.info('튜토리얼을 건너뛰었습니다.');
+                toast.info(tWorld('tut.skipped'));
               }}
-              className="text-[9px] text-muted-foreground hover:text-foreground underline decoration-dotted"
+              className="text-[9px] text-muted-foreground hover:text-foreground underline decoration-dotted whitespace-nowrap"
             >
-              건너뛰기 ⏩
+              {tWorld('tut.skip')}
             </button>
           </div>
         </motion.div>

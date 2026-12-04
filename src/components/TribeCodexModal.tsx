@@ -16,6 +16,7 @@ import { Sparkles } from 'lucide-react';
 import PetSprite from './survival/PetSprite';
 import { useCustomCatalog } from '@/hooks/useCustomCatalog';
 import { bundledSpriteUrl, useItemCatalog } from '@/hooks/useItemCatalog';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface TribeCodexModalProps {
   open: boolean;
@@ -40,6 +41,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
   codex,
   save,
 }) => {
+  const { t, tContent, tWorld } = useLanguage();
   const [tab, setTab] = useState<CodexTab>('pets');
   const [resFilter, setResFilter] = useState<ResourceFilter>('all');
 
@@ -122,34 +124,34 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
     <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 font-pixel">
       <div className="w-full max-w-lg bg-stone-950 border-4 border-amber-500 rounded p-4 text-white shadow-2xl space-y-3.5 max-h-[92dvh] overflow-y-auto">
         {/* 모달 상단 헤더 */}
-        <div className="flex items-center justify-between border-b-2 border-stone-800 pb-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">📖</span>
-            <div>
-              <h2 className="text-base font-bold text-amber-300">부족 대도감 (Tribe Codex)</h2>
-              <p className="text-[10px] text-stone-400">
-                현재 보유 중이거나 과거에 획득했던 모든 재료·공룡 펫이 자동 해금되며 영구 버프를 부여합니다.
+        <div className="flex items-center justify-between border-b-2 border-stone-800 pb-2 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xl shrink-0">📖</span>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-amber-300 truncate">{tWorld('codex.title')}</h2>
+              <p className="i18n-card-text text-[10px] text-stone-400 line-clamp-2">
+                {tWorld('codex.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-xs text-stone-400 hover:text-white px-2 py-1 border border-stone-700 bg-stone-900 rounded shrink-0"
+            className="text-xs text-stone-400 hover:text-white px-2 py-1 border border-stone-700 bg-stone-900 rounded shrink-0 whitespace-nowrap"
           >
-            [닫기]
+            [{t('dock.close')}]
           </button>
         </div>
 
         {/* 전체 달성도 프로그레스 바 & 버프 뱃지 */}
         <div className="p-3 bg-stone-900 border border-stone-700 rounded space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-amber-200 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              전체 수집 달성도: <b className="text-white font-mono">{progress.percentage}%</b>
+          <div className="flex items-center justify-between text-xs gap-2">
+            <span className="font-bold text-amber-200 flex items-center gap-1 min-w-0 truncate">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">{tWorld('codex.progress')}: <b className="text-white font-mono">{progress.percentage}%</b></span>
             </span>
-            <span className="text-[11px] text-stone-400 font-mono">
-              {progress.discoveredCount} / {progress.totalItems} 항목 수집
+            <span className="text-[11px] text-stone-400 font-mono shrink-0 whitespace-nowrap">
+              {tWorld('codex.itemsCollected', { got: progress.discoveredCount, total: progress.totalItems })}
             </span>
           </div>
 
@@ -186,53 +188,66 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
           </div>
         </div>
 
-        <Button variant="outline" className="min-h-11 w-full" onClick={() => setTab('artifacts')}>역사 유물 ({effectiveCodex.developedArtifacts?.length ?? 0}/{ERA_ARTIFACTS.length})</Button>
-        {tab === 'artifacts' && <div className="era-civilization space-y-2 bg-background p-3 text-foreground">{ERA_ARTIFACTS.map(a => <article key={a.id} className="rounded border border-border bg-card p-3 text-xs"><b>{a.name}</b><p className="mt-1 text-muted-foreground">{HISTORICAL_ERAS[a.era - 1].name} · {effectiveCodex.developedArtifacts?.includes(a.id) ? '개발 완료' : '미개발'}</p></article>)}</div>}
+        <Button variant="outline" className="min-h-11 w-full text-xs whitespace-nowrap" onClick={() => setTab('artifacts')}>
+          {tWorld('codex.tabArtifacts')} ({effectiveCodex.developedArtifacts?.length ?? 0}/{ERA_ARTIFACTS.length})
+        </Button>
+        {tab === 'artifacts' && (
+          <div className="era-civilization space-y-2 bg-background p-3 text-foreground">
+            {ERA_ARTIFACTS.map(a => (
+              <article key={a.id} className="rounded border border-border bg-card p-3 text-xs">
+                <b>{tContent(`artifact.${a.id}`)}</b>
+                <p className="mt-1 text-muted-foreground">
+                  {tContent(`era.${a.era}.name`)} · {effectiveCodex.developedArtifacts?.includes(a.id) ? tContent('eraUi.developed') : tContent('eraUi.inProgress')}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
         {/* 4개 카테고리 탭 선택 */}
         <div className="grid grid-cols-4 gap-1 border-b border-stone-800 pb-1">
           <button
             type="button"
             onClick={() => setTab('pets')}
-            className={`py-2 px-1 text-center text-xs font-bold border-b-2 transition-all ${
+            className={`py-2 px-1 text-center text-[11px] font-bold border-b-2 transition-all whitespace-nowrap truncate ${
               tab === 'pets'
                 ? 'border-amber-400 text-amber-300 bg-amber-500/10'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
-            🦖 공룡 펫 ({unlockedPetCount}/{allPets.length})
+            🦖 {tWorld('codex.tabPets')} ({unlockedPetCount}/{allPets.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('resources')}
-            className={`py-2 px-1 text-center text-xs font-bold border-b-2 transition-all ${
+            className={`py-2 px-1 text-center text-[11px] font-bold border-b-2 transition-all whitespace-nowrap truncate ${
               tab === 'resources'
                 ? 'border-amber-400 text-amber-300 bg-amber-500/10'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
-            💎 재료 ({unlockedResCount}/{allResources.length})
+            💎 {tWorld('codex.tabResources')} ({unlockedResCount}/{allResources.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('inventions')}
-            className={`py-2 px-1 text-center text-xs font-bold border-b-2 transition-all ${
+            className={`py-2 px-1 text-center text-[11px] font-bold border-b-2 transition-all whitespace-nowrap truncate ${
               tab === 'inventions'
                 ? 'border-amber-400 text-amber-300 bg-amber-500/10'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
-            🔮 AI 발명 ({aiInventions.length})
+            🔮 {tWorld('codex.tabInventions')} ({aiInventions.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('bosses')}
-            className={`py-2 px-1 text-center text-xs font-bold border-b-2 transition-all ${
+            className={`py-2 px-1 text-center text-[11px] font-bold border-b-2 transition-all whitespace-nowrap truncate ${
               tab === 'bosses'
                 ? 'border-amber-400 text-amber-300 bg-amber-500/10'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
-            👑 우두머리 ({unlockedBossCount}/{CODEX_BOSSES.length})
+            👑 {tWorld('codex.tabBosses')} ({unlockedBossCount}/{CODEX_BOSSES.length})
           </button>
         </div>
 
@@ -268,7 +283,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-bold text-xs block truncate">
-                            {isFound ? pet.name : '??? (미발견 공룡)'}
+                            {isFound ? tPet(pet.id, pet.name) : '???'}
                           </span>
                           {isFound && (
                             <span
@@ -278,7 +293,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
                                   : 'bg-stone-800 text-amber-300'
                               }`}
                             >
-                              {livePet ? `보유 Lv.${livePet.maxLevel}` : '수집됨'}
+                              {livePet ? `Lv.${livePet.maxLevel}` : '✓'}
                             </span>
                           )}
                         </div>
@@ -307,11 +322,11 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
               <div className="flex flex-wrap gap-1">
                 {(
                   [
-                    ['all', `전체 (${allResources.length})`],
-                    ['material', '기초 재료'],
-                    ['ore', '광물·보석'],
-                    ['food', '식량·요리'],
-                    ['processed', '가공·비전'],
+                    ['all', `${tWorld('cat.all')} (${allResources.length})`],
+                    ['material', tWorld('cat.mats')],
+                    ['ore', tWorld('cat.ore')],
+                    ['food', tWorld('cat.food')],
+                    ['processed', tWorld('cat.processed')],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -368,7 +383,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
                             <span className="font-bold text-xs block truncate">
-                              {isFound ? res.name : '??? (미발견 재료)'}
+                              {isFound ? tItem(res.id, res.name) : '???'}
                             </span>
                             {isFound && (
                               <span
@@ -378,7 +393,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
                                     : 'bg-stone-800 text-stone-300'
                                 }`}
                               >
-                                {ownedCount > 0 ? `보유 ×${ownedCount}` : '수집됨'}
+                                {ownedCount > 0 ? `×${ownedCount}` : '✓'}
                               </span>
                             )}
                           </div>
@@ -505,9 +520,9 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-xs">{isDefeated ? boss.name : '??? (미토벌 우두머리)'}</span>
+                            <span className="font-bold text-xs">{isDefeated ? tMob(boss.id, boss.name) : '???'}</span>
                             <span className="text-[9px] px-1 rounded bg-red-950 border border-red-800 text-red-300 font-mono">
-                              {boss.difficulty === 'nightmare' ? '악몽급' : boss.difficulty === 'hard' ? '상급' : '보통'}
+                              {boss.difficulty === 'nightmare' ? '★★★' : boss.difficulty === 'hard' ? '★★' : '★'}
                             </span>
                           </div>
                           <span className="text-[10px] text-stone-400">{isDefeated ? boss.title : '???'}</span>
@@ -533,7 +548,7 @@ export const TribeCodexModal: React.FC<TribeCodexModalProps> = ({
           onClick={onClose}
           className="w-full py-2.5 bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-xs rounded border border-stone-600 transition-colors cursor-pointer"
         >
-          도감 닫기
+          {t('dock.close')}
         </button>
       </div>
     </div>

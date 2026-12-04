@@ -5,6 +5,7 @@ import type { ShamanClassId } from '@/lib/survival/shamanEvolution';
 import { BASE_SHAMAN_CLASSES, normalizeShamanClassId } from '@/lib/survival/shamanEvolution';
 import type { VillageState } from '@/lib/survival/village';
 import TribeSprite from './survival/TribeSprite';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface OfflineRewardItem {
   itemId: ItemId;
@@ -143,6 +144,7 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
   shamanClass,
   onClaim,
 }) => {
+  const { t, tWorld, tItem } = useLanguage();
   const reward = useMemo(
     () => calculateOfflineReward(elapsedMinutes, playerLevel, village, shamanClass),
     [elapsedMinutes, playerLevel, village, shamanClass]
@@ -163,22 +165,19 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
     <div className="fixed inset-0 z-[1300] bg-black/85 flex items-center justify-center p-3 font-pixel">
       <div className="w-full max-w-md bg-stone-950 border-4 border-amber-500 rounded p-4 text-white shadow-2xl space-y-3.5 max-h-[92dvh] overflow-y-auto">
         {/* 모달 상단 헤더 */}
-        <div className="flex items-center justify-between border-b-2 border-stone-800 pb-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xl">📜</span>
-            <h2 className="text-base font-bold text-amber-300">
-              암바초의 일일 오프라인 보고서
+        <div className="flex items-center justify-between border-b-2 border-stone-800 pb-2 gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xl shrink-0">📜</span>
+            <h2 className="text-base font-bold text-amber-300 truncate">
+              {tWorld('offline.title')}
             </h2>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
-              1일 1회
-            </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-xs text-stone-400 hover:text-white px-1.5 py-0.5 border border-stone-700 bg-stone-900 rounded"
+            className="text-xs text-stone-400 hover:text-white px-1.5 py-0.5 border border-stone-700 bg-stone-900 rounded shrink-0 whitespace-nowrap"
           >
-            [닫기]
+            [{t('dock.close')}]
           </button>
         </div>
 
@@ -186,11 +185,8 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
         <div className="flex items-center justify-between px-2.5 py-1.5 bg-amber-950/40 border border-amber-600/50 rounded text-xs">
           <div className="flex items-center gap-1.5 text-amber-200">
             <span>🌙</span>
-            <span>족장님 부재 시간: <b>{timeText}</b></span>
+            <span>{tWorld('offline.elapsed', { time: timeText })}</span>
           </div>
-          <span className="text-[10px] text-amber-400/80 font-mono">
-            {reward.totalElapsedMinutes > 720 ? '(최대 12시간 정산)' : `(${reward.blocks * 30}분 누적 정산)`}
-          </span>
         </div>
 
         {/* 암바초 대화 & 도트 스프라이트 연출 */}
@@ -211,7 +207,7 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
         {/* 밤사이 거점 사건 일지 (랜덤 1줄) */}
         <div className="p-2.5 bg-black/60 border border-stone-800 rounded space-y-1">
           <span className="text-[10px] font-bold text-amber-400 flex items-center gap-1">
-            <span>🛡️</span> 밤사이 거점 순찰 일지
+            <span>🛡️</span> {tWorld('offline.logTitle')}
           </span>
           <p className="text-xs text-stone-300 leading-relaxed italic">
             "{reward.eventLog}"
@@ -224,7 +220,7 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
             <div className="flex items-center gap-2">
               <span className="text-base">{reward.classResourceGained.icon}</span>
               <span className="text-stone-300">
-                거점 시설 축적: <b>{reward.classResourceGained.name}</b>
+                <b>{reward.classResourceGained.name}</b>
               </span>
             </div>
             <span className="text-amber-300 font-bold font-mono">
@@ -236,8 +232,8 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
         {/* 획득 자원 목록 그리드 */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px] text-stone-400 font-bold px-0.5">
-            <span>📦 암바초 수확물 ({reward.items.length}종)</span>
-            <span>수량</span>
+            <span>📦 {tWorld('offline.rewardsTitle')} ({reward.items.length})</span>
+            <span>×</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {reward.items.map((it) => (
@@ -258,11 +254,11 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
                     {it.itemId === 'copper_ingot' && '🧱'}
                   </span>
                   <span className="text-xs font-bold text-stone-200 truncate">
-                    {it.name}
+                    {tItem(it.itemId, it.name)}
                   </span>
                 </div>
                 <span className="text-xs font-bold text-amber-300 shrink-0 font-mono">
-                  +{it.count}개
+                  +{it.count}
                 </span>
               </div>
             ))}
@@ -276,7 +272,7 @@ export const OfflineReportModal: React.FC<OfflineReportModalProps> = ({
           className="w-full py-3 bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-black font-bold text-sm rounded border-2 border-white shadow-lg cursor-pointer flex items-center justify-center gap-2 transition-transform"
         >
           <span>🎒</span>
-          <span>한 번에 모두 수령하기 ▶</span>
+          <span>{tWorld('offline.claimBtn')} ▶</span>
         </button>
       </div>
     </div>

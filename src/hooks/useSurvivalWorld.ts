@@ -7,6 +7,7 @@ import { isWalkingPace } from '@/lib/survival/walkPace';
 import { advanceExpedition, steerExpedition, pickManualTarget, MANUAL_PICK_M, expeditionLoot, isPocketMovement, startObservedExpedition, EXPEDITION_RADIUS_M, FOCUS_LABEL, CREW_HEAL_FOODS, crewHealGain, DAILY_EXPEDITION_AUTO_LIMIT_SEC, DAILY_EXPEDITION_AUTO_RUNS_LIMIT, TRIBE_XP_RATIO, getTodayKey, type ExpeditionFocus, type ObservedExpedition, type ExpeditionLog } from '@/lib/survival/expedition';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { detectInitialLanguage, translateWorld } from '@/i18n/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Json } from '@/integrations/supabase/types';
@@ -1993,7 +1994,8 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       const hasStunHit = weapon?.mechanics?.includes('STUN_HIT') || ITEMS[weapon?.itemId ?? '']?.mechanics?.includes('STUN_HIT');
       const isStunned = hasStunHit && Math.random() < 0.35;
       if (isStunned) {
-        toast.success('💫 충격 기절(스턴)! 몬스터 반격 무력화');
+        const lang = detectInitialLanguage();
+        toast.success(translateWorld(lang, 'combat.stunned', { target: translateWorld(lang, `mob.${e.type}` as any) }));
       }
 
       const wallBonus = atMainBase(p) && p.palisade ? 3 + (p.tribe?.count && p.tribe.classId === 'tank' ? 4 : 0) : 0;
@@ -2026,14 +2028,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       }
       if (next.activeElectricGadgets?.includes('shock_baton')) {
         const left = spendCharge(charge, SHOCK_COST);
-        if (left === null) toast('⚡ 충전 필요 · 번개의 창이 일반 타격으로 작동합니다');
+        const lang = detectInitialLanguage();
+        if (left === null) toast(translateWorld(lang, 'combat.needCharge'));
         else {
           charge = left;
           shocked = true;
           const bonus = shockBonus(power);
           power += bonus;
           next.calmUntil = { ...(next.calmUntil ?? {}), [e.id]: Date.now() + SHOCK_STUN_MS };
-          toast.success(`⚡ 번개의 창 감전! 추가 피해 +${bonus} · 2초 기절`);
+          toast.success(translateWorld(lang, 'combat.stunned', { target: `${translateWorld(lang, `mob.${e.type}` as any)} (+${bonus})` }));
         }
       }
       const bleed = bleedDamage(power, activePetAbilities(p.pets ?? []).bleed ?? 0);
@@ -2050,12 +2053,13 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       // Lost-tech: magnetic shield absorbs 70% of heavy hits for 8⚡
       if (reducedCounter > 0 && next.activeElectricGadgets?.includes('magnetic_shield') && isHeavyHit(reducedCounter, maxHpOf(p))) {
         const left = spendCharge(charge, SHIELD_COST);
-        if (left === null) toast('⚡ 충전 필요 · 번개의 장막이 작동하지 않습니다');
+        const lang = detectInitialLanguage();
+        if (left === null) toast(translateWorld(lang, 'combat.needCharge'));
         else {
           charge = left;
           const orig = reducedCounter;
           reducedCounter = shieldAbsorb(reducedCounter);
-          toast.info(`🧲 번개의 장막! 자기장이 피해를 흡수 (${orig} → ${reducedCounter})`);
+          toast.info(translateWorld(lang, 'combat.shieldAbsorb', { value: `${orig} → ${reducedCounter}` }));
         }
       }
       next.electricCharge = charge;
@@ -3299,7 +3303,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       setS(p => {
         const left = spendCharge(p.electricCharge ?? 0, SEARCHLIGHT_COST_PER_MIN);
         if (left === null) {
-          toast('⚡ 충전 필요 · 번개의 눈이 꺼졌습니다');
+          toast(translateWorld(detectInitialLanguage(), 'combat.needCharge'));
           return { ...p, activeElectricGadgets: (p.activeElectricGadgets ?? []).filter(g => g !== 'arc_searchlight') };
         }
         return { ...p, electricCharge: left };
@@ -3348,7 +3352,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const p = ref.current;
     if (!p.mysteriousRelics?.includes(id)) return;
     const on = p.activeElectricGadgets?.includes(id);
-    if (!on && (p.electricCharge ?? 0) <= 0) toast('⚡ 충전 필요');
+    if (!on && (p.electricCharge ?? 0) <= 0) toast(translateWorld(detectInitialLanguage(), 'combat.needCharge'));
     setS({ ...p, activeElectricGadgets: on ? (p.activeElectricGadgets ?? []).filter(g => g !== id) : [...(p.activeElectricGadgets ?? []), id] });
   }, [setS]);
   const toggleMusket = useCallback(() => {

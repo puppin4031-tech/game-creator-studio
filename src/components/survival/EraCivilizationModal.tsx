@@ -48,7 +48,7 @@ function YieldLine({ yields, tContent }: { yields: Partial<BaseYields>; tContent
 }
 
 export default function EraCivilizationModal({ open, onClose, progress, storage, backpack, ready, onDevelop, onBuild }: Props) {
-  const { t, tContent } = useLanguage();
+  const { t, tContent, tItem } = useLanguage();
   const [tab, setTab] = useState<'artifacts' | 'buildings'>('artifacts');
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export default function EraCivilizationModal({ open, onClose, progress, storage,
     <div className="flex flex-wrap gap-x-2 gap-y-1 text-[10px] leading-relaxed">
       {cost.map(s => (
         <span key={s.itemId} className={countOf(pool, s.itemId) >= s.count ? 'text-muted-foreground' : 'text-destructive'}>
-          {ITEMS[s.itemId].name} {countOf(pool, s.itemId)}/{s.count}
+          {tItem(s.itemId, ITEMS[s.itemId].name)} {countOf(pool, s.itemId)}/{s.count}
         </span>
       ))}
     </div>

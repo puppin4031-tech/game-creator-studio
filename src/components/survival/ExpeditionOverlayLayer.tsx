@@ -10,6 +10,7 @@ import { computeEntityZIndex } from '@/utils/depthSorting';
 import CharacterSprite from './CharacterSprite';
 import TribeSprite from './TribeSprite';
 import { CombatImpact, expeditionActorPoint, freshCombatHit } from './ExpeditionCombat';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 const SQUAD_CLASSES: TribeClassId[] = ['tank', 'ranged', 'gatherer', 'assassin'];
 const STEP_INTERP_MS = 950;
@@ -39,6 +40,7 @@ export const ExpeditionOverlayLayer = React.memo(function ExpeditionOverlayLayer
   worldScale = 0.8,
   centerLat,
 }: ExpeditionOverlayLayerProps) {
+  const { tWorld } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const projectRef = useRef(project);
   projectRef.current = project;
@@ -171,8 +173,8 @@ export const ExpeditionOverlayLayer = React.memo(function ExpeditionOverlayLayer
     >
       <span className="absolute -top-5 whitespace-nowrap rounded bg-card/90 border border-border px-1.5 py-0.5 text-[10px] font-bold shadow-sm">
         {crew.mercenary
-          ? `${cls ? `${cls.icon} ${cls.name}` : `부족민 ${crew.mercenary}`}`
-          : '원정'}{' '}
+          ? `${cls ? `${cls.icon} ${tWorld(`tribe.${cls.id}` as any)}` : crew.mercenary}`
+          : tWorld('squad.scouting')}{' '}
         · HP {crew.hp}
       </span>
       <motion.div

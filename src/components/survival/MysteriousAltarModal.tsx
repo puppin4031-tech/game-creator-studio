@@ -43,7 +43,7 @@ function Rivets() {
   );
 }
 
-function CostLine({ cost, owned, tContent }: { cost: Stack[]; owned: Stack[]; tContent: (k: string) => string }) {
+function CostLine({ cost, owned, tContent, tItem }: { cost: Stack[]; owned: Stack[]; tContent: (k: string) => string; tItem: (id: string, fallback?: string) => string }) {
   return (
     <div className="flex flex-wrap gap-1">
       {cost.map(c => {
@@ -53,7 +53,7 @@ function CostLine({ cost, owned, tContent }: { cost: Stack[]; owned: Stack[]; tC
             ? tContent('mysterious.item.unknown_artifact_fragment')
             : c.itemId === 'mystic_stone'
               ? tContent('mysterious.recipe.mystic_stone.name')
-              : (ITEMS[c.itemId]?.name ?? c.itemId);
+              : tItem(c.itemId, ITEMS[c.itemId]?.name ?? c.itemId);
         return (
           <span key={c.itemId} className={`rounded-sm px-1.5 py-0.5 text-[10px] ${n >= c.count ? 'text-stone-200' : 'text-red-300'}`} style={{ background: RUST.iron }}>
             {itemLabel} {n}/{c.count}
@@ -98,7 +98,7 @@ export function MysteriousAltarArt({ size = 96 }: { size?: number }) {
 }
 
 export default function MysteriousAltarModal(p: Props) {
-  const { t, tContent } = useLanguage();
+  const { t, tContent, tItem } = useLanguage();
   const [busy, setBusy] = useState(false);
   const hasDynamo = p.relics.includes('dynamo_cell');
   const pct = Math.round((p.charge / MAX_ELECTRIC_CHARGE) * 100);
@@ -139,7 +139,7 @@ export default function MysteriousAltarModal(p: Props) {
             <div className="space-y-2">
               <p className="text-xs font-bold" style={{ color: '#e9b892' }}>{tContent('mysterious.questTitle')}</p>
               <p className="i18n-card-text text-[11px] text-stone-300 leading-snug">{tContent('mysterious.questDesc', { cur: p.engineering, req: p.engineeringRequired })}</p>
-              <CostLine cost={MYSTERIOUS_ALTAR_COST} owned={p.owned} tContent={tContent} />
+              <CostLine cost={MYSTERIOUS_ALTAR_COST} owned={p.owned} tContent={tContent} tItem={tItem} />
               <button type="button" className={`${btn} w-full`} style={btnStyle} onClick={() => run(p.onBuild)}>{tContent('mysterious.buildBtn')}</button>
             </div>
           ) : (
@@ -173,7 +173,7 @@ export default function MysteriousAltarModal(p: Props) {
                         {done ? tContent('mysterious.owned') : locked ? '🔒' : tContent('mysterious.assemble')}
                       </button>
                     </div>
-                    {!done && <div className="mt-1"><CostLine cost={r.cost} owned={p.owned} tContent={tContent} /></div>}
+                    {!done && <div className="mt-1"><CostLine cost={r.cost} owned={p.owned} tContent={tContent} tItem={tItem} /></div>}
                   </div>
                 );
               })}

@@ -133,7 +133,7 @@ import AccountSaveEditorModal from '@/components/survival/AccountSaveEditorModal
 import NicknameSetupModal from '@/components/survival/NicknameSetupModal';
 import SkillTreeModal from '@/components/survival/SkillTreeModal';
 import { atWorkshop } from '@/lib/survival/abilities';
-import { useLanguage } from '@/i18n/LanguageContext';
+import { detectInitialLanguage, translateWorld, useLanguage } from '@/i18n/LanguageContext';
 
 const START: LatLng = { lat: 37.748, lng: 126.7496 };
 const spriteUrls = import.meta.glob('../../assets/survival/*.png', { eager: true, import: 'default' }) as Record<string, string>;
@@ -143,11 +143,12 @@ const LANDMARK_FEATURE_SCALE = 1.15;
 // Hard materials (stone, wood, ore) use the strike animation; soft ones use gather.
 /** Per-target work label and sound so gathering, logging, mining and hunting read differently. */
 export function workKind(e: WorldEntity): { label: string; sample: SampleId } {
-  if (e.kind === 'creature') return { label: '사냥 중', sample: 'strike' };
+  const lang = detectInitialLanguage();
+  if (e.kind === 'creature') return { label: translateWorld(lang, 'combat.workHunt'), sample: 'strike' };
   const req = nodeDef(e.type).requires.kind;
-  if (req === 'chop' || /tree|branch/.test(e.type)) return { label: '벌목 중', sample: 'chop' };
-  if (req === 'mine' || /rock|vein/.test(e.type)) return { label: '채광 중', sample: 'mine' };
-  return { label: '채집 중', sample: 'gather' };
+  if (req === 'chop' || /tree|branch/.test(e.type)) return { label: translateWorld(lang, 'combat.workChop'), sample: 'chop' };
+  if (req === 'mine' || /rock|vein/.test(e.type)) return { label: translateWorld(lang, 'combat.workMine'), sample: 'mine' };
+  return { label: translateWorld(lang, 'combat.workGather'), sample: 'gather' };
 }
 const STRIKE_NODES = new Set<string>([
   'flint_rock', 'branch_pile', 'oak_tree', 'pine_tree', 'hematite_rock', 'quartz_vein', 'obsidian_rock', 'jade_rock',
@@ -229,7 +230,7 @@ const craftCatOf = (id: ItemId): CraftCat => {
 
 export default function SurvivalSimulator({ realGps = false }: { realGps?: boolean }) {
   const { user, profile, isLoading: authLoading, signOut, refreshProfile } = useAuth();
-  const { t, tContent } = useLanguage();
+  const { t, tContent, tWorld, tMob, tNode } = useLanguage();
   // Opening now lives on the main page ("/"); first-time players see the 5-step story tutorial before entering the world.
   const [showOpening, setShowOpening] = useState(false);
   const [chiefName, setChiefName] = useState(() => localStorage.getItem(PIONEER_NAME_KEY) ?? '');
@@ -850,7 +851,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
     const isRangedWeapon = e.kind === 'creature' && !!rangedInfo.category;
     const effectiveReach = isRangedWeapon ? Math.max(w.reach, rangedInfo.rangeM) : w.reach;
     if (distanceM(p.pos, e) > effectiveReach) { toast('대상과 멀어져 작업을 멈췄습니다'); returnToCenter(); return 'stop'; }
-    if (e.kind === 'node' && w.weight >= w.capacity) { toast.warning('배낭이 가득 찼습니다'); return 'stop'; }
+    if (e.kind === 'node' && w.weight >= w.capacity) { toast.warning(tWorld('combat.bagFull')); return 'stop'; }
     const isChopNode = e.kind === 'node' && (nodeDef(e.type).requires.kind === 'chop' || /tree|branch|wood/.test(e.type));
     const act: SpriteAction = e.kind === 'creature' ? 'attack' : isChopNode ? 'chop' : 'gather';
     const liveEntity = e.kind === 'creature' && mobPositionsRef.current[e.id]
@@ -1955,7 +1956,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               const p = project(liveCoord);
               const entityZIndex = computeEntityZIndex(liveCoord.lat, activeMapCenter.lat);
               const sprite = e.kind === 'node' ? nodeDef(e.type).sprite : creatureDef(e.type).sprite;
-              const name = e.kind === 'node' ? nodeDef(e.type).name : creatureDef(e.type).name;
+              const name = e.kind === 'node' ? tNode(e.type, nodeDef(e.type).name) : tMob(e.type, creatureDef(e.type).name);
               const engaged = crew?.target?.id === e.id;
               const combatHit = expeditionHit?.target.id === e.id ? expeditionHit : undefined;
               const petHit = g.petHits.find(h => h.target.id === e.id && Date.now() - h.at < 1800);
@@ -2038,16 +2039,16 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       </div>
                     </HitReactionWrapper>
                   </motion.div>{combatHit && <CombatImpact stamp={combatHit.at} damage={combatHit.damage} />}</div>
-                  {(s.calmUntil?.[e.id] ?? 0) > Date.now() && <span className="bg-primary text-[10px] text-primary-foreground">진정됨</span>}
-                  {boss ? <span className="mt-2 rounded bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">우두머리</span> : null}
+                  {(s.calmUntil?.[e.id] ?? 0) > Date.now() && <span className="bg-primary text-[10px] text-primary-foreground px-1 whitespace-nowrap">{tWorld('mob.calmed')}</span>}
+                  {boss ? <span className="mt-2 rounded bg-destructive px-1 text-[10px] font-bold text-destructive-foreground whitespace-nowrap">{tWorld('mob.bossPrefix')}</span> : null}
                   {creature && (aggroIds.has(e.id) || (dmg ?? 0) > 0) && !boss && (
-                    <span className="mt-0.5 rounded bg-destructive/90 px-1 text-[9px] font-bold text-destructive-foreground">
-                      {(dmg ?? 0) > 0 ? '💢 추격 중!' : '⚠️ 선공 접근'}
+                    <span className="mt-0.5 rounded bg-destructive/90 px-1 text-[9px] font-bold text-destructive-foreground whitespace-nowrap">
+                      {(dmg ?? 0) > 0 ? tWorld('mob.chasing') : tWorld('mob.aggro')}
                     </span>
                   )}
-                  {creature ? <div className="mt-1 w-20 rounded bg-background/90 px-1 text-center text-[10px]" aria-label={`${name} 체력 ${remainingHp}/${creature.hp}, 공격력 ${creature.atk}`}>
+                  {creature ? <div className="mt-1 w-22 rounded bg-background/90 px-1 text-center text-[10px] whitespace-nowrap" aria-label={`${name} ${tWorld('mob.hpAtk', { hp: remainingHp, maxHp: creature.hp, atk: creature.atk })}`}>
                     <div className="flex items-center gap-1"><HpBar value={remainingHp} max={creature.hp} /></div>
-                    <span>{remainingHp}/{creature.hp} · 공격 {creature.atk}</span>
+                    <span>{tWorld('mob.hpAtk', { hp: remainingHp, maxHp: creature.hp, atk: creature.atk })}</span>
                   </div> : auto.job?.id === e.id ? <span className="pointer-events-none absolute top-full mt-0.5 whitespace-nowrap rounded bg-background/85 px-1 text-[10px] shadow">{auto.job.label}</span> : null}
                 </button>
               );
@@ -2203,8 +2204,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       })()}
 
       {winterOn && <WinterThemeOverlay />}
-      {!!s.dinoEggs?.length && s.dinoEggs[0] && <div className="pointer-events-none absolute bottom-[calc(7rem+env(safe-area-inset-bottom))] left-2 z-20 flex origin-bottom-left scale-[0.8] items-center gap-1 rounded bg-card/90 px-2 py-1 text-xs" aria-label="공룡 알 부화 진행">
-        <img src={eggArt(s.dinoEggs[0]?.id ?? 'egg')} alt="" className="pixelated h-6 w-6 object-contain" />알 {s.dinoEggs.length}개 · {(() => {
+      {!!s.dinoEggs?.length && s.dinoEggs[0] && <div className="pointer-events-none absolute bottom-[calc(7rem+env(safe-area-inset-bottom))] left-2 z-20 flex origin-bottom-left scale-[0.8] items-center gap-1 rounded bg-card/90 px-2 py-1 text-xs whitespace-nowrap" aria-label={t('hud.eggTitle')}>
+        <img src={eggArt(s.dinoEggs[0]?.id ?? 'egg')} alt="" className="pixelated h-6 w-6 object-contain" />{tWorld('pet.eggCount', { count: s.dinoEggs.length })} · {(() => {
           const discount = g.hatchDiscountPct;
           const valid = (s.dinoEggs ?? []).filter((x): x is CarriedEgg => !!x);
           if (!valid.length) return '';
@@ -2214,7 +2215,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
           const need = eggNeedM(e, discount);
           return `${Math.min(need, eggWalkedM(e, s.walkSteps ?? 0))}/${need}m`;
         })()}
-        {readyEgg && !g.inBase && <b className="text-primary"> · 거점으로!</b>}</div>}
+        {readyEgg && !g.inBase && <b className="text-primary"> · {tWorld('pet.eggReady')}</b>}</div>}
       <DinoEggHatchModal baby={hatched} onClose={() => setHatched(null)} />
       {/* ── 1. Top-Left Compact Wooden Status Card ── */}
       <div className="absolute top-[max(0.6rem,env(safe-area-inset-top))] left-2.5 z-30 flex flex-col items-start gap-1 pointer-events-auto select-none">

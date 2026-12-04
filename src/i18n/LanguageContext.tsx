@@ -8,6 +8,10 @@ import { progressionKo, type ProgressionKey } from './content/progression.ko';
 import { progressionEn } from './content/progression.en';
 import { progressionZh } from './content/progression.zh';
 import { progressionJa } from './content/progression.ja';
+import { worldKo, type WorldContentKey } from './content/world.ko';
+import { worldEn } from './content/world.en';
+import { worldZh } from './content/world.zh';
+import { worldJa } from './content/world.ja';
 
 const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = {
   ko,
@@ -21,6 +25,13 @@ const CONTENT_DICTIONARIES: Record<Language, Record<ProgressionKey, string>> = {
   en: progressionEn,
   zh: progressionZh,
   ja: progressionJa,
+};
+
+const WORLD_DICTIONARIES: Record<Language, Record<WorldContentKey, string>> = {
+  ko: worldKo,
+  en: worldEn,
+  zh: worldZh,
+  ja: worldJa,
 };
 
 function isSupportedLanguage(v: unknown): v is Language {
@@ -69,11 +80,30 @@ export function translateContent(
   );
 }
 
+export function translateWorld(
+  lang: Language,
+  key: WorldContentKey | (string & {}),
+  params?: TranslationParams
+): string {
+  const dict = WORLD_DICTIONARIES[lang] as Record<string, string> | undefined;
+  const fallback = worldKo as Record<string, string>;
+  const template = dict?.[key] ?? fallback[key] ?? key;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (_, token: string) =>
+    params[token] !== undefined ? String(params[token]) : `{${token}}`
+  );
+}
+
 interface LanguageContextValue {
   lang: Language;
   setLang: (next: Language) => void;
   t: (key: TranslationKey, params?: TranslationParams) => string;
   tContent: (key: ProgressionKey | (string & {}), params?: TranslationParams) => string;
+  tWorld: (key: WorldContentKey | (string & {}), params?: TranslationParams) => string;
+  tItem: (itemId: string, fallbackName?: string) => string;
+  tMob: (mobId: string, fallbackName?: string) => string;
+  tNode: (nodeId: string, fallbackName?: string) => string;
+  tPet: (petId: string, fallbackName?: string) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
@@ -81,6 +111,11 @@ const LanguageContext = createContext<LanguageContextValue>({
   setLang: () => {},
   t: (key, params) => translate('ko', key, params),
   tContent: (key, params) => translateContent('ko', key, params),
+  tWorld: (key, params) => translateWorld('ko', key, params),
+  tItem: (id, fb) => fb ?? id,
+  tMob: (id, fb) => fb ?? id,
+  tNode: (id, fb) => fb ?? id,
+  tPet: (id, fb) => fb ?? id,
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
@@ -112,7 +147,52 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
-  const value = useMemo(() => ({ lang, setLang, t, tContent }), [lang, setLang, t, tContent]);
+  const tWorld = useCallback(
+    (key: WorldContentKey | (string & {}), params?: TranslationParams) =>
+      translateWorld(lang, key, params),
+    [lang]
+  );
+
+  const tItem = useCallback(
+    (itemId: string, fallbackName?: string) => {
+      const k = `item.${itemId}`;
+      const res = translateWorld(lang, k);
+      return res === k ? (fallbackName ?? itemId) : res;
+    },
+    [lang]
+  );
+
+  const tMob = useCallback(
+    (mobId: string, fallbackName?: string) => {
+      const k = `mob.${mobId}`;
+      const res = translateWorld(lang, k);
+      return res === k ? (fallbackName ?? mobId) : res;
+    },
+    [lang]
+  );
+
+  const tNode = useCallback(
+    (nodeId: string, fallbackName?: string) => {
+      const k = `node.${nodeId}`;
+      const res = translateWorld(lang, k);
+      return res === k ? (fallbackName ?? nodeId) : res;
+    },
+    [lang]
+  );
+
+  const tPet = useCallback(
+    (petId: string, fallbackName?: string) => {
+      const k = `pet.${petId}`;
+      const res = translateWorld(lang, k);
+      return res === k ? (fallbackName ?? petId) : res;
+    },
+    [lang]
+  );
+
+  const value = useMemo(
+    () => ({ lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet }),
+    [lang, setLang, t, tContent, tWorld, tItem, tMob, tNode, tPet]
+  );
 
   return (
     <LanguageContext.Provider value={value}>
@@ -127,4 +207,4 @@ export function useLanguage(): LanguageContextValue {
   return useContext(LanguageContext);
 }
 
-export type { Language, TranslationKey, ProgressionKey, TranslationParams };
+export type { Language, TranslationKey, ProgressionKey, WorldContentKey, TranslationParams };

@@ -8,6 +8,7 @@ import { ITEMS, type ItemId, type ItemDef } from '@/lib/survival/items';
 import type { GearInstance, Stack } from '@/lib/survival/types';
 import type { GearSlot, Loadout } from '@/lib/survival/equipment';
 import { sellPrice } from '@/lib/survival/landmarks';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface InventoryMaterialsProps {
   stacks: Stack[];
@@ -43,6 +44,7 @@ export default function InventoryMaterials({
   onSell,
   icon,
 }: InventoryMaterialsProps) {
+  const { t, tWorld, tItem } = useLanguage();
   const [selected, setSelected] = useState<
     | { type: 'stack'; itemId: ItemId }
     | { type: 'gear'; uid: string }
@@ -121,16 +123,16 @@ export default function InventoryMaterials({
               >
                 {icon(g.itemId)}
                 <span className="whitespace-normal text-left">
-                  {it.name}
+                  {tItem(g.itemId, it.name)}
                   {g.plus ? <span className="text-amber-500 font-mono font-bold"> +{g.plus}</span> : null}
                 </span>
                 {isEquipped ? (
-                  <span className="shrink-0 text-[10px] font-bold text-primary bg-primary/10 px-1 py-0.5 rounded border border-primary/30">
-                    장착 중
+                  <span className="shrink-0 text-[10px] font-bold text-primary bg-primary/10 px-1 py-0.5 rounded border border-primary/30 whitespace-nowrap">
+                    {tWorld('inv.equipped')}
                   </span>
                 ) : (
-                  <span className="shrink-0 text-[10px] text-muted-foreground font-mono">
-                    내구 {g.durability}/{g.maxDurability}
+                  <span className="shrink-0 text-[10px] text-muted-foreground font-mono whitespace-nowrap">
+                    {tWorld('inv.durability', { cur: g.durability, max: g.maxDurability })}
                   </span>
                 )}
               </Button>
@@ -154,14 +156,14 @@ export default function InventoryMaterials({
                 className="pixel-frame h-auto min-h-11 max-w-full gap-1.5 bg-card px-2 py-1 text-xs"
               >
                 {icon(s.itemId)}
-                <span className="whitespace-normal text-left">{it.name}</span>
+                <span className="whitespace-normal text-left">{tItem(s.itemId, it.name)}</span>
                 <b className="shrink-0 text-muted-foreground">×{s.count}</b>
               </Button>
             );
           })}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">비어 있음</p>
+        <p className="text-sm text-muted-foreground">{inBag ? tWorld('inv.emptyBag') : tWorld('inv.emptyStorage')}</p>
       )}
 
       {/* Action Dialog for Selected Item */}
@@ -178,19 +180,19 @@ export default function InventoryMaterials({
                 <DialogTitle className="flex items-center gap-2 pr-6">
                   {activeItemId && icon(activeItemId)}
                   <span>
-                    {item.name}
+                    {activeItemId ? tItem(activeItemId, item.name) : item.name}
                     {selectedGear?.plus ? ` +${selectedGear.plus}` : ''}
                   </span>
                 </DialogTitle>
                 <DialogDescription>
-                  {inBag ? '배낭' : '거점 창고'} ·{' '}
+                  {inBag ? t('dock.bag') : t('sheet.tabStorage')} ·{' '}
                   {selectedGear ? (
                     <span>
-                      내구도 {selectedGear.durability}/{selectedGear.maxDurability}
-                      {isGearEquipped ? ' (착용 중)' : ''}
+                      {tWorld('inv.durability', { cur: selectedGear.durability, max: selectedGear.maxDurability })}
+                      {isGearEquipped ? ` (${tWorld('inv.equipped')})` : ''}
                     </span>
                   ) : (
-                    <span>총수량 {selectedStack?.count ?? 0}개</span>
+                    <span>×{selectedStack?.count ?? 0}</span>
                   )}
                 </DialogDescription>
               </DialogHeader>
@@ -241,7 +243,7 @@ export default function InventoryMaterials({
                       }}
                     >
                       {inBag ? <ArrowDownToLine className="mr-1.5 h-4 w-4" /> : <ArrowUpFromLine className="mr-1.5 h-4 w-4" />}
-                      {inBag ? '거점 창고로 보관하기' : '배낭으로 꺼내기'}
+                      {inBag ? tWorld('inv.storeBtn') : tWorld('inv.withdrawBtn')}
                     </Button>
                   </section>
                 )}
@@ -284,7 +286,7 @@ export default function InventoryMaterials({
                       }}
                     >
                       {inBag ? <ArrowDownToLine className="mr-1.5 h-4 w-4" /> : <ArrowUpFromLine className="mr-1.5 h-4 w-4" />}
-                      {inBag ? '창고로 옮기기' : '1개 배낭으로 옮기기'}
+                      {inBag ? tWorld('inv.storeBtn') : tWorld('inv.withdrawBtn')}
                     </Button>
                   </section>
                 )}
@@ -309,7 +311,7 @@ export default function InventoryMaterials({
                         }}
                       >
                         <Shield className="mr-1.5 h-4 w-4" />
-                        장비 해제하기
+                        {tWorld('inv.unequipBtn')}
                       </Button>
                     ) : (
                       <Button
@@ -322,7 +324,7 @@ export default function InventoryMaterials({
                         }}
                       >
                         <Shield className="mr-1.5 h-4 w-4 text-primary" />
-                        장비 착용하기
+                        {tWorld('inv.equipBtn')}
                       </Button>
                     )}
                   </section>
@@ -340,7 +342,7 @@ export default function InventoryMaterials({
                     }}
                   >
                     {item.book ? <BookOpen className="mr-1.5 h-4 w-4" /> : <Utensils className="mr-1.5 h-4 w-4" />}
-                    {item.book ? '기술서 읽기' : item.food ? '1개 먹기' : '1개 사용하기'}
+                    {tWorld('inv.useBtn')}
                   </Button>
                 )}
 
@@ -364,8 +366,8 @@ export default function InventoryMaterials({
                     >
                       <Coins className="mr-1.5 h-4 w-4 text-amber-400" />
                       {isGearEquipped
-                        ? '장착 중인 장비는 판매 불가'
-                        : `조개 화폐로 판매 (조개 +${price}개)`}
+                        ? tWorld('inv.equipped')
+                        : `${tWorld('inv.sellBtn')} (+${price} 🐚)`}
                     </Button>
                   </section>
                 )}
@@ -385,7 +387,7 @@ export default function InventoryMaterials({
                       }}
                     >
                       <Trash2 className="mr-1.5 h-4 w-4" />
-                      {isGearEquipped ? '착용 중인 장비는 버릴 수 없음' : '버리기'}
+                      {isGearEquipped ? tWorld('inv.equipped') : tWorld('inv.dropBtn')}
                     </Button>
                   </section>
                 )}
@@ -424,7 +426,7 @@ export default function InventoryMaterials({
                       }}
                     >
                       <Trash2 className="mr-1.5 h-4 w-4" />
-                      버리기
+                      {tWorld('inv.dropBtn')}
                     </Button>
                   </section>
                 )}
