@@ -12,7 +12,8 @@ import CulinaryDishIcon, { isCustomCulinaryItem } from '@/components/survival/Cu
 import { EGG_SPAWN_RADIUS_M, eggNeedM, eggReady, eggSpawnsNear, eggWalkedM, type CarriedEgg } from '@/lib/survival/dinoEggs';
 import { useCustomCatalog } from '@/hooks/useCustomCatalog';
 import CreatureSprite from '@/components/survival/CreatureSprite';
-import ExpeditionSystem, { ExpeditionMarker } from '@/components/survival/ExpeditionSystem';
+import ExpeditionSystem from '@/components/survival/ExpeditionSystem';
+import { ExpeditionOverlayLayer } from '@/components/survival/ExpeditionOverlayLayer';
 import OfflineReportModal, { type OfflineRewardItem } from '@/components/OfflineReportModal';
 import TribeCodexModal from '@/components/TribeCodexModal';
 import TribalHallModal from '@/components/survival/TribalHallModal';
@@ -364,8 +365,25 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const reducedMotion = useReducedMotion();
   const expeditionHit = freshCombatHit(crew);
   const [expeditionFocus, setExpeditionFocus] = useState<ExpeditionFocus>('materials');
-  const observationEntities = crew ? generateWorld({ center: crew.pos, radiusM: g.vision, now: Date.now(), isNight: g.isNight, depleted: s.depleted, terrainZones: s.terrainZones, parkCells: s.parkCells }) : [];
-  const visibleEntities = [...new Map([...g.entities, ...observationEntities].map(e => [e.id, e])).values()];
+  // Quantize expedition coords to ~50m buckets so moving 1 step/sec or 60fps map pans never recompute world entities every frame
+  const crewBucketLat = crew ? Math.round(crew.pos.lat * 2000) : null;
+  const crewBucketLng = crew ? Math.round(crew.pos.lng * 2000) : null;
+  const observationEntities = useMemo(() => {
+    if (crewBucketLat === null || crewBucketLng === null) return [];
+    return generateWorld({
+      center: { lat: crewBucketLat / 2000, lng: crewBucketLng / 2000 },
+      radiusM: g.vision,
+      now: Date.now(),
+      isNight: g.isNight,
+      depleted: s.depleted,
+      terrainZones: s.terrainZones,
+      parkCells: s.parkCells,
+    });
+  }, [crewBucketLat, crewBucketLng, g.vision, g.isNight, s.depleted, s.terrainZones, s.parkCells]);
+  const visibleEntities = useMemo(
+    () => [...new Map([...g.entities, ...observationEntities].map(e => [e.id, e])).values()],
+    [g.entities, observationEntities]
+  );
   const nearbyBeast = visibleEntities.some(e => e.kind === 'creature' && !s.depleted[e.id] && distanceM(crew?.pos ?? s.pos, e) <= 50);
   useEffect(() => {
     if (!nearbyBeast) return;
@@ -1290,6 +1308,13 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const [mobPositions, setMobPositions] = useState<Record<string, LatLng>>({});
   const mobPositionsRef = useRef<Record<string, LatLng>>({});
   mobPositionsRef.current = mobPositions;
+  const liveMobCoords = useMemo(
+    () =>
+      visibleEntities
+        .filter(e => e.kind === 'creature')
+        .map(e => mobPositions[e.id] ?? { lat: e.lat, lng: e.lng }),
+    [visibleEntities, mobPositions]
+  );
   const [mobFacings, setMobFacings] = useState<Record<string, 'left' | 'right'>>({});
   const mobRoamRef = useRef<Record<string, { target: LatLng; waitUntil: number; angle: number }>>({});
   const lastBeastStrike = useRef(0);
@@ -1683,9 +1708,6 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
             {(project, mpp) => {
               // Unified 0.8x base world scale locked proportionally to map zoom (metersPerPx)
               const worldScale = computeWorldZoomScale(mpp);
-              const liveMobCoords = visibleEntities
-                .filter(e => e.kind === 'creature')
-                .map(e => mobPositions[e.id] ?? { lat: e.lat, lng: e.lng });
               return (
               <>
                 <MapFoliageOverlay
@@ -1696,7 +1718,17 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   project={project}
                   metersPerPx={mpp}
                 />
-                {crew && <ExpeditionMarker crew={crew} project={project} members={crew.members ?? s.tribe?.count ?? 1} tribeClass={activeTribeClassId} worldScale={worldScale} centerLat={activeMapCenter.lat} />}
+                {crew && (
+                  <ExpeditionOverlayLayer
+                    key="expedition-overlay"
+                    crew={crew}
+                    project={project}
+                    members={crew.members ?? s.tribe?.count ?? 1}
+                    tribeClass={activeTribeClassId}
+                    worldScale={worldScale}
+                    centerLat={activeMapCenter.lat}
+                  />
+                )}
                 {crew && view === 'expedition' && <ExpeditionJoystick crew={crew} candidates={g.crewNearby} project={project} onManual={g.setCrewManual} onSteer={g.steerCrew} onCommand={g.commandCrew} onAct={g.crewAct} onHeal={g.healCrew} />}
                 {view === 'user' && (
                   <TutorialGroundBranches
@@ -1942,11 +1974,11 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               return (
                 <button key={e.id} type="button" aria-label={name} onClick={(ev) => { ev.stopPropagation(); tapEntity(e); }}
                   data-resource-id={e.id} data-lat={liveCoord.lat} data-lng={liveCoord.lng}
-                  className={`pointer-events-auto absolute flex min-h-11 min-w-11 flex-col items-center ${e.kind === 'creature' && !combatHit && !isHeadbutting ? 'transition-[left,top] duration-500 ease-linear' : ''}`}
-                  style={{ left: p.x, top: p.y, transform: `translate(-50%,-100%) scale(${worldScale})`, transformOrigin: 'center bottom', zIndex: entityZIndex }}>
+                  className="pointer-events-auto absolute left-0 top-0 flex min-h-11 min-w-11 flex-col items-center [will-change:transform]"
+                  style={{ transform: `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%,-100%) scale(${worldScale})`, transformOrigin: 'center bottom', zIndex: entityZIndex }}>
                   <div className="relative">
                   {creature && (creature.temper !== 'passive' || engaged || (dmg ?? 0) > 0) && <div data-creature-ring={e.id} aria-hidden className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed ${aggroIds.has(e.id) || engaged || (dmg ?? 0) > 0 ? 'border-destructive bg-destructive/10' : 'border-destructive/40'}`} style={{ width: (CREATURE_RING_RADIUS_M / (mpp * worldScale)) * 2, height: (CREATURE_RING_RADIUS_M / (mpp * worldScale)) * 2 }} />}
-                  <div aria-hidden className="pointer-events-none absolute left-1/2 bottom-0 h-2 w-8 -translate-x-1/2 translate-y-1/2 rounded-full bg-foreground/30 blur-[2px]" /><motion.div key={`${e.id}:${combatHit?.at ?? (isHeadbutting ? beastStrike?.at : dmg ?? 0)}`} data-creature-strike={combatHit?.at ?? (isHeadbutting ? beastStrike?.at : undefined)} className={g.isNight ? '' : 'brightness-110 contrast-110 drop-shadow-[0_0_3px_hsl(var(--background))]'}
+                  <div aria-hidden className="pointer-events-none absolute left-1/2 bottom-0 h-2 w-8 -translate-x-1/2 translate-y-1/2 rounded-full bg-foreground/30 blur-[2px]" /><motion.div key={e.id} data-creature-strike={combatHit?.at ?? (isHeadbutting ? beastStrike?.at : undefined)} className={g.isNight ? '' : 'brightness-110 contrast-110 drop-shadow-[0_0_3px_hsl(var(--background))]'}
                     animate={(() => {
                       if (reducedMotion) return { x: 0, y: 0, rotate: 0, scale: 1 };
                       if (combatHit && crew) {

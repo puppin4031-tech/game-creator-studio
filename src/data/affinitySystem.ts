@@ -236,7 +236,14 @@ export const AFFINITIES: Record<AffinityId, AffinityMeta> = {
   },
 };
 
+export const SKILL_FUSION_ENERGY_COST = 30;
+
 export interface AffinityState {
+  /** Cumulative lifetime sub-energies (NEVER decreases). Used for Dominant Affinity, Village Aura, passive perks, and Hidden Quests (60/80). */
+  lifetimeEnergies?: Record<SubEnergyId, number>;
+  /** Spendable sub-energy pool consumed (-30) when fusing skills in the Fusion Bench. */
+  spendableEnergies?: Record<SubEnergyId, number>;
+  /** Backward-compatible mirror of `lifetimeEnergies` so existing readers preserve lifetime progression. */
   energies: Record<SubEnergyId, number>;
   totals: Record<AffinityId, number>;
   dominantAffinity: AffinityId | null;
@@ -248,22 +255,28 @@ export interface AffinityState {
   rangedHitsCount?: number;
 }
 
+export function emptySubEnergyMap(): Record<SubEnergyId, number> {
+  return {
+    wind: 0,
+    water: 0,
+    fire: 0,
+    tension: 0,
+    smelting: 0,
+    machinery: 0,
+    pain: 0,
+    decay: 0,
+    soul: 0,
+    blessing: 0,
+    sun: 0,
+    bond: 0,
+  };
+}
+
 export function defaultAffinityState(): AffinityState {
   return {
-    energies: {
-      wind: 0,
-      water: 0,
-      fire: 0,
-      tension: 0,
-      smelting: 0,
-      machinery: 0,
-      pain: 0,
-      decay: 0,
-      soul: 0,
-      blessing: 0,
-      sun: 0,
-      bond: 0,
-    },
+    lifetimeEnergies: emptySubEnergyMap(),
+    spendableEnergies: emptySubEnergyMap(),
+    energies: emptySubEnergyMap(),
     totals: {
       nature: 0,
       engineering: 0,
@@ -277,6 +290,61 @@ export function defaultAffinityState(): AffinityState {
     dayWalkAccumulatorM: 0,
     tribeWalkAccumulatorM: 0,
     rangedHitsCount: 0,
+  };
+}
+
+/** Read current spendable sub-energy available for skill fusion (backward compatible). */
+export function getSpendableEnergy(state: AffinityState | undefined | null, id: SubEnergyId): number {
+  if (!state) return 0;
+  if (state.spendableEnergies && typeof state.spendableEnergies[id] === 'number') {
+    return Math.max(0, state.spendableEnergies[id]);
+  }
+  return Math.max(0, state.energies?.[id] ?? 0);
+}
+
+/** Read cumulative lifetime sub-energy (never decreases; used for quests, perks, and dominant affinity). */
+export function getLifetimeEnergy(state: AffinityState | undefined | null, id: SubEnergyId): number {
+  if (!state) return 0;
+  if (state.lifetimeEnergies && typeof state.lifetimeEnergies[id] === 'number') {
+    return Math.max(0, state.lifetimeEnergies[id]);
+  }
+  return Math.max(0, state.energies?.[id] ?? 0);
+}
+
+/** Normalize an AffinityState (for legacy saves) ensuring both spendableEnergies and lifetimeEnergies exist. */
+export function normalizeAffinityState(raw?: Partial<AffinityState> | null): AffinityState {
+  const def = defaultAffinityState();
+  if (!raw || typeof raw !== 'object') return def;
+
+  const baseEnergies = { ...emptySubEnergyMap(), ...(raw.energies ?? {}) };
+  const lifetimeEnergies = raw.lifetimeEnergies
+    ? { ...baseEnergies, ...raw.lifetimeEnergies }
+    : { ...baseEnergies };
+  const spendableEnergies = raw.spendableEnergies
+    ? { ...emptySubEnergyMap(), ...raw.spendableEnergies }
+    : { ...lifetimeEnergies };
+
+  // Guarantee lifetime is never less than spendable
+  for (const key of Object.keys(lifetimeEnergies) as SubEnergyId[]) {
+    spendableEnergies[key] = Math.max(0, Number(spendableEnergies[key]) || 0);
+    lifetimeEnergies[key] = Math.max(
+      spendableEnergies[key],
+      Number(lifetimeEnergies[key]) || 0,
+      Number(baseEnergies[key]) || 0
+    );
+  }
+
+  const totals = computeAffinityTotals(lifetimeEnergies);
+  const { dominantAffinity, dominantValue } = computeDominantAffinity(totals);
+  return {
+    ...def,
+    ...raw,
+    lifetimeEnergies,
+    spendableEnergies,
+    energies: { ...lifetimeEnergies },
+    totals,
+    dominantAffinity,
+    dominantValue,
   };
 }
 
@@ -341,7 +409,7 @@ export function applyEnergyGain(
   event: EnergyGainEvent,
   now: number = Date.now()
 ): { next: AffinityState; granted: boolean; reason?: string } {
-  const state = prev ? { ...prev, energies: { ...prev.energies } } : defaultAffinityState();
+  const state = normalizeAffinityState(prev);
 
   // Anti-Abuse: Pain energy from death enforces 5-minute cooldown
   if (event.energy === 'pain' && event.reason === 'death') {
@@ -351,16 +419,63 @@ export function applyEnergyGain(
     state.lastPainDeathAt = now;
   }
 
-  const curVal = state.energies[event.energy] || 0;
-  state.energies[event.energy] = curVal + event.amount;
+  const gain = Math.max(0, Number(event.amount) || 0);
+  const nextLifetime = {
+    ...(state.lifetimeEnergies ?? state.energies),
+    [event.energy]: (state.lifetimeEnergies?.[event.energy] ?? state.energies[event.energy] ?? 0) + gain,
+  };
+  const nextSpendable = {
+    ...(state.spendableEnergies ?? state.energies),
+    [event.energy]: (state.spendableEnergies?.[event.energy] ?? state.energies[event.energy] ?? 0) + gain,
+  };
 
-  const totals = computeAffinityTotals(state.energies);
-  state.totals = totals;
+  const totals = computeAffinityTotals(nextLifetime);
   const { dominantAffinity, dominantValue } = computeDominantAffinity(totals);
-  state.dominantAffinity = dominantAffinity;
-  state.dominantValue = dominantValue;
 
-  return { next: state, granted: true };
+  return {
+    next: {
+      ...state,
+      lifetimeEnergies: nextLifetime,
+      spendableEnergies: nextSpendable,
+      energies: { ...nextLifetime },
+      totals,
+      dominantAffinity,
+      dominantValue,
+    },
+    granted: true,
+  };
+}
+
+/**
+ * Strictly deducts spendable sub-energy (e.g. -30 on skill fusion) while keeping
+ * `lifetimeEnergies`, `totals`, `dominantAffinity`, perks, and Hidden Quests completely preserved.
+ */
+export function consumeSpendableEnergy(
+  prev: AffinityState | undefined,
+  energy: SubEnergyId,
+  cost: number = SKILL_FUSION_ENERGY_COST
+): { next: AffinityState; ok: boolean; remaining: number } {
+  const state = normalizeAffinityState(prev);
+  const currentSpendable = state.spendableEnergies?.[energy] ?? 0;
+  if (currentSpendable < cost) {
+    return { next: state, ok: false, remaining: currentSpendable };
+  }
+
+  const remaining = Math.max(0, currentSpendable - cost);
+  const nextSpendable = {
+    ...(state.spendableEnergies ?? emptySubEnergyMap()),
+    [energy]: remaining,
+  };
+
+  return {
+    next: {
+      ...state,
+      spendableEnergies: nextSpendable,
+      // lifetimeEnergies, energies, totals, dominantAffinity remain UNCHANGED!
+    },
+    ok: true,
+    remaining,
+  };
 }
 
 export function getShamanDialogueForAffinity(state?: AffinityState | null): string {

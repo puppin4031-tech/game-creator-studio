@@ -52,7 +52,11 @@ import {
   type AffinityId,
   type SubEnergyId,
   type AffinityState,
+  SKILL_FUSION_ENERGY_COST,
   defaultAffinityState,
+  normalizeAffinityState,
+  getSpendableEnergy,
+  consumeSpendableEnergy,
   computeAffinityTotals,
   computeDominantAffinity,
   mapAffinityToShamanClass,
@@ -472,21 +476,10 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
   const defaultAff = defaultAffinityState();
   let affinityState: AffinityState = defaultAff;
   if (p.affinityState && typeof p.affinityState === 'object') {
-    const rawAff = p.affinityState as Partial<AffinityState>;
-    const energies = { ...defaultAff.energies, ...(rawAff.energies ?? {}) };
-    const totals = computeAffinityTotals(energies);
-    const { dominantAffinity, dominantValue } = computeDominantAffinity(totals);
-    affinityState = {
-      ...defaultAff,
-      ...rawAff,
-      energies,
-      totals,
-      dominantAffinity,
-      dominantValue,
-    };
+    affinityState = normalizeAffinityState(p.affinityState as Partial<AffinityState>);
   } else if (p.shamanClass && p.shamanClass !== 'NONE') {
     const classId = normalizeShamanClassId(p.shamanClass);
-    const energies = { ...defaultAff.energies };
+    const energies = { ...defaultAff.lifetimeEnergies };
     if (classId === 'ENGINEER') {
       energies.tension = 15;
       energies.smelting = 15;
@@ -504,15 +497,11 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
       energies.sun = 15;
       energies.bond = 15;
     }
-    const totals = computeAffinityTotals(energies);
-    const { dominantAffinity, dominantValue } = computeDominantAffinity(totals);
-    affinityState = {
-      ...defaultAff,
+    affinityState = normalizeAffinityState({
       energies,
-      totals,
-      dominantAffinity,
-      dominantValue,
-    };
+      lifetimeEnergies: energies,
+      spendableEnergies: { ...energies },
+    });
   }
   merged.affinityState = affinityState;
   // Lost-tech electric state (safe defaults for older saves)
@@ -826,10 +815,19 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }
   }, [saveKey]);
 
-  // Debounced Save (3000ms) for routine state updates
+  const lastRoutineSaveAtRef = useRef<number>(0);
+
+  // Debounced Save (3000ms) for routine state updates; also guarantees a throttled checkpoint
+  // every 5s during continuous expedition movement without churning localStorage every second.
   useEffect(() => {
+    const nowAt = Date.now();
+    if (s.observedExpedition && nowAt - lastRoutineSaveAtRef.current >= 5000) {
+      lastRoutineSaveAtRef.current = nowAt;
+      performWrite(s, false);
+    }
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => {
+      lastRoutineSaveAtRef.current = Date.now();
       performWrite(s, false);
     }, 3000);
 
@@ -1623,7 +1621,14 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       const at = Date.now();
       const outdoors = enabledRef.current && at < outdoorMovingRef.current && distanceM(p.pos, crew.pos) <= 40;
       const nearby = generateWorld({ center: crew.pos, radiusM: crew.manual ? MANUAL_PICK_M : 30, now: at, isNight: dayPhase(new Date(at)) === 'night', depleted: p.depleted, terrainZones: p.terrainZones, parkCells: p.parkCells, playerLevel: p.level });
-      if (crew.manual) setCrewNearby(nearby);
+      if (crew.manual) {
+        setCrewNearby(prev => {
+          if (prev.length === nearby.length && prev.every((item, i) => item.id === nearby[i]?.id)) {
+            return prev;
+          }
+          return nearby;
+        });
+      }
       const todayKey = getTodayKey(at);
       let autoSecToday = p.expeditionAutoDay === todayKey ? (p.expeditionAutoSecToday ?? 0) : 0;
       let autoRunsToday = p.expeditionAutoDay === todayKey ? (p.expeditionAutoRunsToday ?? 0) : 0;
@@ -1677,9 +1682,13 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       }
       if (result.text) next.expeditionLogs = appendLog(p, result.text + (result.rewards.length ? ` · 창고: ${fmt(result.rewards)}` : ''), at);
       setS(next);
+      // Flush save immediately on milestone events (node/mob completion, finish, downed, rewards)
+      if (result.completed || result.finished || result.crew.downed || result.rewards.length > 0) {
+        setTimeout(flushSave, 0);
+      }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [!!s.observedExpedition, setS]);
+  }, [!!s.observedExpedition, setS, flushSave]);
 
   useEffect(() => {
     if (!pocketMode) return;
@@ -2564,10 +2573,10 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       return false;
     }
 
-    const aff = p.affinityState ?? defaultAffinityState();
-    const currentEnergy = aff.energies?.[subEnergyId] ?? 0;
-    if (currentEnergy < 30) {
-      toast.warning(`기운이 부족합니다. 해당 기운 ${currentEnergy}/30 필요`);
+    const aff = normalizeAffinityState(p.affinityState);
+    const currentSpendable = getSpendableEnergy(aff, subEnergyId);
+    if (currentSpendable < SKILL_FUSION_ENERGY_COST) {
+      toast.warning(`보유 기운이 부족합니다. 해당 기운 ${currentSpendable}/${SKILL_FUSION_ENERGY_COST} 필요`);
       return false;
     }
     const recipe = getFusionRecipe(baseActionId, subEnergyId);
@@ -2602,15 +2611,13 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }
     const updatedEquipped = nextSlots.filter((id): id is string => Boolean(id));
 
-    const affResult = applyEnergyGain(aff, {
-      energy: 'machinery',
-      amount: 4,
-      reason: 'craft_tool',
-    });
+    // Strictly deduct -30 from spendableEnergies[subEnergyId] while preserving lifetimeEnergies intact
+    const nextAffinity = consumeSpendableEnergy(aff, subEnergyId, SKILL_FUSION_ENERGY_COST);
+    const energyName = SUB_ENERGIES[subEnergyId]?.name ?? subEnergyId;
 
     const next: WorldSave = {
       ...p,
-      affinityState: affResult.next,
+      affinityState: nextAffinity,
       modularSkills: {
         unlockedSkills: updatedUnlocked,
         equippedSkillSlots: nextSlots,
@@ -2619,13 +2626,14 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     };
 
     setS(next);
+    setTimeout(flushSave, 0);
     toast.success(
-      `✨ 신규 융합 스킬 해금! [${recipe.icon} ${recipe.nameStage1}]${
-        assignedSlot !== -1 ? ` (${assignedSlot + 1}번 슬롯 자동 장착)` : ' (스킬 설정에서 장착하세요)'
+      `✨ 신규 융합 스킬 해금! [${recipe.icon} ${recipe.nameStage1}] (${energyName} -${SKILL_FUSION_ENERGY_COST} 소모)${
+        assignedSlot !== -1 ? ` · ${assignedSlot + 1}번 슬롯 자동 장착` : ' · 스킬 설정에서 장착하세요'
       }`
     );
     return true;
-  }, [setS]);
+  }, [setS, flushSave]);
 
   const equipModularSlot = useCallback((slotIndex: 0 | 1 | 2, skillId: string | null): boolean => {
     const p = ref.current;

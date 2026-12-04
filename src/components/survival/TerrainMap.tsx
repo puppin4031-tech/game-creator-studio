@@ -76,6 +76,8 @@ export default function TerrainMap({ center, visionM, explored, onTap, zone = 'p
   const fog = useRef<HTMLCanvasElement>(null);
   const scenery = useRef<HTMLCanvasElement>(null);
   const sceneryDirty = useRef(true);
+  const lastSceneryDrawAt = useRef(0);
+  const decoColorsRef = useRef<{ leaf: string; light: string; stone: string; stoneLight: string; shadow: string } | null>(null);
   const surfaceCache = useRef(new Map<string, boolean>());
   const mapRef = useRef<maplibregl.Map | null>(null);
   // Accumulated zoom target so rapid taps stack instead of restarting from a mid-animation zoom.
@@ -113,8 +115,18 @@ export default function TerrainMap({ center, visionM, explored, onTap, zone = 'p
           sceneryDirty.current = true;
           if (!raf) raf = requestAnimationFrame(() => { raf = 0; setFrame((f) => f + 1); });
         });
-        map.on('idle', () => { surfaceCache.current.clear(); drawScenery(true); sampleSurface(); samplePlaces(); });
-        map.on('render', () => { if (sceneryDirty.current) { drawScenery(); sceneryDirty.current = false; } drawFog(); });
+        map.on('idle', () => { surfaceCache.current.clear(); lastSceneryDrawAt.current = 0; drawScenery(true); sampleSurface(); samplePlaces(); });
+        map.on('render', () => {
+          if (sceneryDirty.current) {
+            const nowMs = performance.now();
+            if (nowMs - lastSceneryDrawAt.current >= 100) {
+              lastSceneryDrawAt.current = nowMs;
+              drawScenery();
+              sceneryDirty.current = false;
+            }
+          }
+          drawFog();
+        });
         map.on('click', (e) => tapRef.current?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
       } catch (e) {
         console.error('[TerrainMap] style load failed', e);
@@ -135,13 +147,14 @@ export default function TerrainMap({ center, visionM, explored, onTap, zone = 'p
     map?.triggerRepaint();
   }, [zone, mapRef.current]);
 
-  // Follow player.
-  // Follow player; pan only (keeps any in-progress zoom target so animations don't fight).
+  // Follow player/expedition smoothly; skip micro-jitter updates and keep any active zoom target intact.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    const cur = map.getCenter();
+    if (Math.abs(cur.lat - center.lat) < 1e-6 && Math.abs(cur.lng - center.lng) < 1e-6) return;
     const zoom = zoomTarget.current ?? map.getZoom();
-    map.easeTo({ center: [center.lng, center.lat], zoom, duration: 280 });
+    map.easeTo({ center: [center.lng, center.lat], zoom, duration: 420, essential: true });
   }, [center.lat, center.lng]);
   // Heading-up rotation: bearing is already smoothed by the heading hook, so jump without easing.
   useEffect(() => {
@@ -168,9 +181,18 @@ export default function TerrainMap({ center, visionM, explored, onTap, zone = 'p
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.imageSmoothingEnabled = false;
-    const css = getComputedStyle(document.documentElement);
-    const color = (key: string) => css.getPropertyValue(`--survival-deco-${key}`).trim();
-    const leaf = color('leaf'), light = color('light'), stone = color('stone'), stoneLight = color('stone-light'), shadow = color('shadow');
+    if (!decoColorsRef.current) {
+      const css = getComputedStyle(document.documentElement);
+      const color = (key: string) => css.getPropertyValue(`--survival-deco-${key}`).trim();
+      decoColorsRef.current = {
+        leaf: color('leaf'),
+        light: color('light'),
+        stone: color('stone'),
+        stoneLight: color('stone-light'),
+        shadow: color('shadow'),
+      };
+    }
+    const { leaf, light, stone, stoneLight, shadow } = decoColorsRef.current;
     const bounds = map.getBounds();
     const decorations = terrainDecorations({ lat: bounds.getSouth(), lng: bounds.getWest() }, { lat: bounds.getNorth(), lng: bounds.getEast() });
     const waterLayers = map.getStyle().layers.filter(l => l.type === 'fill' && /water/.test(l.id)).map(l => l.id);
@@ -297,11 +319,11 @@ export default function TerrainMap({ center, visionM, explored, onTap, zone = 'p
     <div className="absolute inset-0 overflow-hidden bg-muted z-0 [isolation:isolate]">
       <div
         ref={box}
-        className="absolute inset-0 [filter:saturate(1.18)_hue-rotate(-8deg)_contrast(1.02)]"
+        className="absolute inset-0 [filter:saturate(1.18)_hue-rotate(-8deg)_contrast(1.02)] [transform:translateZ(0)] [backface-visibility:hidden]"
       />
-      <canvas ref={scenery} aria-hidden="true" data-terrain-scenery className="pointer-events-none absolute inset-0 h-full w-full" />
-      <canvas ref={fog} className="pointer-events-none absolute inset-0 h-full w-full" />
-      <div className="pointer-events-none absolute inset-0 z-0 [isolation:isolate]">{map && children(project, metersPerPx(map))}</div>
+      <canvas ref={scenery} aria-hidden="true" data-terrain-scenery className="pointer-events-none absolute inset-0 h-full w-full [transform:translateZ(0)] [backface-visibility:hidden]" />
+      <canvas ref={fog} className="pointer-events-none absolute inset-0 h-full w-full [transform:translateZ(0)] [backface-visibility:hidden]" />
+      <div className="pointer-events-none absolute inset-0 z-0 [isolation:isolate] [transform:translateZ(0)]">{map && children(project, metersPerPx(map))}</div>
       {map && <MapZoomControl onZoomBy={(d) => zoomTo(map, (zoomTarget.current ?? map.getZoom()) + d, 250)} onReset={() => zoomTo(map, DEFAULT_ZOOM, 350)} />}
     </div>
   );

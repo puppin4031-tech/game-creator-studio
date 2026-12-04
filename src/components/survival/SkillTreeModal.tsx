@@ -23,10 +23,13 @@ import {
   type SubEnergyId,
   SUB_ENERGIES,
   AFFINITIES,
+  SKILL_FUSION_ENERGY_COST,
   defaultAffinityState,
+  getSpendableEnergy,
+  getLifetimeEnergy,
 } from '@/data/affinitySystem';
 import type { Stack } from '@/lib/survival/types';
-import { FUSION_ENERGY_REQUIRED, hiddenQuestFor, nextEnergyMilestone } from '@/data/subEnergyHiddenQuests';
+import { hiddenQuestFor, nextEnergyMilestone } from '@/data/subEnergyHiddenQuests';
 import type { ShamanClassId } from '@/lib/survival/shamanEvolution';
 import { X, Lock, Check, Sparkles, ChevronRight, Wand2, Shield, Swords, Flame, RotateCcw, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -95,10 +98,14 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
     return getFusionRecipe(selectedBaseAction, selectedSubEnergy);
   }, [selectedBaseAction, selectedSubEnergy]);
 
-  const currentEnergyVal = aff.energies?.[selectedSubEnergy] ?? 0;
+  const currentSpendableVal = getSpendableEnergy(aff, selectedSubEnergy);
+  const currentLifetimeVal = getLifetimeEnergy(aff, selectedSubEnergy);
   const hasSelectedBaseAction = !!unlocked[selectedBaseAction];
   const canFuse =
-    hasSelectedBaseAction && currentEnergyVal >= 30 && !!currentRecipe && !unlocked[currentRecipe.id];
+    hasSelectedBaseAction &&
+    currentSpendableVal >= SKILL_FUSION_ENERGY_COST &&
+    !!currentRecipe &&
+    !unlocked[currentRecipe.id];
 
   // Selected skill in My Skills tab
   const activePlayerSkill = effectiveSelectedSkillId
@@ -202,19 +209,20 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
               <b className="text-amber-300">💡 4대 성향과 12대 서브 에너지</b>
               <p className="text-stone-300 text-[11px] mt-1">
                 강제된 직업 선택 없이 실제 생존 행동(걷기, 채집, 사냥, 전투, 건축, 요리, 기도)을 통해 자연스럽게 기운을 수련합니다.
-                서브 에너지는 상한 없이 계속 쌓입니다. <b>30</b> 이상이면 기본 동작에 융합할 수 있고, <b>60~80</b>에 도달하면 기운마다 숨겨진 주술사 퀘스트의 징조가 나타납니다.
+                <b>보유 기운</b>은 스킬 조합 시 <b>-{SKILL_FUSION_ENERGY_COST}</b>씩 소모되며, <b>누적 기운</b>은 절대 줄어들지 않고 성향·마을 오라·패시브 특전·히든 퀘스트(<b>60~80</b>) 기준에 영구 유지됩니다.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(Object.keys(SUB_ENERGIES) as SubEnergyId[]).map(energyId => {
                 const def = SUB_ENERGIES[energyId];
-                const val = aff.energies?.[energyId] ?? 0;
+                const spendableVal = getSpendableEnergy(aff, energyId);
+                const lifetimeVal = getLifetimeEnergy(aff, energyId);
                 const hq = hiddenQuestFor(energyId);
-                const goal = nextEnergyMilestone(energyId, val);
-                const omen = !!hq && val >= hq.threshold;
-                const pct = goal ? Math.min(100, Math.round((val / goal) * 100)) : 100;
-                const isReadyForFusion = val >= FUSION_ENERGY_REQUIRED;
+                const goal = nextEnergyMilestone(energyId, lifetimeVal);
+                const omen = !!hq && lifetimeVal >= hq.threshold;
+                const pct = goal ? Math.min(100, Math.round((lifetimeVal / goal) * 100)) : 100;
+                const isReadyForFusion = spendableVal >= SKILL_FUSION_ENERGY_COST;
 
                 return (
                   <div
@@ -223,17 +231,22 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                       isReadyForFusion ? 'border-amber-500/60 shadow-[0_0_8px_rgba(245,158,11,0.2)]' : 'border-[#44403c]'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">{def.icon}</span>
-                        <div>
-                          <b className="text-xs text-stone-100">{def.name}</b>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xl shrink-0">{def.icon}</span>
+                        <div className="min-w-0">
+                          <b className="text-xs text-stone-100 block truncate">{def.name}</b>
                           <span className="block text-[9px] text-stone-400">{AFFINITIES[def.affinity].name} 성향</span>
                         </div>
                       </div>
-                      <span className={`text-xs font-mono font-bold ${isReadyForFusion ? 'text-amber-300' : 'text-stone-400'}`}>
-                        {goal ? `${val} / ${goal}` : val}
-                      </span>
+                      <div className="text-right shrink-0 font-mono leading-tight">
+                        <span className={`block text-[11px] font-bold ${isReadyForFusion ? 'text-amber-300' : 'text-stone-300'}`}>
+                          보유 {spendableVal}/{SKILL_FUSION_ENERGY_COST}
+                        </span>
+                        <span className="block text-[9px] text-stone-400">
+                          누적 {goal ? `${lifetimeVal} / ${goal}` : lifetimeVal}
+                        </span>
+                      </div>
                     </div>
 
                     <p className="text-[10px] text-stone-300 line-clamp-1">{def.howToGain}</p>
@@ -241,7 +254,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                       <span title={`주술사를 찾아가 보세요 · ${hq.objective}`} className="self-start rounded-full border border-cyan-400/60 bg-cyan-950/50 px-2 py-0.5 text-[9px] font-bold text-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.45)] animate-pulse">✨ 히든 징조 · {hq.title}</span>
                     )}
 
-                    {/* Progress toward the next milestone */}
+                    {/* Progress toward the next lifetime milestone */}
                     <div className="relative h-2.5 w-full rounded-full bg-[#1c1917] overflow-hidden border border-[#44403c]">
                       <div
                         className="h-full rounded-full transition-all duration-300 bg-gradient-to-r from-amber-600 to-amber-400"
@@ -306,23 +319,26 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
 
               {/* Slot 2: Sub-Energy Picker */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-stone-300 flex items-center justify-between">
-                  <span>2단계: 주입할 기운 선택 (Sub-Energy ≥ 30 필요)</span>
+                <label className="text-[11px] font-bold text-stone-300 flex flex-wrap items-center justify-between gap-1">
+                  <span>2단계: 주입할 기운 선택 (보유 기운 {SKILL_FUSION_ENERGY_COST} 소모)</span>
                   <span className="text-[10px] text-amber-300 font-mono">
-                    현재 선택: {SUB_ENERGIES[selectedSubEnergy]?.name} ({currentEnergyVal} 기운)
+                    {SUB_ENERGIES[selectedSubEnergy]?.name} · 보유 기운: {currentSpendableVal} / {SKILL_FUSION_ENERGY_COST}
+                    <span className="text-stone-400 ml-1">(누적 {currentLifetimeVal})</span>
                   </span>
                 </label>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                   {(Object.keys(SUB_ENERGIES) as SubEnergyId[]).map(energyId => {
                     const def = SUB_ENERGIES[energyId];
-                    const val = aff.energies?.[energyId] ?? 0;
-                    const isEnough = val >= 30;
+                    const spendableVal = getSpendableEnergy(aff, energyId);
+                    const lifetimeVal = getLifetimeEnergy(aff, energyId);
+                    const isEnough = spendableVal >= SKILL_FUSION_ENERGY_COST;
                     const isSelected = selectedSubEnergy === energyId;
 
                     return (
                       <button
                         key={energyId}
                         type="button"
+                        title={`보유 기운 ${spendableVal} / 누적 기운 ${lifetimeVal}`}
                         onClick={() => setSelectedSubEnergy(energyId)}
                         className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all ${
                           isSelected
@@ -335,8 +351,10 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                         <span className="text-lg">{def.icon}</span>
                         <div className="min-w-0 flex-1">
                           <b className="block truncate text-[11px] text-stone-200">{def.name}</b>
-                          <span className={`text-[9px] font-mono ${isEnough ? 'text-amber-300' : 'text-stone-500'}`}>
-                            {isEnough ? `${val} · 융합 가능` : `${val}/${FUSION_ENERGY_REQUIRED}`}
+                          <span className={`block text-[9px] font-mono ${isEnough ? 'text-amber-300' : 'text-stone-500'}`}>
+                            {isEnough
+                              ? `보유 ${spendableVal} · 조합 가능`
+                              : `보유 ${spendableVal}/${SKILL_FUSION_ENERGY_COST}`}
                           </span>
                         </div>
                       </button>
@@ -404,9 +422,9 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                     ? `먼저 주술사 퀘스트로 [${BASE_ACTIONS[selectedBaseAction].name}] 기술을 배우세요`
                     : unlocked[currentRecipe.id]
                     ? '이미 해금된 스킬입니다 (내 스킬 탭에서 확인)'
-                    : currentEnergyVal < 30
-                    ? `기운 부족 (${currentEnergyVal}/30)`
-                    : '✨ 기운 주입 및 신규 스킬 창조 (조합하기)'}
+                    : currentSpendableVal < SKILL_FUSION_ENERGY_COST
+                    ? `보유 기운 부족 (${currentSpendableVal}/${SKILL_FUSION_ENERGY_COST})`
+                    : `✨ 조합하기 (-${SKILL_FUSION_ENERGY_COST} 기운 소모)`}
                 </Button>
               </div>
             )}

@@ -441,7 +441,7 @@ function PropVisual({
   );
 }
 
-export function MapFoliageOverlay({
+export const MapFoliageOverlay = React.memo(function MapFoliageOverlay({
   center,
   playerPos,
   basePos,
@@ -464,17 +464,21 @@ export function MapFoliageOverlay({
     mossy_rock: rockAnim,
   };
 
+  // Quantize center to ~25m buckets so continuous expedition movement doesn't recompute all props every tick
+  const qLat = Math.round(center.lat * 4000);
+  const qLng = Math.round(center.lng * 4000);
+
   // 1. Compute deterministic props within 150m (capped at 35, base exclusion 18m)
   const props = useMemo(() => {
-    return getNearbyDecorativeProps(center, basePos, 150, 35);
-  }, [center.lat, center.lng, basePos?.lat, basePos?.lng]);
+    return getNearbyDecorativeProps({ lat: qLat / 4000, lng: qLng / 4000 }, basePos, 150, 35);
+  }, [qLat, qLng, basePos?.lat, basePos?.lng]);
 
   // Unified 0.8x base world scale locked proportionally to map zoom (metersPerPx)
   const zoomScale = computeWorldZoomScale(metersPerPx);
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 overflow-hidden select-none"
+      className="pointer-events-none absolute inset-0 overflow-hidden select-none [transform:translateZ(0)]"
       aria-hidden="true"
     >
       {props.map((prop) => {
@@ -506,11 +510,11 @@ export function MapFoliageOverlay({
         return (
           <div
             key={prop.id}
-            className="absolute pointer-events-none select-none transition-opacity duration-300"
+            className="absolute left-0 top-0 pointer-events-none select-none transition-opacity duration-300 [will-change:transform]"
             style={{
-              left: `${pt.x}px`,
-              top: `${pt.y}px`,
-              transform: prop.flip ? 'translate(-50%, -100%) scaleX(-1)' : 'translate(-50%, -100%)',
+              transform: prop.flip
+                ? `translate3d(${pt.x}px, ${pt.y}px, 0) translate(-50%, -100%) scaleX(-1)`
+                : `translate3d(${pt.x}px, ${pt.y}px, 0) translate(-50%, -100%)`,
               transformOrigin: 'center bottom',
               zIndex,
               // Default 85% opacity (0.85) so decorative props blend naturally and never obscure mobs/items;
@@ -528,4 +532,4 @@ export function MapFoliageOverlay({
       })}
     </div>
   );
-}
+});
