@@ -10,6 +10,7 @@ import {
   getSkillDisplayIcon,
   type BaseActionId,
 } from '@/data/modularSkills';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface SkillSettingsModalProps {
   open: boolean;
@@ -28,6 +29,7 @@ export default function SkillSettingsModal({
   onEquipSlot,
   onOpenSkillBench,
 }: SkillSettingsModalProps) {
+  const { t } = useLanguage();
   const [targetSlot, setTargetSlot] = useState<0 | 1 | 2>(initialTargetSlot);
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
 
@@ -60,20 +62,20 @@ export default function SkillSettingsModal({
         <div className="flex items-center justify-between border-b-3 border-[#2b1d14] bg-[#8b5a2b] px-4 py-3 shadow-[inset_0_2px_0_0_#b3773b,inset_0_-2px_0_0_#5c3a1e]">
           <div className="flex items-center gap-2">
             <span className="text-xl">⚙️</span>
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-amber-200">
-                전투 스킬 슬롯 설정 (3슬롯 퀵바)
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-extrabold text-amber-200 truncate">
+                {t('skillModal.title')}
               </h2>
-              <p className="text-[10px] text-amber-100/80">
-                장착할 슬롯(1~3)을 선택한 뒤 아래 보유 기술을 터치하여 할당하세요
+              <p className="text-[10px] text-amber-100/80 leading-tight">
+                {t('skillModal.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#2b1d14] bg-[#4a3f35] text-amber-200 hover:bg-[#594d42] active:scale-95 cursor-pointer"
-            aria-label="닫기"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#2b1d14] bg-[#4a3f35] text-amber-200 hover:bg-[#594d42] active:scale-95 cursor-pointer"
+            aria-label={t('dock.close')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -81,16 +83,16 @@ export default function SkillSettingsModal({
 
         {/* ── Top Section: 3 Active Slots Display ── */}
         <div className="border-b-2 border-[#2b1d14] bg-[#292524] p-3 sm:p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-amber-300">
-            <span>퀵바 슬롯 선택 (대상: {targetSlot + 1}번 슬롯)</span>
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-300">
+            <span className="truncate">{t('skillModal.selectSlot', { slot: targetSlot + 1 })}</span>
             {currentTargetSkillId && (
               <button
                 type="button"
                 onClick={handleUnequipTarget}
-                className="flex items-center gap-1 text-[11px] font-bold text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-rose-300 hover:text-rose-200 underline cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                선택 슬롯 해제
+                {t('skillModal.unequip')}
               </button>
             )}
           </div>
@@ -100,7 +102,7 @@ export default function SkillSettingsModal({
               const skillId = currentSlots[index];
               const isSelected = targetSlot === index;
               const skill = skillId ? unlocked[skillId] : undefined;
-              const name = skillId ? getSkillDisplayName(skillId, skill) : '비어 있음';
+              const name = skillId ? getSkillDisplayName(skillId, skill) : t('skillModal.emptySlot');
               const icon = skillId ? getSkillDisplayIcon(skillId) : '+';
               const level = skill?.masteryLevel ?? 1;
               const isAwakened = level >= 10 || !!skill?.isAwakened;
@@ -110,20 +112,20 @@ export default function SkillSettingsModal({
                   key={index}
                   type="button"
                   onClick={() => setTargetSlot(index)}
-                  className={`relative flex flex-col items-center justify-between p-2.5 rounded-xl border-3 transition-all cursor-pointer ${
+                  className={`relative flex flex-col items-center justify-between p-2.5 rounded-xl border-3 transition-all cursor-pointer min-w-0 ${
                     isSelected
                       ? 'border-amber-400 bg-amber-950/50 shadow-[0_0_12px_rgba(245,158,11,0.5)] ring-2 ring-amber-400/60'
                       : 'border-[#44382c] bg-[#1c1917] hover:border-[#635240]'
                   }`}
                 >
                   {/* Slot Number Badge */}
-                  <div className="w-full flex items-center justify-between mb-1 leading-none">
-                    <span className="text-[10px] font-mono font-bold text-amber-300">
-                      슬롯 {index + 1}
+                  <div className="w-full flex items-center justify-between gap-1 mb-1 leading-none">
+                    <span className="text-[10px] font-mono font-bold text-amber-300 whitespace-nowrap">
+                      {t('skillModal.slotLabel', { slot: index + 1 })}
                     </span>
                     {isSelected && (
-                      <span className="rounded bg-amber-500 text-stone-950 px-1 py-0.2 text-[8px] font-black">
-                        선택됨
+                      <span className="rounded bg-amber-500 text-stone-950 px-1 py-0.2 text-[8px] font-black whitespace-nowrap">
+                        {t('skillModal.selected')}
                       </span>
                     )}
                   </div>
@@ -165,13 +167,13 @@ export default function SkillSettingsModal({
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-bold transition-colors ${
+                  className={`flex-1 min-w-0 py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-colors whitespace-nowrap truncate ${
                     categoryFilter === cat
                       ? 'bg-amber-500 text-stone-950 shadow'
                       : 'bg-[#292524] text-stone-300 hover:bg-[#3d3632]'
                   }`}
                 >
-                  {cat === 'all' ? '전체' : cat === 'attack' ? '⚔️ 공격' : cat === 'defense' ? '🛡️ 방어' : '✨ 보조'}
+                  {cat === 'all' ? t('skillModal.catAll') : cat === 'attack' ? t('skillModal.catAttack') : cat === 'defense' ? t('skillModal.catDefense') : t('skillModal.catBuff')}
                 </button>
               ))}
             </div>
@@ -183,11 +185,10 @@ export default function SkillSettingsModal({
                   onClose();
                   onOpenSkillBench();
                 }}
-                className="pixel-btn flex items-center gap-1 rounded-lg border border-amber-500/50 bg-[#8b5a2b] px-2.5 py-1.5 text-[10px] font-bold text-amber-100 hover:bg-[#9d6832]"
-                title="스킬 융합대 및 12기운 창 열기"
+                className="pixel-btn flex shrink-0 items-center gap-1 rounded-lg border border-amber-500/50 bg-[#8b5a2b] px-2 py-1.5 text-[10px] font-bold text-amber-100 hover:bg-[#9d6832] whitespace-nowrap"
               >
-                <Wand2 className="h-3.5 w-3.5 text-amber-300" />
-                <span>융합대 열기</span>
+                <Wand2 className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                <span>{t('skillModal.openBench')}</span>
               </button>
             )}
           </div>
@@ -196,9 +197,9 @@ export default function SkillSettingsModal({
           {Object.keys(unlocked).length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#44382c] bg-[#24201d] p-4 text-center">
               <span className="text-3xl">📜</span>
-              <b className="text-xs text-amber-300">아직 배운 스킬이 없습니다</b>
+              <b className="text-xs text-amber-300">{t('skillModal.noSkills')}</b>
               <p className="text-[11px] leading-relaxed text-stone-400">
-                생존 퀘스트를 완료하면 <b>내려찍기 · 돌팔매질 · 웅크려 막기 · 원시 함성</b>을 차례대로 습득하고 장착할 수 있습니다!
+                {t('skillModal.noSkillsHint')}
               </p>
             </div>
           ) : (

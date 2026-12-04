@@ -44,6 +44,7 @@ import SurvivalCheck from "./pages/dev/SurvivalCheck";
 import MobileFrame from "./layouts/MobileFrame";
 import PwaInstallBanner from "./components/pwa/PwaInstallBanner";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { LanguageProvider } from "./i18n/LanguageContext";
 
 const queryClient = new QueryClient();
 
@@ -106,9 +107,10 @@ function AdminRoutes() {
 }
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <GoogleMapsProvider>
-      <TooltipProvider>
+  <LanguageProvider>
+    <QueryClientProvider client={queryClient}>
+      <GoogleMapsProvider>
+        <TooltipProvider>
         <Toaster />
         {/* Center-lower non-overlapping notifications cleanly above the bottom stone dock so Top-Left HP/Hunger card stays 100% unobstructed */}
         <Sonner
@@ -176,9 +178,10 @@ const App = () => (
             </ErrorBoundary>
           </AuthProvider>
         </BrowserRouter>
-      </TooltipProvider>
-    </GoogleMapsProvider>
-  </QueryClientProvider>
+        </TooltipProvider>
+      </GoogleMapsProvider>
+    </QueryClientProvider>
+  </LanguageProvider>
 );
 
 export default App;

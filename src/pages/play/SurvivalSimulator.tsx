@@ -133,6 +133,7 @@ import AccountSaveEditorModal from '@/components/survival/AccountSaveEditorModal
 import NicknameSetupModal from '@/components/survival/NicknameSetupModal';
 import SkillTreeModal from '@/components/survival/SkillTreeModal';
 import { atWorkshop } from '@/lib/survival/abilities';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 const START: LatLng = { lat: 37.748, lng: 126.7496 };
 const spriteUrls = import.meta.glob('../../assets/survival/*.png', { eager: true, import: 'default' }) as Record<string, string>;
@@ -228,6 +229,7 @@ const craftCatOf = (id: ItemId): CraftCat => {
 
 export default function SurvivalSimulator({ realGps = false }: { realGps?: boolean }) {
   const { user, profile, isLoading: authLoading, signOut, refreshProfile } = useAuth();
+  const { t } = useLanguage();
   // Opening now lives on the main page ("/"); first-time players see the 5-step story tutorial before entering the world.
   const [showOpening, setShowOpening] = useState(false);
   const [chiefName, setChiefName] = useState(() => localStorage.getItem(PIONEER_NAME_KEY) ?? '');
@@ -2221,7 +2223,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
           tabIndex={0}
           onClick={() => setStatusModalOpen(true)}
           className="pixelated flex items-center gap-2.5 rounded-2xl border-4 border-[#2b1d14] bg-[#9e6738] p-2 shadow-[3px_3px_0_0_#2b1d14] hover:bg-[#aa7240] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer transition-all font-pixel text-xs"
-          title="족장 상태·장비·스킬 확인 (터치하여 열기)"
+          title={t('hud.statusCardTitle')}
         >
           {/* Square carved-stone portrait */}
           <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-[#2b1d14] bg-[#6e6356] flex items-center justify-center shadow-inner relative">
@@ -2231,11 +2233,11 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
           {/* Right Column: Lv badge + Sleek HP & Hunger bars */}
           <div className="flex flex-col gap-1.5 min-w-[105px]">
             <div className="flex items-center justify-between gap-1 leading-none">
-              <span className="rounded bg-[#2b1d14] px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
+              <span className="rounded bg-[#2b1d14] px-1.5 py-0.5 text-[9px] font-bold text-amber-300 whitespace-nowrap">
                 Lv.{s.level}
               </span>
-              <span className="text-[10px] font-bold text-amber-100 truncate max-w-[70px]">
-                {chiefName || presence.name}
+              <span className="text-[10px] font-bold text-amber-100 truncate max-w-[74px]">
+                {chiefName || presence.name || t('home.guestFallback')}
               </span>
             </div>
 
@@ -2298,23 +2300,23 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                 else if (!gps.ready) gps.switchToIndoor();
                 else gps.retry();
               }}
-              className="pixelated flex items-center gap-1.5 rounded-xl border-2 border-[#2b1d14] bg-[#7a7267] px-2.5 py-0.5 text-[9px] font-bold text-amber-200 shadow-[2px_2px_0_0_#2b1d14] hover:bg-[#8e8578] active:translate-x-[1px] active:translate-y-[1px]"
-              title={gps.isIndoor ? '실내 모드 · 터치하여 GPS 재시도' : gps.ready ? `GPS ±${Math.round(gps.fix?.accuracy ?? 0)}m` : 'GPS 탐색 중 · 터치하여 실내 전환'}
+              className="pixelated flex items-center gap-1.5 rounded-xl border-2 border-[#2b1d14] bg-[#7a7267] px-2.5 py-0.5 text-[9px] font-bold text-amber-200 shadow-[2px_2px_0_0_#2b1d14] hover:bg-[#8e8578] active:translate-x-[1px] active:translate-y-[1px] whitespace-nowrap"
+              title={gps.isIndoor ? t('hud.indoorRetry') : gps.ready ? t('hud.gpsAccuracy', { meters: Math.round(gps.fix?.accuracy ?? 0) }) : t('hud.gpsSearching')}
             >
               {gps.isIndoor ? (
                 <>
                   <Home className="h-2.5 w-2.5 text-amber-300 shrink-0" />
-                  <span>🏠 실내 (GPS 재시도)</span>
+                  <span className="i18n-micro-label">{t('hud.indoorRetry')}</span>
                 </>
               ) : gps.ready ? (
                 <>
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                  <span>📡 GPS ±{Math.round(gps.fix?.accuracy ?? 0)}m</span>
+                  <span className="i18n-micro-label">{t('hud.gpsAccuracy', { meters: Math.round(gps.fix?.accuracy ?? 0) })}</span>
                 </>
               ) : (
                 <>
                   <Radio className="h-2.5 w-2.5 text-amber-300 animate-spin shrink-0" />
-                  <span>📡 검색중 (실내 전환)</span>
+                  <span className="i18n-micro-label">{t('hud.gpsSearching')}</span>
                 </>
               )}
             </button>
@@ -2329,8 +2331,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
             return (
               <div
                 onClick={() => { setPanel('base'); setBaseTab('pets'); }}
-                className="pixelated flex items-center gap-1 rounded border-2 border-[#2b1d14] bg-[#5c544a] px-1.5 py-0.5 text-[9px] font-bold text-amber-200 shadow-[1px_1px_0_0_#2b1d14] cursor-pointer hover:bg-[#6c6358]"
-                title="공룡 알 부화 진행도 · 클릭하여 펫 관리"
+                className="pixelated flex items-center gap-1 rounded border-2 border-[#2b1d14] bg-[#5c544a] px-1.5 py-0.5 text-[9px] font-bold text-amber-200 shadow-[1px_1px_0_0_#2b1d14] cursor-pointer hover:bg-[#6c6358] whitespace-nowrap"
+                title={t('hud.eggTitle')}
               >
                 <span className="leading-none">🥚</span>
                 <span>{pct}%</span>
@@ -2347,12 +2349,12 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
           onClick={() => setQuickMenuOpen(v => !v)}
           className="pixelated relative w-11 h-11 rounded-full border-3 border-[#2b1d14] bg-[#9e6738] text-[#f4e2ce] shadow-[3px_3px_0_0_#2b1d14] hover:bg-[#aa7240] active:translate-x-[1px] active:translate-y-[1px] flex items-center justify-center font-bold cursor-pointer p-0 overflow-hidden"
           aria-expanded={quickMenuOpen}
-          aria-label={quickMenuOpen ? '메뉴 닫기' : '간편 메뉴 열기'}
+          aria-label={quickMenuOpen ? t('menu.close') : t('menu.open')}
         >
           {quickMenuOpen ? (
             <ChevronUp className="h-5 w-5 text-amber-100" />
           ) : (
-            <img src={uiChevronDownImg} alt="메뉴" className="w-full h-full object-contain pixelated" />
+            <img src={uiChevronDownImg} alt={t('menu.open')} className="w-full h-full object-contain pixelated" />
           )}
           {g.canClaimQuest && !quickMenuOpen && (
             <span className="absolute -top-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-red-500 border border-[#2b1d14] animate-ping" />
@@ -2372,25 +2374,25 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.85, y: -8 }}
                 transition={{ duration: 0.15 }}
-                className="relative z-30 mt-2 flex flex-col items-center gap-2 rounded-lg border-2 border-[#2b1d14] bg-[#8b5a2b]/95 p-2 shadow-[4px_4px_0_0_#2b1d14] backdrop-blur-xs font-pixel"
+                className="relative z-30 mt-2 flex flex-col items-center gap-2 rounded-lg border-2 border-[#2b1d14] bg-[#8b5a2b]/95 p-2 shadow-[4px_4px_0_0_#2b1d14] backdrop-blur-xs font-pixel min-w-[54px]"
               >
-                {/* ❓ 도움 */}
+                {/* ❓ Help */}
                 <button
                   type="button"
                   onClick={() => {
                     setQuickMenuOpen(false);
                     setUiGuideOpen(true);
                   }}
-                  className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer"
-                  title="화면 도움말"
+                  className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer w-full"
+                  title={t('menu.helpTitle')}
                 >
                   <div className="w-8 h-8 rounded border border-[#2b1d14] bg-[#7a7267] flex items-center justify-center shadow group-active:translate-y-[1px]">
                     <HelpCircle className="h-4 w-4 text-amber-200" />
                   </div>
-                  <span className="text-[9px] font-bold mt-0.5">도움</span>
+                  <span className="i18n-micro-label text-[9px] font-bold mt-0.5 leading-tight whitespace-nowrap truncate max-w-[48px]">{t('menu.help')}</span>
                 </button>
 
-                {/* 📖 도감 */}
+                {/* 📖 Codex */}
                 <button
                   type="button"
                   onClick={() => {
@@ -2398,32 +2400,32 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     setCodexModalOpen(true);
                     g.markCodexSeen();
                   }}
-                  className="flex flex-col items-center text-amber-100 hover:text-white group relative cursor-pointer"
-                  title="부족 대도감"
+                  className="flex flex-col items-center text-amber-100 hover:text-white group relative cursor-pointer w-full"
+                  title={t('menu.codexTitle')}
                 >
                   <div className="w-8 h-8 rounded border border-[#2b1d14] bg-[#7a7267] flex items-center justify-center shadow group-active:translate-y-[1px]">
                     <BookOpen className="h-4 w-4 text-amber-200" />
                   </div>
-                  <span className="text-[9px] font-bold mt-0.5">도감</span>
+                  <span className="i18n-micro-label text-[9px] font-bold mt-0.5 leading-tight whitespace-nowrap truncate max-w-[48px]">{t('menu.codex')}</span>
                   {g.codex?.hasUnseenNew && (
                     <span className="absolute top-0 right-0 h-2 w-2 rounded-full bg-amber-400" />
                   )}
                 </button>
 
-                {/* 📜 퀘스트 */}
+                {/* 📜 Quests */}
                 <button
                   type="button"
                   onClick={() => {
                     setQuickMenuOpen(false);
                     setPanel('quests');
                   }}
-                  className="flex flex-col items-center text-amber-100 hover:text-white group relative cursor-pointer"
-                  title="생존 목표 및 주술사 퀘스트"
+                  className="flex flex-col items-center text-amber-100 hover:text-white group relative cursor-pointer w-full"
+                  title={t('menu.questsTitle')}
                 >
                   <div className="w-8 h-8 rounded border border-[#2b1d14] bg-[#7a7267] flex items-center justify-center shadow group-active:translate-y-[1px]">
                     <FileText className="h-4 w-4 text-amber-200" />
                   </div>
-                  <span className="text-[9px] font-bold mt-0.5">퀘스트</span>
+                  <span className="i18n-micro-label text-[9px] font-bold mt-0.5 leading-tight whitespace-nowrap truncate max-w-[48px]">{t('menu.quests')}</span>
                   {g.canClaimQuest && (
                     <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow border border-[#2b1d14] animate-bounce">
                       !
@@ -2431,39 +2433,39 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   )}
                 </button>
 
-                {/* 🧭 나침반 */}
+                {/* 🧭 Compass */}
                 <button
                   type="button"
                   onClick={() => {
                     setQuickMenuOpen(false);
                     handleOpenRadar();
                   }}
-                  className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer"
-                  title="나침반 & 레이더"
+                  className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer w-full"
+                  title={t('menu.compassTitle')}
                 >
                   <div className="w-8 h-8 rounded border border-[#2b1d14] bg-[#7a7267] flex items-center justify-center shadow group-active:translate-y-[1px]">
                     <Compass className="h-4 w-4 text-amber-200" style={{ transform: `rotate(${compassOn && heading !== null ? -heading : 0}deg)` }} />
                   </div>
-                  <span className="text-[9px] font-bold mt-0.5">나침반</span>
+                  <span className="i18n-micro-label text-[9px] font-bold mt-0.5 leading-tight whitespace-nowrap truncate max-w-[48px]">{t('menu.compass')}</span>
                 </button>
 
-                {/* ✨ 스킬 */}
+                {/* ✨ Skills */}
                 <button
                   type="button"
                   onClick={() => {
                     setQuickMenuOpen(false);
                     setSkillTreeModalOpen(true);
                   }}
-                  className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer"
-                  title="심화 스킬트리"
+                  className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer w-full"
+                  title={t('menu.skillsTitle')}
                 >
                   <div className="w-8 h-8 rounded border border-[#2b1d14] bg-[#7a7267] flex items-center justify-center shadow group-active:translate-y-[1px]">
                     <Sparkles className="h-4 w-4 text-amber-200" />
                   </div>
-                  <span className="text-[9px] font-bold mt-0.5">스킬</span>
+                  <span className="i18n-micro-label text-[9px] font-bold mt-0.5 leading-tight whitespace-nowrap truncate max-w-[48px]">{t('menu.skills')}</span>
                 </button>
 
-                {/* ⚙️ 설정 */}
+                {/* ⚙️ Settings */}
                 <GameMenu
                   loggedIn={!!user}
                   onExit={() => navigate(realGps ? '/' : '/play')}
@@ -2472,7 +2474,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       await signOut();
                       navigate('/login');
                     } catch {
-                      toast.error('로그아웃에 실패했어요. 다시 시도해 주세요');
+                      toast.error(t('settings.logoutFailed'));
                     }
                   }}
                   onRestoreSave={g.reloadSaveFromBestSource}
@@ -2482,13 +2484,13 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   trigger={
                     <button
                       type="button"
-                      className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer"
-                      title="게임 설정"
+                      className="flex flex-col items-center text-amber-100 hover:text-white group cursor-pointer w-full"
+                      title={t('menu.settingsTitle')}
                     >
                       <div className="w-8 h-8 rounded border border-[#2b1d14] bg-[#7a7267] flex items-center justify-center shadow group-active:translate-y-[1px]">
                         <Settings className="h-4 w-4 text-amber-200" />
                       </div>
-                      <span className="text-[9px] font-bold mt-0.5">설정</span>
+                      <span className="i18n-micro-label text-[9px] font-bold mt-0.5 leading-tight whitespace-nowrap truncate max-w-[48px]">{t('menu.settings')}</span>
                     </button>
                   }
                 />
@@ -2506,9 +2508,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: -4 }}
             transition={{ duration: 0.2 }}
-            className="pixel-frame fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded bg-stone-900/95 border border-emerald-500/70 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400 shadow-lg backdrop-blur pointer-events-none font-pixel"
+            className="pixel-frame fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded bg-stone-900/95 border border-emerald-500/70 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400 shadow-lg backdrop-blur pointer-events-none font-pixel whitespace-nowrap"
           >
-            <span>저장됨 ✓</span>
+            <span>{t('hud.saved')}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -2535,7 +2537,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         const isBagHeavy = weightPct >= 85;
         return (
           <aside
-            aria-label="생존 및 거점 관리 도크"
+            aria-label={t('dock.aria')}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
             className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 flex flex-col rounded-2xl border-4 border-[#2b1d14] bg-[#9e9589] p-1.5 shadow-[0_-4px_16px_rgba(0,0,0,0.6)] font-pixel select-none pointer-events-auto"
@@ -2548,7 +2550,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                 setBaseTab('village');
               }}
               className="absolute -top-3.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-4 py-0.5 rounded-t-xl border-t-2 border-x-2 border-[#2b1d14] bg-[#9e9589] text-[#2b1d14] text-[10px] font-black shadow hover:bg-[#aba296] active:translate-y-[1px] cursor-pointer"
-              aria-label="통합 관리 도크 열기"
+              aria-label={t('dock.openAria')}
             >
               <span className="w-3.5 h-0.5 bg-[#2b1d14] rounded" />
               <span>▲</span>
@@ -2556,26 +2558,27 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
 
             {/* Inner warm-wood plate inlay */}
             <div className="w-full rounded-xl border-2 border-[#2b1d14] bg-[#8a572c] p-1.5 flex items-center justify-between gap-2 shadow-inner">
-              {/* Left square stone slot: [⚙️ 설정/탐색] */}
+              {/* Left square stone slot: [⚙️ Scan] */}
               <button
                 type="button"
                 onClick={handleOpenRadar}
-                className="pixelated w-11 h-11 shrink-0 rounded-xl border-2 border-[#2b1d14] bg-[#7a7267] text-amber-100 hover:bg-[#8e8578] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex items-center justify-center cursor-pointer p-1"
-                aria-label="주변 탐색 레이더 및 설정 열기"
-                title="탐색 레이더 및 설정"
+                className="pixelated w-11 h-11 shrink-0 rounded-xl border-2 border-[#2b1d14] bg-[#7a7267] text-amber-100 hover:bg-[#8e8578] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex flex-col items-center justify-center cursor-pointer p-0.5"
+                aria-label={t('dock.scanTitle')}
+                title={t('dock.scanTitle')}
               >
-                <img src={uiStoneGearImg} alt="설정" className="w-7 h-7 pixelated object-contain drop-shadow" />
+                <img src={uiStoneGearImg} alt={t('dock.scan')} className="w-6 h-6 pixelated object-contain drop-shadow" />
+                <span className="i18n-micro-label text-[8px] font-bold leading-none whitespace-nowrap truncate max-w-full">{t('dock.scan')}</span>
               </button>
 
               {/* Center sunken groove progress bar: Backpack weight */}
               <div
                 onClick={() => setPanel('bag')}
                 className="flex-1 min-w-0 px-1 flex flex-col justify-center cursor-pointer"
-                title="배낭 열기"
+                title={t('dock.bagTitle')}
               >
-                <div className="flex justify-between items-center text-[10px] text-amber-100/90 font-mono mb-0.5">
-                  <span className="font-pixel text-[10px]">배낭</span>
-                  <span className={`font-bold ${isBagHeavy ? 'text-red-300 font-extrabold animate-pulse' : 'text-amber-100'}`}>
+                <div className="flex justify-between items-center gap-1 text-[10px] text-amber-100/90 font-mono mb-0.5">
+                  <span className="font-pixel text-[10px] whitespace-nowrap truncate">{t('dock.bag')}</span>
+                  <span className={`font-bold whitespace-nowrap ${isBagHeavy ? 'text-red-300 font-extrabold animate-pulse' : 'text-amber-100'}`}>
                     {g.weight}/{g.capacity}kg ({weightPct}%)
                   </span>
                 </div>
@@ -2589,51 +2592,54 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                 </div>
               </div>
 
-              {/* Right 3 square wooden icon slots: [🎒 배낭], [🥚 펫], [🔥 거점] */}
+              {/* Right 3 square wooden icon slots: [🎒 Bag], [🥚 Pets], [🔥 Base] */}
               <div className="flex items-center gap-1.5 shrink-0">
-                {/* [🎒 배낭] */}
+                {/* [🎒 Bag] */}
                 <button
                   type="button"
                   onClick={() => setPanel('bag')}
-                  className="pixelated relative w-11 h-11 rounded-xl border-2 border-[#2b1d14] bg-[#71431e] text-amber-100 hover:bg-[#855127] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex items-center justify-center cursor-pointer p-1"
-                  aria-label="배낭 열기"
-                  title={`배낭 (${g.weight}/${g.capacity}kg)`}
+                  className="pixelated relative w-11 h-11 rounded-xl border-2 border-[#2b1d14] bg-[#71431e] text-amber-100 hover:bg-[#855127] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex flex-col items-center justify-center cursor-pointer p-0.5"
+                  aria-label={t('dock.bagTitle')}
+                  title={`${t('dock.bag')} (${g.weight}/${g.capacity}kg)`}
                 >
-                  <img src={uiBackpackImg} alt="배낭" className="w-7 h-7 pixelated object-contain drop-shadow" />
+                  <img src={uiBackpackImg} alt={t('dock.bag')} className="w-6 h-6 pixelated object-contain drop-shadow" />
+                  <span className="i18n-micro-label text-[8px] font-bold leading-none whitespace-nowrap truncate max-w-full">{t('dock.bag')}</span>
                   {isBagHeavy && (
                     <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-red-500 animate-ping" />
                   )}
                 </button>
 
-                {/* [🥚 펫] */}
+                {/* [🥚 Pets] */}
                 <button
                   type="button"
                   onClick={() => {
                     setPanel('base');
                     setBaseTab('pets');
                   }}
-                  className="pixelated relative w-11 h-11 rounded-xl border-2 border-[#2b1d14] bg-[#71431e] text-amber-100 hover:bg-[#855127] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex items-center justify-center cursor-pointer p-1"
-                  aria-label="펫 관리 열기"
-                  title="펫 및 부화기 관리"
+                  className="pixelated relative w-11 h-11 rounded-xl border-2 border-[#2b1d14] bg-[#71431e] text-amber-100 hover:bg-[#855127] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex flex-col items-center justify-center cursor-pointer p-0.5"
+                  aria-label={t('dock.petsTitle')}
+                  title={t('dock.petsTitle')}
                 >
-                  <img src={uiEggImg} alt="펫" className="w-7 h-7 pixelated object-contain drop-shadow" />
+                  <img src={uiEggImg} alt={t('dock.pets')} className="w-6 h-6 pixelated object-contain drop-shadow" />
+                  <span className="i18n-micro-label text-[8px] font-bold leading-none whitespace-nowrap truncate max-w-full">{t('dock.pets')}</span>
                   {readyEgg && (
                     <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-emerald-400 animate-bounce" />
                   )}
                 </button>
 
-                {/* [🔥 거점] */}
+                {/* [🔥 Base] */}
                 <button
                   type="button"
                   onClick={() => {
                     setPanel('base');
                     setBaseTab('village');
                   }}
-                  className="pixelated relative w-11 h-11 rounded-xl border-2 border-[#2b1d14] bg-[#71431e] text-amber-100 hover:bg-[#855127] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex items-center justify-center cursor-pointer p-1"
-                  aria-label="거점 마을 열기"
-                  title="거점 마을"
+                  className="pixelated relative w-11 h-11 rounded-xl border-2 border-[#2b1d14] bg-[#71431e] text-amber-100 hover:bg-[#855127] active:translate-x-[1px] active:translate-y-[1px] shadow-[2px_2px_0_0_#2b1d14] flex flex-col items-center justify-center cursor-pointer p-0.5"
+                  aria-label={t('dock.baseTitle')}
+                  title={t('dock.baseTitle')}
                 >
-                  <img src={uiCampfireImg} alt="거점" className="w-7 h-7 pixelated object-contain drop-shadow" />
+                  <img src={uiCampfireImg} alt={t('dock.base')} className="w-6 h-6 pixelated object-contain drop-shadow" />
+                  <span className="i18n-micro-label text-[8px] font-bold leading-none whitespace-nowrap truncate max-w-full">{t('dock.base')}</span>
                   {s.baseUpgrade && nowTick >= s.baseUpgrade.readyAt && (
                     <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-orange-400 animate-ping" />
                   )}
@@ -2649,8 +2655,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
 
       {!s.base && (
         <div className="absolute inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] z-20 pixel-frame bg-card p-2 text-xs font-pixel">
-          나뭇가지 {countOf(s.backpack, 'branch')}/{CAMP_COST[0].count}개를 모아 모닥불 거점을 세우세요.
-          <Button type="button" disabled={realGps && !gps.ready && !gps.isIndoor} onClick={g.placeBase} className="pixel-btn mt-1.5 h-auto min-h-0 w-full py-1.5 px-2.5 text-xs">여기에 모닥불 세우기</Button>
+          {t('sheet.campfirePrompt', { have: countOf(s.backpack, 'branch'), need: CAMP_COST[0].count })}
+          <Button type="button" disabled={realGps && !gps.ready && !gps.isIndoor} onClick={g.placeBase} className="pixel-btn mt-1.5 h-auto min-h-0 w-full py-1.5 px-2.5 text-xs">{t('sheet.placeCampfire')}</Button>
         </div>
       )}
 
@@ -2688,14 +2694,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       setPanel('base');
                       setBaseTab('village');
                     }}
-                    className={`pixelated px-2.5 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer ${
+                    className={`pixelated px-2 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap min-w-0 ${
                       panel === 'base' && (baseTab === 'village' || baseTab === 'lab' || baseTab === 'craft' || baseTab === 'storage')
                         ? 'bg-[#8b5a2b] text-amber-100 shadow-[2px_2px_0_0_#2b1d14]'
                         : 'bg-[#5c4432] text-stone-300 opacity-80 hover:opacity-100'
                     }`}
                   >
                     <span>🔥</span>
-                    <span>거점</span>
+                    <span className="truncate">{t('dock.base')}</span>
                   </button>
                   <button
                     type="button"
@@ -2703,14 +2709,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       setPanel('base');
                       setBaseTab('expedition');
                     }}
-                    className={`pixelated px-2.5 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer ${
+                    className={`pixelated px-2 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap min-w-0 ${
                       panel === 'base' && baseTab === 'expedition'
                         ? 'bg-[#8b5a2b] text-amber-100 shadow-[2px_2px_0_0_#2b1d14]'
                         : 'bg-[#5c4432] text-stone-300 opacity-80 hover:opacity-100'
                     }`}
                   >
                     <span>🚩</span>
-                    <span>원정대</span>
+                    <span className="truncate">{t('dock.squad')}</span>
                   </button>
                   <button
                     type="button"
@@ -2718,42 +2724,42 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       setPanel('base');
                       setBaseTab('pets');
                     }}
-                    className={`pixelated px-2.5 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer ${
+                    className={`pixelated px-2 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap min-w-0 ${
                       panel === 'base' && baseTab === 'pets'
                         ? 'bg-[#8b5a2b] text-amber-100 shadow-[2px_2px_0_0_#2b1d14]'
                         : 'bg-[#5c4432] text-stone-300 opacity-80 hover:opacity-100'
                     }`}
                   >
                     <span>🥚</span>
-                    <span>펫</span>
+                    <span className="truncate">{t('dock.pets')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setPanel('bag');
                     }}
-                    className={`pixelated px-2.5 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer ${
+                    className={`pixelated px-2 py-1 text-xs font-bold rounded border-2 border-[#2b1d14] transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap min-w-0 ${
                       panel === 'bag'
                         ? 'bg-[#8b5a2b] text-amber-100 shadow-[2px_2px_0_0_#2b1d14]'
                         : 'bg-[#5c4432] text-stone-300 opacity-80 hover:opacity-100'
                     }`}
                   >
                     <span>🎒</span>
-                    <span>배낭</span>
+                    <span className="truncate">{t('dock.bag')}</span>
                   </button>
                 </div>
               ) : (
-                <b className="text-base">
+                <b className="text-base truncate">
                   {panel === 'quests'
-                    ? '🧙 떠돌이 주술사의 생존 목표'
+                    ? t('sheet.questsTitle')
                     : panel === 'favs'
-                      ? '즐겨찾기'
-                      : '제작 기술'}
+                      ? t('sheet.favsTitle')
+                      : t('sheet.techTitle')}
                 </b>
               )}
               <button
                 type="button"
-                aria-label="닫기"
+                aria-label={t('dock.close')}
                 onClick={() => {
                   setPanel('none');
                   if (view === 'base') setView('user');
@@ -2806,11 +2812,11 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       onClick={() => setStatusModalOpen(true)}
                       className="pixel-btn flex w-full items-center justify-between py-2.5 px-3 text-xs font-bold"
                     >
-                      <span className="flex items-center gap-2">
-                        <Shield className="!h-4 !w-4 text-primary" />
-                        <span>상태창 · 장비 및 착용 능력치 관리</span>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Shield className="!h-4 !w-4 text-primary shrink-0" />
+                        <span className="truncate">{t('sheet.statusBtn')}</span>
                       </span>
-                      <span className="text-[10px] text-muted-foreground">열기 &gt;</span>
+                      <span className="text-[10px] text-muted-foreground shrink-0 whitespace-nowrap">{t('sheet.open')}</span>
                     </Button>
                     <Button
                       type="button"
@@ -2821,25 +2827,30 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       }}
                       className="pixel-btn flex w-full items-center justify-between py-2.5 px-3 text-xs font-bold"
                     >
-                      <span className="flex items-center gap-2">
-                        <BookOpen className="!h-4 !w-4 text-amber-500" />
-                        <span>부족 대도감 · 모든 재료 및 공룡 펫 도감</span>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <BookOpen className="!h-4 !w-4 text-amber-500 shrink-0" />
+                        <span className="truncate">{t('sheet.codexBtn')}</span>
                       </span>
-                      <span className="text-[10px] text-primary font-mono">
-                        {g.codexProgress.percentage}% 달성 &gt;
+                      <span className="text-[10px] text-primary font-mono shrink-0 whitespace-nowrap">
+                        {t('sheet.achieved', { pct: g.codexProgress.percentage })}
                       </span>
                     </Button>
                   </div>
                 </>
               )}
 
-              {panel === 'base' && (!s.base ? <p className="text-sm">아직 거점이 없습니다.</p> : (
+              {panel === 'base' && (!s.base ? <p className="text-sm">{t('sheet.noBase')}</p> : (
                 <>
-                  {!g.inBase && <p className="pixel-frame bg-accent p-2 text-sm">거점 반경 안에서만 제작·연구할 수 있어요.</p>}
+                  {!g.inBase && <p className="pixel-frame bg-accent p-2 text-sm">{t('sheet.inBaseOnly')}</p>}
                   {(baseTab === 'village' || baseTab === 'lab' || baseTab === 'craft' || baseTab === 'storage') && (
                     <div className="sticky top-0 z-10 -mx-3 -mt-3 grid grid-cols-4 gap-1 border-b border-border bg-background p-2 font-pixel">
-                      {([['village','마을 광장'],['lab','연구·발명'],['craft','제작'],['storage','창고']] as const).map(([id, label]) => (
-                        <Button key={id} type="button" variant={baseTab === id ? 'default' : 'outline'} onClick={() => setBaseTab(id)} className="pixel-btn h-auto min-h-0 py-1.5 px-1 text-xs">{label}</Button>
+                      {([
+                        ['village', t('sheet.tabVillage')],
+                        ['lab', t('sheet.tabLab')],
+                        ['craft', t('sheet.tabCraft')],
+                        ['storage', t('sheet.tabStorage')],
+                      ] as const).map(([id, label]) => (
+                        <Button key={id} type="button" variant={baseTab === id ? 'default' : 'outline'} onClick={() => setBaseTab(id)} className="pixel-btn h-auto min-h-0 py-1.5 px-1 text-xs whitespace-nowrap truncate">{label}</Button>
                       ))}
                     </div>
                   )}

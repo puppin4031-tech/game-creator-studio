@@ -289,3 +289,14 @@ html, body { touch-action: manipulation; }
   --accent-foreground: 40 24% 92%;
   --destructive: 5 75% 68%;
 }
+
+/* Multi-language anti-overflow guardrails for English on compact 360px mobile pixel controls */
+[data-lang="en"] .i18n-micro-label {
+  font-size: 8px !important;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+[data-lang="en"] .pixel-btn {
+  letter-spacing: -0.015em;
+}

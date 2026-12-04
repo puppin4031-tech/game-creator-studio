@@ -21,6 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { matchBlueprint } from '@/lib/survival/blueprints';
 import type { GearInstance } from '@/lib/survival/types';
 import type { Stack } from '@/lib/survival/types';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 const CATS: { id: InventionCategory; label: string; effect: string }[] = [
   { id: 'weapon', label: '무기', effect: '공격력' }, { id: 'tool', label: '도구', effect: '벌목·채광 힘' },
@@ -35,6 +36,7 @@ interface Props {
 }
 export function AltarPanel({ altar, baseLevel, ready, inBase, owned, inventions, remote: realGps, credits, walkedMeters, inviteUrl, onCredits, onBuild, onInvent, gear = [], onUpgrade, onReforge }: Props) {
   const { user, isLoading: authLoading } = useAuth();
+  const { lang } = useLanguage();
   const remote = usesRemoteInventions(realGps, user?.id);
   const [cat, setCat] = useState<InventionCategory>('weapon');
   const [mats, setMats] = useState<Record<string, number>>({});
@@ -60,7 +62,7 @@ export function AltarPanel({ altar, baseLevel, ready, inBase, owned, inventions,
     try {
       let naming = { name: fallbackInventionName(cat, mats), desc: '돌모루에서 태어난 발명품.', masterwork: Math.random() < masterworkChance(altar) };
       if (remote) {
-        const { data, error } = await supabase.functions.invoke('survival-invent', { body: { action: 'invent', altar, ...input } });
+        const { data, error } = await supabase.functions.invoke('survival-invent', { body: { action: 'invent', lang, altar, ...input } });
         if (error) throw error;
         if (!data?.ok) throw new Error(data?.message ?? '발명 판정 실패');
         reward.setCredits(data.credits);
@@ -86,7 +88,7 @@ export function AltarPanel({ altar, baseLevel, ready, inBase, owned, inventions,
       const main = Object.entries(catalysts).sort((a, b) => b[1] - a[1])[0]?.[0];
       let naming: { name: string; desc: string; analysis?: string; grade?: ReforgeGrade } = { name: `${name(main ?? 'stone')} ${def.name}`.slice(0, 16), desc: `${def.name}을(를) 다시 벼린 장비.`, grade: rollReforgeGrade(Math.random()) };
       if (remote) {
-        const { data, error } = await supabase.functions.invoke('survival-invent', { body: { action: 'reforge', category, materials: catalysts, baseName: def.name.slice(0, 24), baseDesc: (def.desc ?? '').slice(0, 120), basePower: Math.min(60, gearBasePower(def)) } });
+        const { data, error } = await supabase.functions.invoke('survival-invent', { body: { action: 'reforge', lang, category, materials: catalysts, baseName: def.name.slice(0, 24), baseDesc: (def.desc ?? '').slice(0, 120), basePower: Math.min(60, gearBasePower(def)) } });
         if (error) throw error;
         if (!data?.ok) throw new Error(data?.message ?? '재련 판정 실패');
         reward.setCredits(data.credits);

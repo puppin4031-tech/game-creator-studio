@@ -10,6 +10,7 @@ import {
   getSkillCooldownMs,
   type BaseActionId,
 } from '@/data/modularSkills';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface RightSkillDrawerProps {
   modularSkills?: ModularSkillsSaveState;
@@ -32,6 +33,7 @@ export default function RightSkillDrawer({
   onUseSkill,
   onOpenSettings,
 }: RightSkillDrawerProps) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -73,7 +75,7 @@ export default function RightSkillDrawer({
 
   return (
     <aside
-      aria-label="우측 전투 스킬 서랍"
+      aria-label={t('skillDrawer.aria')}
       className="fixed right-0 bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-[1050] flex items-center font-pixel select-none pointer-events-auto [image-rendering:pixelated]"
     >
       <div className="flex items-center">
@@ -95,11 +97,11 @@ export default function RightSkillDrawer({
                 type="button"
                 onClick={() => onOpenSettings()}
                 className="pixel-btn flex h-11 w-10 flex-col items-center justify-center rounded-xl border-2 border-[#2b1d14] bg-[#4a3f35] text-amber-200 shadow-[inset_0_1px_0_0_#6b5d4f] hover:bg-[#594d42] active:translate-y-[1px]"
-                title="스킬 슬롯 관리 및 기술 할당"
-                aria-label="스킬 설정"
+                title={t('skillDrawer.settingsTitle')}
+                aria-label={t('skillDrawer.settingsTitle')}
               >
                 <Settings className="h-4 w-4 drop-shadow text-amber-200" />
-                <span className="text-[8px] font-black text-amber-300 mt-0.5 leading-none">설정</span>
+                <span className="i18n-micro-label text-[8px] font-black text-amber-300 mt-0.5 leading-none whitespace-nowrap truncate max-w-full px-0.5">{t('skillDrawer.settings')}</span>
               </button>
 
               {/* 3 Active Skill Slots (48x48px) */}
@@ -127,14 +129,14 @@ export default function RightSkillDrawer({
                         type="button"
                         onClick={() => onOpenSettings(index)}
                         className="relative flex h-12 w-12 flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#4a3828] bg-[#201913] text-stone-400 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)] hover:border-amber-500/70 hover:bg-[#2b221a] hover:text-amber-200 active:scale-95 transition-all cursor-pointer"
-                        title={`${index + 1}번 스킬 슬롯: 비어 있음 (터치하여 스킬 장착)`}
+                        title={t('skillDrawer.emptyTitle', { slot: index + 1 })}
                       >
                         {/* Slot index indicator */}
                         <span className="absolute top-1 left-1.5 text-[8px] font-mono font-bold text-stone-500 leading-none">
                           {index + 1}
                         </span>
                         <Plus className="h-5 w-5 opacity-70 drop-shadow" />
-                        <span className="text-[7px] text-stone-500 font-bold leading-none mt-0.5">비어있음</span>
+                        <span className="i18n-micro-label text-[7px] text-stone-500 font-bold leading-none mt-0.5 whitespace-nowrap truncate max-w-full px-0.5">{t('skillDrawer.empty')}</span>
                       </button>
                     );
                   }
@@ -205,14 +207,14 @@ export default function RightSkillDrawer({
           type="button"
           onClick={toggleOpen}
           aria-expanded={isOpen}
-          aria-label={isOpen ? '스킬 서랍 접기' : '스킬 서랍 열기'}
+          aria-label={isOpen ? t('skillDrawer.collapse') : t('skillDrawer.expand')}
           className={`flex h-14 w-6 items-center justify-center rounded-l-xl border-y-3 border-l-3 border-[#2b1d14] bg-[#8b5a2b] text-amber-100 shadow-[-3px_2px_6px_rgba(0,0,0,0.5)] hover:bg-[#9d6832] active:translate-x-[1px] transition-colors cursor-pointer ${
             !isOpen ? 'animate-pulse' : ''
           }`}
           style={{
             boxShadow: 'inset 0 2px 0 0 #b3773b, inset 0 -2px 0 0 #5c3a1e, -3px 2px 6px rgba(0,0,0,0.5)',
           }}
-          title={isOpen ? '스킬 서랍 접기' : '스킬 서랍 열기'}
+          title={isOpen ? t('skillDrawer.collapse') : t('skillDrawer.expand')}
         >
           <span className="text-xs font-black leading-none drop-shadow">
             {isOpen ? '▶' : '◀'}

@@ -12,6 +12,8 @@ import { getSettings, setBgmPlaying } from "@/lib/survival/gameSettings";
 import titleArt from "@/assets/colonion-opening.webp.asset.json";
 import { enterGuestSession } from '@/lib/guestEntry';
 import { lovable } from "@/integrations/lovable/index";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { LANGUAGE_OPTIONS } from "@/i18n/types";
 
 function AnimatedSection({
   children,
@@ -71,6 +73,7 @@ const audiences = [
 export default function LandingPage() {
   const navigate = useNavigate();
   const { user, isLoading, signIn, signOut } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const [params, setParams] = useSearchParams();
   const [showSetup, setShowSetup] = useState(false);
   const [entering, setEntering] = useState(false);
@@ -87,7 +90,7 @@ export default function LandingPage() {
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput.trim() || !passwordInput) {
-      setLoginError('이메일과 비밀번호를 모두 입력해 주세요.');
+      setLoginError(t('home.errEmptyCredentials'));
       return;
     }
     setLoginError(null);
@@ -96,14 +99,14 @@ export default function LandingPage() {
       const res = await signIn(emailInput.trim(), passwordInput);
       if (res.error) {
         setLoginError(res.error);
-        toast.error('로그인 실패: ' + res.error);
+        toast.error(t('home.errLoginFailed', { error: res.error }));
       } else {
-        toast.success('로그인에 성공했습니다.');
+        toast.success(t('home.toastLoginSuccess'));
         if (getSettings().bgm) setBgmPlaying(true);
         navigate('/world');
       }
     } catch (err: any) {
-      setLoginError(err?.message || '로그인 중 오류가 발생했습니다.');
+      setLoginError(err?.message || t('home.errLoginGeneric'));
     } finally {
       setIsLoggingIn(false);
     }
@@ -180,7 +183,7 @@ export default function LandingPage() {
       await enterGuestSession();
       navigate('/world');
     }
-    catch { toast.error('비회원 입장이 지연돼요. 잠시 후 다시 시도해 주세요.'); }
+    catch { toast.error(t('home.toastGuestDelayed')); }
     finally { setEntering(false); }
   };
 
@@ -188,12 +191,12 @@ export default function LandingPage() {
     try {
       const back = `${window.location.origin}/login?returnTo=${encodeURIComponent('/world')}`;
       const r = await lovable.auth.signInWithOAuth('google', { redirect_uri: back });
-      if (r.error) toast.error('Google 로그인에 실패했어요. 다시 시도해 주세요.');
-    } catch { toast.error('Google 로그인에 실패했어요. 연결을 확인해 주세요.'); }
+      if (r.error) toast.error(t('home.toastGoogleFailed'));
+    } catch { toast.error(t('home.toastGoogleFailed')); }
   };
 
   const enterWorld = (name: string) => {
-    if (name) toast.success(`${name} 족장님, 구석기 시대에 오신 것을 환영합니다`);
+    if (name) toast.success(t('home.welcomeChief', { name }));
     if (!user) {
       // Guest trial: real-GPS play with a device-only save.
       toast.info("체험판으로 시작해요. 로그인하면 진행 상황이 다른 기기에도 저장돼요.", {
@@ -240,12 +243,12 @@ export default function LandingPage() {
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-colonion-night to-transparent" />
         </div>
         <motion.div
-          className="relative z-10 mx-auto w-full max-w-md px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center"
+          className="relative z-10 mx-auto w-full max-w-md px-4 pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))] text-center"
           initial={{ y: 40, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.6, duration: 0.6 }}
         >
-          <p className="mb-4 text-sm text-colonion-parchment">GPS기반 문명개척 무료게임</p>
+          <p className="mb-4 text-sm text-colonion-parchment">{t('home.subtitle')}</p>
           {user && !user.is_anonymous ? (
             <div className="space-y-2">
               <Button
@@ -253,22 +256,22 @@ export default function LandingPage() {
                 disabled={isLoading}
                 className="flex h-14 w-full items-center justify-center gap-2 rounded border-2 border-colonion-wood-edge bg-gradient-to-b from-primary to-colonion-ember text-base font-bold text-colonion-night shadow-lg active:translate-y-0.5"
               >
-                문명 개척 시작하기 <Play className="!h-5 !w-5 fill-current" />
+                <span className="truncate">{t('home.startAdventure')}</span> <Play className="!h-5 !w-5 shrink-0 fill-current" />
               </Button>
               <button
                 type="button"
                 onClick={async () => {
                   await signOut();
-                  toast.info('로그아웃되었습니다.');
+                  toast.info(t('home.toastLoggedOut'));
                 }}
                 className="text-xs text-amber-200/80 hover:text-amber-100 underline tracking-wide py-1"
               >
-                다른 계정으로 로그인 / 로그아웃
+                {t('home.switchAccount')}
               </button>
             </div>
           ) : (
             <div className="pixel-panel space-y-2.5 p-3.5 border-2 border-colonion-wood-edge !bg-[#1a110b]/95 text-stone-100 font-pixel shadow-xl">
-              <p className="text-xs !text-amber-300 font-bold tracking-wide">로그인 · 회원가입</p>
+              <p className="text-xs !text-amber-300 font-bold tracking-wide">{t('home.authHeader')}</p>
 
               {/* 1. Google OAuth */}
               <Button
@@ -283,7 +286,7 @@ export default function LandingPage() {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
                 </svg>
-                <span>구글 이메일로 로그인</span>
+                <span className="truncate">{t('home.googleLogin')}</span>
               </Button>
 
               {/* 2. Existing Email/Password (Collapsible Form) */}
@@ -295,12 +298,12 @@ export default function LandingPage() {
                   disabled={isLoading || entering || isLoggingIn}
                   className="h-11 w-full rounded border-2 border-colonion-wood-edge bg-stone-900/90 hover:bg-stone-800 text-stone-200 font-bold flex items-center justify-between px-3 text-xs"
                 >
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 min-w-0">
                     <span>✉️</span>
-                    <span>기존 이메일 로그인</span>
+                    <span className="truncate">{t('home.emailLogin')}</span>
                   </span>
-                  <span className="text-[10px] text-stone-400">
-                    {showEmailLogin ? '▲ 접기' : '▼ 펼치기'}
+                  <span className="text-[10px] text-stone-400 shrink-0 whitespace-nowrap">
+                    {showEmailLogin ? t('home.collapse') : t('home.expand')}
                   </span>
                 </Button>
 
@@ -310,7 +313,7 @@ export default function LandingPage() {
                       type="email"
                       value={emailInput}
                       onChange={e => { setEmailInput(e.target.value); setLoginError(null); }}
-                      placeholder="이메일 주소"
+                      placeholder={t('home.emailPlaceholder')}
                       disabled={isLoggingIn}
                       className="w-full px-3 py-2 text-xs rounded border border-stone-700 bg-stone-900 text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-500 font-mono"
                     />
@@ -318,7 +321,7 @@ export default function LandingPage() {
                       type="password"
                       value={passwordInput}
                       onChange={e => { setPasswordInput(e.target.value); setLoginError(null); }}
-                      placeholder="비밀번호"
+                      placeholder={t('home.passwordPlaceholder')}
                       disabled={isLoggingIn}
                       className="w-full px-3 py-2 text-xs rounded border border-stone-700 bg-stone-900 text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-500"
                     />
@@ -335,13 +338,13 @@ export default function LandingPage() {
                         disabled={isLoggingIn}
                         className="flex-1 h-9 rounded bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs"
                       >
-                        {isLoggingIn ? '로그인 중...' : '로그인'}
+                        {isLoggingIn ? t('home.loggingIn') : t('home.loginBtn')}
                       </Button>
                       <Link
                         to="/login?returnTo=%2Fworld"
-                        className="text-[10px] text-amber-300 hover:underline px-1 py-1"
+                        className="text-[10px] text-amber-300 hover:underline px-1 py-1 whitespace-nowrap"
                       >
-                        회원가입
+                        {t('home.signupLink')}
                       </Link>
                     </div>
                   </form>
@@ -356,11 +359,37 @@ export default function LandingPage() {
                 variant="secondary"
                 className="h-11 w-full rounded border-2 border-colonion-wood-edge bg-amber-800/90 hover:bg-amber-700 text-amber-100 font-bold text-xs"
               >
-                {entering ? '입장 중…' : '🎮 비회원 로그인 (체험 모드)'}
+                <span className="truncate">{entering ? t('home.entering') : t('home.guestLogin')}</span>
               </Button>
             </div>
           )}
         </motion.div>
+
+        {/* Carved-Wood & Stone Bottom-Right Language Bar (KR | EN | CN | JP) */}
+        <div
+          role="group"
+          aria-label={t('lang.title')}
+          className="absolute bottom-4 right-4 z-20 flex items-center gap-0.5 rounded-lg border-2 border-[#2b1d14] bg-[#8b5a2b]/95 p-1 shadow-[3px_3px_0_0_#1a110b] font-pixel [image-rendering:pixelated]"
+        >
+          {LANGUAGE_OPTIONS.map((opt) => {
+            const active = lang === opt.code;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setLang(opt.code)}
+                className={`min-h-7 rounded px-2 py-1 text-[10px] font-black leading-none tracking-tight transition-colors whitespace-nowrap ${
+                  active
+                    ? 'border border-[#2b1d14] bg-amber-400 text-[#2b1d14] shadow-inner'
+                    : 'text-amber-100/85 hover:bg-[#6f441f] hover:text-white'
+                }`}
+              >
+                {opt.shortLabel}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* Features Section */}
