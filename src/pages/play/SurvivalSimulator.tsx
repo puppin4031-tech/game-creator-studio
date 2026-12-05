@@ -2178,14 +2178,18 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                                 <motion.div
                                   key={x.uid}
                                   className="pointer-events-none absolute bottom-0"
-                                  style={{
-                                    left: isFacingLeft ? 38 + i * 26 : -38 - i * 26,
-                                    transform: isFacingLeft ? 'scaleX(-1)' : undefined
-                                  }}
-                                  animate={action === 'walk' ? { y: [0, -3, 0] } : undefined}
-                                  transition={{ repeat: Infinity, duration: 0.35, ease: 'easeInOut' }}
+                                  style={{ left: isFacingLeft ? 38 + i * 26 : -38 - i * 26 }}
+                                  animate={action === 'attack'
+                                    ? { x: [0, (isFacingLeft ? -1 : 1) * (76 + i * 26), 0], y: [0, -6, 0] }
+                                    : action === 'walk' ? { x: 0, y: [0, -3, 0] } : { x: 0, y: 0 }}
+                                  transition={action === 'attack'
+                                    ? { duration: 0.4, delay: i * 0.08, times: [0, 0.4, 1], ease: 'easeOut' }
+                                    : { repeat: action === 'walk' ? Infinity : 0, duration: 0.35, ease: 'easeInOut' }}
                                 >
-                                  <PetSprite speciesId={x.speciesId} name={x.name} height={32} />
+                                  {/* Presentation-only headbutt dash; combat numbers are unchanged */}
+                                  <div style={{ transform: isFacingLeft ? 'scaleX(-1)' : undefined }}>
+                                    <PetSprite speciesId={x.speciesId} name={x.name} height={32} attacking={action === 'attack'} />
+                                  </div>
                                 </motion.div>
                               ));
                             })()}
