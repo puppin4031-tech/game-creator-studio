@@ -38,6 +38,14 @@ describe('Indoor expeditions and outdoor pocket rules', () => {
     expect('walkSteps' in second.crew).toBe(false);
   });
   test('pocket loot never overfills the bag', () => { const result = splitByCapacity([{ itemId: 'flint', count: 20 }], 1); expect(stackWeight(result.fit)).toBeLessThanOrEqual(1); expect(result.overflow.length).toBeGreaterThan(0); });
+  test('a manually steered crew that is returning still walks home and finishes', () => {
+    const crew = startObservedExpedition(home, offsetM(home, 180, 0), 1000, 'hunt');
+    if (!crew) throw new Error('missing crew');
+    let c = { ...crew, manual: true, phase: 'returning' as const, waypoints: [], pos: offsetM(home, 40, 0) };
+    let finished = false;
+    for (let t = 2000; t < 2000 + 600_000 && !finished; t += 1000) { const r = advanceExpedition({ ...c, lastAt: t - 1000 }, [], t, false, false); c = r.crew as typeof c; finished = r.finished; }
+    expect(finished).toBe(true);
+  });
   test('danger triggers return instead of player damage', () => {
     const crew = startObservedExpedition(home, offsetM(home, 180, 0), 1000, 'hunt');
     if (!crew) throw new Error('missing crew');

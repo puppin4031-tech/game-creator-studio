@@ -852,14 +852,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   // Cloud sync: on login, restore the newer save (cloud vs this device); then keep uploading changes.
   const cloudReadyRef = useRef(false);
+  const [cloudReady, setCloudReady] = useState(false);
   const skipNextUploadRef = useRef(false);
   useEffect(() => {
-    if (!userId) { cloudReadyRef.current = false; return; }
+    if (!userId) { cloudReadyRef.current = false; setCloudReady(false); return; }
     let cancelled = false;
     (async () => {
       const { data, error } = await supabase.from('survival_saves').select('payload').eq('user_id', userId).maybeSingle();
       if (cancelled) return;
-      if (error) { console.error('[survival] cloud load failed', error); cloudReadyRef.current = true; return; }
+      if (error) { console.error('[survival] cloud load failed', error); cloudReadyRef.current = true; setCloudReady(true); return; }
       const remote = data?.payload as Partial<WorldSave> | undefined;
       const local = ref.current;
 
@@ -885,6 +886,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         if (upErr) console.error('[survival] cloud save failed', upErr);
       }
       cloudReadyRef.current = true;
+      setCloudReady(true);
     })();
     return () => { cancelled = true; };
   }, [userId, setS]);
@@ -916,6 +918,19 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }, 12_000);
     return () => clearTimeout(t);
   }, [s, userId, syncToCloud]);
+
+  // Push important state changes (expedition end, skill upgrades) to the cloud right away
+  // so a quick exit/reload never restores a stale expedition or skill level.
+  const importantKey = `${!!s.observedExpedition}|${JSON.stringify(s.skillLevels ?? {})}|${JSON.stringify(s.modularSkills ?? null)}`;
+  const importantKeyRef = useRef(importantKey);
+  useEffect(() => {
+    if (importantKeyRef.current === importantKey) return;
+    importantKeyRef.current = importantKey;
+    flushSave();
+    if (!userId || !cloudReadyRef.current) return;
+    const t = setTimeout(() => syncToCloud(true), 300);
+    return () => clearTimeout(t);
+  }, [importantKey, userId, syncToCloud, flushSave]);
 
   // During active 1s expeditions (which reset debounce), checkpoint to cloud at most every 30s if changed.
   useEffect(() => {
@@ -4656,7 +4671,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     return chosen;
   }, [saveKey, userId, setS, flushSave]);
 
-  return { buildMysteriousAltar, craftMysteriousTech, crankElectric, toggleElectricGadget, toggleMusket, altarEngineeringRequired: ALTAR_MACHINERY_REQUIRED, hatchDiscountPct: 100 * (1 - (1 - Math.min(80, (codexProgress.hatchDiscountPct ?? 0) + (s.classSkills?.includes('straw_sandals') ? 20 : 0)) / 100) / eraBenefits(s).petGrowthMult), developArtifact, constructEraBuilding, eraBenefits: eraBenefits(s), acceptShamanJourney, claimShamanJourney, codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
+  return { cloudReady: !userId || cloudReady, buildMysteriousAltar, craftMysteriousTech, crankElectric, toggleElectricGadget, toggleMusket, altarEngineeringRequired: ALTAR_MACHINERY_REQUIRED, hatchDiscountPct: 100 * (1 - (1 - Math.min(80, (codexProgress.hatchDiscountPct ?? 0) + (s.classSkills?.includes('straw_sandals') ? 20 : 0)) / 100) / eraBenefits(s).petGrowthMult), developArtifact, constructEraBuilding, eraBenefits: eraBenefits(s), acceptShamanJourney, claimShamanJourney, codex: s.codex ?? defaultCodexState(), codexProgress, recordCodexResource, recordCodexPet, recordCodexBoss, recordCodexAiInvention, markCodexSeen, reloadSaveFromBestSource, claimOfflineRewards, shamanClass: (s.shamanClass ?? s.village?.shamanClass ?? 'NONE') as ShamanClassId, classResource: s.classResource ?? s.village?.classResource ?? 100, classSkills: s.classSkills ?? [], learnClassSkill, maxSpeedKmh: getPlayerSpeedLimitKmh(s.classSkills, s.affinityState?.totals?.engineering), affinityState: s.affinityState ?? defaultAffinityState(), gainEnergy, triggerClassUltimate, researchCivilizationTech, civilizationEraInfo: getCivilizationEraBadge(s.civilizationTechs ?? ['tech_fire_gathering'], s.level), performShamanRitual, evolveShaman, evolvePetToSkullDragon, placeCustomVillageTile, craftCustomGear, craftAmmoBundle, harvestVillageBubble, harvestAllVillageBubbles, startSmokeBatch, instantSmoke, claimSmokeBatch, discardSpoiledFood, cookTavernRecipe, cookShamanDish, claimShamanCooking, freshnessPct: freshnessInfo.freshnessPct, acceptShamanQuest, acceptLanguageQuest, claimLanguageQuest, expeditionLevelInfo, researchVillageBlueprint, trainShamanSkill, forgeSignatureWeapon, enhanceArmoryWeapon, placeVillageTile, moveVillageTile, removeVillageTile, crewAct, healCrew, crewNearby, setCrewManual, steerCrew, commandCrew, hireMerc, dismissTribe, selectTribeClass, toggleEscort, trainTribe, treatTribe, meetShaman, updateTutorialState, grantTutorialBranches, pickTutorialBranch, recruitAmbacho, ambachoDailyDone: false, offlineReportClaimedToday: s.lastOfflineReportDate === getTodayKey(), pickEgg, hatchEgg, permadeathPet, updatePetHp, consumeDinoMeat, settleDinoExpedition, ensureStarterCamp, dispatchObserved, toggleExpeditionAuto, expeditionAutoRemainingSec: Math.max(0, DAILY_EXPEDITION_AUTO_LIMIT_SEC - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoSecToday ?? 0) : 0)), expeditionAutoLimitSec: DAILY_EXPEDITION_AUTO_LIMIT_SEC, expeditionAutoRemainingRuns: Math.max(0, DAILY_EXPEDITION_AUTO_RUNS_LIMIT - (s.expeditionAutoDay === getTodayKey() ? (s.expeditionAutoRunsToday ?? 0) : 0)), expeditionAutoLimitRuns: DAILY_EXPEDITION_AUTO_RUNS_LIMIT, petAutoHuntUsed: s.petAutoHuntDay === getTodayKey() ? (s.petAutoHuntCount ?? 0) : 0, petAutoHuntLimit: PET_DAILY_AUTO_HUNT_LIMIT, rallyExpedition, recallExpedition, pocketMode, togglePocket: () => setPocketMode(p => !p), outdoorMoving: enabled && Date.now() < movingUntil, craftInvention, upgradeGear, reforgeGear, equip, dropGear, storeGear, retrieveGear, loadout, updateInventionCredits, awakenShrine, shrineRite, shrineBless, upgradeSkill, buildAltar, invent, setSanctuaries, inSanctuary, useSkill, skillEffect, construct, tame, recruit, collectWork, withdraw, storeOne, storePacked, adjustStorage, setPlayerLevel, addStorageItems, addGearItems, grantPresetPackage, clearStorage,
     modularSkills: s.modularSkills ?? defaultModularSkillsState(),
     fuseModularSkill,
     useModularSkill,

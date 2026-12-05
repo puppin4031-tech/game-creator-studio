@@ -171,7 +171,7 @@ export function advanceExpedition(previous: ObservedExpedition, nearby: WorldEnt
     }
   }
   const activeReachM = crew.target?.kind === 'creature' && cls ? Math.max(EXPEDITION_RADIUS_M, cls.attackRangeM) : EXPEDITION_RADIUS_M;
-  if (crew.manual && (!crew.target || distanceM(crew.pos, crew.target) > activeReachM)) {
+  if (crew.manual && !(crew.phase === 'returning' && !crew.target) && (!crew.target || distanceM(crew.pos, crew.target) > activeReachM)) {
     if (crew.target) {
       const before = crew.pos;
       crew.pos = marchToward(crew.pos, crew.target, elapsed, speedMult);

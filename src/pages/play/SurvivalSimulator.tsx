@@ -42,7 +42,7 @@ import { MAX_SKILL_LEVEL, skillLevel, skillUpgradeCost } from '@/lib/survival/sk
 import { type SpriteAction } from '@/hooks/useSpriteAnimations';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Backpack, Flame, Lightbulb, LocateFixed, X, Lock, ListChecks, Compass, ChevronUp, ChevronDown, HelpCircle, Search, Settings, Egg, Star, MapPin, Navigation, Radar, Map as MapIcon, FileText, BookOpen, Zap, Shield, Home, Radio, RefreshCw, Sparkles } from 'lucide-react';
+import { Backpack, Flame, Lightbulb, LocateFixed, X, Lock, ListChecks, Compass, ChevronUp, ChevronDown, HelpCircle, Search, Settings, Egg, Star, MapPin, Navigation, Radar, Map as MapIcon, FileText, BookOpen, Zap, Shield, Home, Radio, RefreshCw, Sparkles, Loader2 } from 'lucide-react';
 import { UiGuideOverlay } from '@/components/survival/UiGuideOverlay';
 import { bearingDeg, useSurvivalFavorites } from '@/hooks/useSurvivalFavorites';
 import { useDeviceHeading } from '@/hooks/useDeviceHeading';
@@ -333,6 +333,10 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const gps = useSurvivalGps(realGps, g.moveTo, g.state.base ?? g.state.pos ?? START, g.maxSpeedKmh);
   useEffect(() => setGpsReady(gps.ready || gps.isIndoor), [gps.ready, gps.isIndoor]);
   useEffect(() => { preloadCoreSprites(); }, []);
+  // Entry loading gate: wait for the first GPS fix and the account save before showing the world.
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setLoadingTimedOut(true), 15_000); return () => window.clearTimeout(t); }, []);
+  const entryLoading = realGps && !loadingTimedOut && (authLoading || !gpsReady || !g.cloudReady);
   const { state: s } = g;
 
   // Check whether tutorial is completed:
@@ -1322,11 +1326,19 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const [mobFacings, setMobFacings] = useState<Record<string, 'left' | 'right'>>({});
   const mobRoamRef = useRef<Record<string, { target: LatLng; waitUntil: number; angle: number }>>({});
   const lastBeastStrike = useRef(0);
+  const lastStrikePosRef = useRef<LatLng | null>(null);
+  const strikeGraceUntilRef = useRef(0);
+  const viewRef = useRef(view); viewRef.current = view;
+  const entryLoadingRef = useRef(entryLoading); entryLoadingRef.current = entryLoading;
   useEffect(() => {
     const id = window.setInterval(() => {
       if (document.hidden) return;
       const w = gRef.current; const p = w.state; const t = Date.now();
       if (realGps && !gpsReadyRef.current) return;
+      // A sudden GPS jump (base <-> real location confusion) pauses beast strikes briefly.
+      if (lastStrikePosRef.current && distanceM(lastStrikePosRef.current, p.pos) > 25) strikeGraceUntilRef.current = t + 8000;
+      lastStrikePosRef.current = p.pos;
+      const strikesPaused = viewRef.current !== 'user' || t < strikeGraceUntilRef.current || entryLoadingRef.current;
       const curPosMap = mobPositionsRef.current;
       const nextPosMap: Record<string, LatLng> = {};
       const nextFacings: Record<string, 'left' | 'right'> = {};
@@ -1429,7 +1441,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       const near = hostile
         .map(e => ({ e, d: distanceM(p.pos, nextPosMap[e.id] ?? e) }))
         .sort((a, b) => a.d - b.d)[0];
-      if (!near || near.d > Math.max(w.reach, 12) || t - lastBeastStrike.current < BEAST_STRIKE_INTERVAL_MS) return;
+      if (strikesPaused || !near || near.d > Math.max(w.reach, 12) || t - lastBeastStrike.current < BEAST_STRIKE_INTERVAL_MS) return;
       lastBeastStrike.current = t;
       setBeastStrike({ id: near.e.id, at: t });
       if (!document.hidden) playSample('beastAttack');
@@ -1598,6 +1610,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
 
   return (
     <ErrorBoundary fallbackTitle="선사시대 월드 시뮬레이터 (오류 방어)">
+      {entryLoading && (
+        <div role="status" aria-live="polite" className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-3 bg-background/95 px-6 text-center" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
+          <p className="text-base font-bold text-foreground">세계에 접속하는 중…</p>
+          <p className="text-sm text-muted-foreground">{!gpsReady ? '현재 위치(GPS)를 찾고 있어요' : '계정 진행도를 불러오고 있어요'}</p>
+          {!gpsReady && <Button type="button" variant="outline" className="h-11" onClick={() => gps.switchToIndoor()}>실내 모드로 시작</Button>}
+        </div>
+      )}
       <ContextThemeWrapper
       mode={contextMode}
       onSelectMode={handleSelectContextMode}
