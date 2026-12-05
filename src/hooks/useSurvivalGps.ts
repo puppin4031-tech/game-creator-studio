@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { acceptGpsFix, smoothGpsFix, shouldReanchor, GPS_JUMP_LOCK_MS, GPS_STALE_MS, GPS_MAX_SPEED_MPS, type GpsFix } from '@/lib/survival/gps';
 import type { LatLng } from '@/lib/survival/types';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 export interface SurvivalGpsReturn {
   fix: GpsFix | null;
@@ -18,6 +19,9 @@ export function useSurvivalGps(
   fallbackPos?: LatLng | null,
   maxSpeedKmh?: number
 ): SurvivalGpsReturn {
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [fix, setFix] = useState<GpsFix | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isIndoor, setIsIndoor] = useState(false);
@@ -47,7 +51,7 @@ export function useSurvivalGps(
 
   const retry = useCallback(() => {
     setAttempt(x => x + 1);
-    toast.info('GPS 위치 신호를 다시 요청합니다...');
+    toast.info(tRef.current('gps.retryToast'));
   }, []);
 
   useEffect(() => {
@@ -137,7 +141,7 @@ export function useSurvivalGps(
         setError(null);
 
         if (wasIndoorRef.current) {
-          toast.success(`GPS 신호 연결됨 (오차 ±${Math.round(filtered.fix.accuracy)}m)`);
+          toast.success(tRef.current('gps.connected', { meters: Math.round(filtered.fix.accuracy) }));
           wasIndoorRef.current = false;
         }
         setIsIndoor(false);
@@ -164,13 +168,13 @@ export function useSurvivalGps(
 
   const locked = now < lockedUntil;
   const ready = enabled && !!fix && !error && !locked && now - fix.timestamp <= GPS_STALE_MS;
-  const lockMessage = locked ? `급격한 이동 감지 · ${Math.ceil((lockedUntil - now) / 1000)}초 후 활동할 수 있습니다.` : null;
+  const lockMessage = locked ? t('gps.speedLock', { sec: Math.ceil((lockedUntil - now) / 1000) }) : null;
 
   return {
     fix,
     ready,
     isIndoor,
-    error: error ?? lockMessage ?? (fix && !ready && enabled && !isIndoor ? 'GPS 신호가 오래되었습니다. 위치를 다시 확인합니다.' : null),
+    error: error ?? lockMessage ?? (fix && !ready && enabled && !isIndoor ? t('gps.stale') : null),
     retry,
     switchToIndoor,
   };

@@ -25,6 +25,7 @@ import { CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit, rollLoot } from '@/lib
 import { RECIPES, type Recipe } from '@/lib/survival/recipes';
 import { BASE_LEVELS, CAMP_COST } from '@/lib/survival/bases';
 import { getSafeZoneCircles, isInsideSafeZone } from '@/utils/safeZone';
+import { useLanguage } from '@/i18n/LanguageContext';
 import { SURVIVAL_CONFIG as C } from '@/lib/survival/config';
 import { visionBonus, reachRadius, eggReachRadius, pocketBonusKg } from '@/lib/survival/utilitySkills';
 import {
@@ -601,6 +602,11 @@ const maxHpOf = (p: {
   (p.permanentStats?.maxHpBonus ?? 0);
 
 export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; saveKey?: string; cloudSync?: boolean; indoor?: boolean } = {}) {
+  const { t, tItem, tFac } = useLanguage();
+  const tRef = useRef(t); tRef.current = t;
+  const tItemRef = useRef(tItem); tItemRef.current = tItem;
+  const tFacRef = useRef(tFac); tFacRef.current = tFac;
+  const fmtL = (st: Stack[]) => st.map((x) => `${tItemRef.current(x.itemId, ITEMS[x.itemId]?.name ?? x.itemId)} ×${x.count}`).join(', ');
   const enabled = options.enabled ?? true;
   const saveKey = options.saveKey ?? SAVE_KEY;
   const { user } = useAuth();
@@ -881,7 +887,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       if (remote && useRemote) {
         skipNextUploadRef.current = true;
         setS(migrateSaveData(remote, local.pos));
-        toast.success('클라우드에 저장된 생존 진행도를 복원했습니다.');
+        toast.success(tRef.current('toast.cloudRestored'));
       } else if (!localFresh) {
         // Only upload to cloud if local is NOT a blank/empty save (prevents accidental wiping on blank browser)
         const { error: upErr } = await supabase.from('survival_saves').upsert({ user_id: userId, payload: local as unknown as Json, updated_at: new Date().toISOString() });
@@ -1007,7 +1013,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const progress = addExperience(p, amount);
     let nextState: WorldSave = { ...p, ...progress };
     if (progress.level > p.level) {
-      toast.success(`레벨 ${progress.level} 달성!`, { description: `배낭 용량 ${C.baseCarryKg + (progress.level - 1) * C.carryPerLevelKg}kg` });
+      toast.success(tRef.current('toast.levelUp', { lv: progress.level }), {
+        description: tRef.current('toast.carryCapacity', { kg: C.baseCarryKg + (progress.level - 1) * C.carryPerLevelKg }),
+      });
       if (progress.level >= 5 && p.level < 5 && !p.languageLearned) {
         nextState = { ...nextState, languageQuestAccepted: true };
         toast.info('🧙 떠돌이 주술사의 부름!', {
@@ -1083,7 +1091,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const deposit: Stack[] = [];
     const storedShell = s.storage.find((x) => x.itemId === 'shell');
     if (!deposit.length && !storedShell) return;
-    if (deposit.length) toast.success(`거점 귀환! ${fmt(deposit)} 창고에 보관`);
+    if (deposit.length) toast.success(tRef.current('toast.baseDeposit', { items: fmtL(deposit) }));
     setS((p) => {
       const dep: Stack[] = [];
       const shells = [...p.backpack, ...p.storage].filter((x) => x.itemId === 'shell').reduce((n, x) => n + x.count, 0);
@@ -1302,13 +1310,13 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   };
   const hireMerc = useCallback((classId?: TribeClassId) => {
     const p = ref.current; const now = Date.now();
-    if (!p.base) { toast.warning('거점이 있어야 부족민을 영입할 수 있어요'); return false; }
+    if (!p.base) { toast.warning(tRef.current('toast.needBaseForTribe')); return false; }
     const count = p.tribe?.count ?? 0;
     const maxTribe = 10 + eraBenefits(p).tribeBonus;
     const cost = count < maxTribe ? tribeHireCost(Math.min(count, 9)) : null;
     if (!cost) { toast.info(`부족민이 가득 찼어요 (${maxTribe}/${maxTribe})`); return false; }
     const paid = payCost(p, cost);
-    if (!paid) { toast.warning(`재료가 부족해요: ${fmt(cost)}`); return false; }
+    if (!paid) { toast.warning(tRef.current('toast.notEnoughMats', { cost: fmtL(cost) })); return false; }
     const chosenClass = classId ?? 'tank';
     const cls = getTribeClass(chosenClass);
     const m = p.mercenary && mercActive(p.mercenary, now) ? p.mercenary : { ...hireMercenary(now), classId: chosenClass, until: now + 3650 * 86400000 };
@@ -1377,7 +1385,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const cost = tribeTrainCost(t.trainLevel);
     if (!cost) { toast.info('훈련이 최고 단계예요'); return false; }
     const paid = payCost(p, cost);
-    if (!paid) { toast.warning(`재료가 부족해요: ${fmt(cost)}`); return false; }
+    if (!paid) { toast.warning(tRef.current('toast.notEnoughMats', { cost: fmtL(cost) })); return false; }
     setS({ ...p, ...paid, tribe: { ...t, trainLevel: t.trainLevel + 1 } });
     toast.success(`부족민 훈련 ${t.trainLevel + 1}단계 완료!`);
     return true;
@@ -1699,9 +1707,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   /** Use a landmark within the interaction radius. Returns the shaman's words, if any. */
   const visitLandmark = useCallback((l: Landmark): string | null => {
     const p = ref.current;
-    if (!enabledRef.current) { toast.warning('정확한 GPS 신호를 기다려 주세요.'); return null; }
+    if (!enabledRef.current) { toast.warning(tRef.current('toast.waitGps')); return null; }
     const r = reachRadius(p.techs, p.techLevels) + getPlayerReachBonusM(p.classSkills);
-    if (distanceM(p.pos, l) > r) { toast.warning(`${r}m 안으로 다가가세요`); return null; }
+    if (distanceM(p.pos, l) > r) { toast.warning(tRef.current('toast.moveCloserM', { m: r })); return null; }
     const now = Date.now();
     const check = canClaimLandmark(p.landmarkClaims, l.id, now);
     const info = LANDMARK_INFO[l.kind];
@@ -1722,7 +1730,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       return rumor ? `${tip}\n\n풍문: ${rumor}` : tip;
     }
     const got = landmarkReward(l.kind, Math.random());
-    if (stackWeight(got) > capacity - stackWeight(p.backpack)) { toast.warning('배낭이 너무 무겁습니다'); return null; }
+    if (stackWeight(got) > capacity - stackWeight(p.backpack)) { toast.warning(tRef.current('toast.bagTooHeavy')); return null; }
     setS({ ...next, backpack: addStacks(p.backpack, got) });
     toast.success(`${info.name}: ${fmt(got)}`);
     return null;
@@ -1731,9 +1739,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   /** Shared GPS/range gate for sanctuary actions. */
   const shrineGate = (sh: Shrine): WorldSave | null => {
     const p = ref.current;
-    if (!enabledRef.current) { toast.warning('정확한 GPS 신호를 기다려 주세요.'); return null; }
+    if (!enabledRef.current) { toast.warning(tRef.current('toast.waitGps')); return null; }
     const r = reachRadius(p.techs, p.techLevels) + getPlayerReachBonusM(p.classSkills);
-    if (distanceM(p.pos, sh) > r) { toast.warning(`${r}m 안으로 다가가세요`); return null; }
+    if (distanceM(p.pos, sh) > r) { toast.warning(tRef.current('toast.moveCloserM', { m: r })); return null; }
     return p;
   };
 
@@ -1773,7 +1781,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const check = canBless(st, sh.id, now);
     if (!check.ok) { toast(`제단이 아직 비어 있습니다 · ${Math.ceil((check as { waitMs: number }).waitMs / 3_600_000)}시간 뒤`); return false; }
     const gift = blessingGift(st);
-    if (stackWeight(gift) > capacity - stackWeight(p.backpack)) { toast.warning('배낭이 너무 무겁습니다'); return false; }
+    if (stackWeight(gift) > capacity - stackWeight(p.backpack)) { toast.warning(tRef.current('toast.bagTooHeavy')); return false; }
     const aff = applyEnergyGain(p.affinityState ?? defaultAffinityState(), {
       energy: 'blessing',
       amount: 5,
@@ -1816,7 +1824,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (!offer) return;
     const left = removeStacks(p.backpack, [{ itemId: 'shell', count: offer.price }]);
     if (!left) { toast.error('조개 화폐가 부족합니다'); return; }
-    if (ITEMS[itemId].weight > capacity - stackWeight(p.backpack)) { toast.warning('배낭이 너무 무겁습니다'); return; }
+    if (ITEMS[itemId].weight > capacity - stackWeight(p.backpack)) { toast.warning(tRef.current('toast.bagTooHeavy')); return; }
     setS({ ...p, backpack: addStacks(left, [{ itemId, count: 1 }]) });
     toast.success(`${ITEMS[itemId].name} 구매`);
   }, [capacity]);
@@ -2322,7 +2330,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const left = paid.storage;
     const now = Date.now();
     setS({ ...p, storage: left, backpack: paid.backpack, baseUpgrade: { id: String(lv), startedAt: now, readyAt: now + BASE_UPGRADE_MS[lv] } });
-    toast.success(`${BASE_LEVELS[lv].name} 공사를 시작했습니다`);
+    toast.success(tRef.current('toast.upgradeStarted', { name: tFacRef.current(`baseUp.lv${lv}.name` as Parameters<typeof tFac>[0]) || BASE_LEVELS[lv].name }));
   }, []);
   /** Completes a finished base upgrade (no GPS needed: it was paid on site). */
   const claimBaseUpgrade = useCallback(() => {
@@ -2335,7 +2343,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       reason: 'upgrade_base',
     }).next;
     setS({ ...p, baseUpgrade: null, affinityState: aff, base: { ...p.base, level: lv } });
-    toast.success(`${BASE_LEVELS[lv].name}(으)로 발전!`);
+    toast.success(tRef.current('toast.upgradeDone', { name: tFacRef.current(`baseUp.lv${lv}.name` as Parameters<typeof tFac>[0]) || BASE_LEVELS[lv].name }));
   }, [setS]);
 
   const research = useCallback((techId: string) => {
@@ -2816,7 +2824,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
     const cdRemaining = (p.cooldowns?.[skillId] ?? 0) - at;
     if (cdRemaining > 0) {
-      toast.warning(`재사용 대기시간: ${(cdRemaining / 1000).toFixed(1)}초 남음`);
+      toast.warning(tRef.current('toast.skillCooldown', { sec: (cdRemaining / 1000).toFixed(1) }));
       return false;
     }
 

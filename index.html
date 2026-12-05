@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>콜로니온 | GPS기반 문명개척 무료게임</title>
-    <meta name="description" content="콜로니온: 문명의 시작 — 현실 지도를 걸으며 구석기부터 현대문명까지 개척하는 GPS기반 문명개척 무료게임.">
+    <title>COLONION | GPS Prehistoric Civilization Survival</title>
+    <meta name="description" content="COLONION: Dawn of Civilization — Explore the real world via GPS and evolve from the Paleolithic Age to modern civilization.">
     <meta name="author" content="Colonion" />
     <meta name="theme-color" content="#1c1917" />
     <link rel="manifest" href="/manifest.json" />
@@ -19,10 +19,10 @@
     <meta property="og:image" content="https://colonion.lovable.app/__l5e/assets-v1/589edb86-f7a0-4202-b761-6007408c5d53/colonion_share.jpg">
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://colonion.lovable.app/__l5e/assets-v1/589edb86-f7a0-4202-b761-6007408c5d53/colonion_share.jpg">
-    <meta property="og:title" content="콜로니온 | GPS기반 문명개척 무료게임">
-    <meta name="twitter:title" content="콜로니온 | GPS기반 문명개척 무료게임">
-    <meta property="og:description" content="현실 지도를 걸으며 구석기부터 현대문명까지 개척하는 GPS기반 문명개척 무료게임.">
-    <meta name="twitter:description" content="현실 지도를 걸으며 구석기부터 현대문명까지 개척하는 GPS기반 문명개척 무료게임.">
+    <meta property="og:title" content="COLONION | GPS Prehistoric Civilization Survival">
+    <meta name="twitter:title" content="COLONION | GPS Prehistoric Civilization Survival">
+    <meta property="og:description" content="Explore the real world via GPS and build your tribe from the Paleolithic Age to modern civilization.">
+    <meta name="twitter:description" content="Explore the real world via GPS and build your tribe from the Paleolithic Age to modern civilization.">
   </head>
 
   <body style="background-color: #1c1917; margin: 0; padding: 0; overscroll-behavior-y: none;">
@@ -32,10 +32,28 @@
         <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
           <div style="font-size: 36px;">🏕️</div>
           <div style="font-size: 15px; font-weight: 800; color: #f59e0b; letter-spacing: 0.1em;">COLONION</div>
-          <div style="font-size: 11px; color: #a8a29e;">선사시대 문명 세계로 진입하는 중...</div>
+          <div id="splash-subtitle" style="font-size: 11px; color: #a8a29e;">Entering the prehistoric world...</div>
         </div>
       </div>
     </div>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('colonion_lang');
+          var nav = (navigator.language || '').toLowerCase();
+          var lang = saved || (nav.startsWith('ko') ? 'ko' : nav.startsWith('zh') ? 'zh' : nav.startsWith('ja') ? 'ja' : 'en');
+          var msgs = {
+            ko: '선사시대 문명 세계로 진입하는 중...',
+            en: 'Entering the prehistoric world...',
+            zh: '正在进入史前文明世界...',
+            ja: '先史文明の世界へ入場中...'
+          };
+          var el = document.getElementById('splash-subtitle');
+          if (el && msgs[lang]) el.textContent = msgs[lang];
+          document.documentElement.lang = lang;
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

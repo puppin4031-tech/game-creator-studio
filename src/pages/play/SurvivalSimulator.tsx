@@ -1335,6 +1335,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const viewRef = useRef(view); viewRef.current = view;
   const entryLoadingRef = useRef(entryLoading); entryLoadingRef.current = entryLoading;
   const prevInSafeZoneRef = useRef<boolean | null>(null);
+  const trRef = useRef(t); trRef.current = t;
+  const tMobRef = useRef(tMob); tMobRef.current = tMob;
   useEffect(() => {
     const nowInSafe = g.safeZoneStatus.inSafeZone;
     if (prevInSafeZoneRef.current === false && nowInSafe) {
@@ -1488,7 +1490,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       if (!document.hidden) playSample('beastAttack');
       const def = creatureDef(near.e.type);
       w.takeDamage(def.atk, true);
-      toast.error(`💥 ${def.name}이(가) 공격했습니다! (-${def.atk})`, { id: 'beast-strike', duration: 1600 });
+      toast.error(trRef.current('toast.beastAttacked', { name: tMobRef.current(near.e.type, def.name), dmg: def.atk }), { id: 'beast-strike', duration: 1600 });
     }, 550);
     return () => window.clearInterval(id);
   }, [realGps]);
