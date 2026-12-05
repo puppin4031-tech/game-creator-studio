@@ -33,6 +33,7 @@ import {
   type SpriteAction,
   type SpriteAnimation,
 } from '@/hooks/useSpriteAnimations';
+import { WEAPON_ATTACK_ACTIONS } from '@/lib/survival/weaponSprite';
 import {
   normalizeSpriteSheet,
   type NormalizerOptions,
@@ -923,8 +924,9 @@ export default function SpriteAssets() {
   const isGear = GEAR_TARGETS.some(g => g.key === target);
   const isItem = ITEM_TARGETS.some(i => i.key === target);
 
+  const isHunter = target === 'hunter' || target.startsWith('hunter:');
   const actions: SpriteAction[] =
-    target === 'hunter' || target.startsWith('hunter:')
+    isHunter
       ? (CHARACTER_ACTIONS as unknown as SpriteAction[])
       : isTribe
         ? TRIBE_ACTIONS
@@ -939,7 +941,7 @@ export default function SpriteAssets() {
       <div>
         <h1 className="text-2xl font-bold">인게임 스프라이트 스튜디오</h1>
         <p className="text-sm text-muted-foreground">
-          유저 캐릭터의 10가지 액션 모션, 부족민, 공룡 펫, 13종 선사 몹·우두머리 보스는 물론 건물, 채집 노드, 배경 장식물, 무기/도구/아이템까지 모든 오브젝트를 단일 키(`spriteRegistry`)로 관리하고 실시간 DB 저장 상태를 검증합니다.
+          유저 캐릭터의 10가지 기본 액션 + 5종 무기별 공격 스프라이트(단검·도끼·몽둥이·투창·활), 부족민, 공룡 펫, 13종 선사 몹·우두머리 보스는 물론 건물, 채집 노드, 배경 장식물, 무기/도구/아이템까지 모든 오브젝트를 단일 키(`spriteRegistry`)로 관리하고 실시간 DB 저장 상태를 검증합니다.
         </p>
       </div>
 
@@ -1057,6 +1059,31 @@ export default function SpriteAssets() {
           />
         ))}
       </div>
+
+      {/* Weapon-Specific Attack Sprites Section (for hunter & hunter:* tiers) */}
+      {isHunter && (
+        <section className="space-y-3 pt-4 border-t">
+          <div>
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              <span>⚔️</span>
+              <span>무기별 공격 스프라이트 (5종)</span>
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              장착한 무기 종류(단검·도끼·몽둥이/검·투창/창·활/새총/총)에 따라 공격 시 자동으로 재생되는 전용 모션입니다. 미등록 무기는 기본 &lsquo;3. 공격&rsquo; 모션으로 재생됩니다.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {WEAPON_ATTACK_ACTIONS.map(a => (
+              <ActionCard
+                key={`${target}-${a}`}
+                action={a}
+                CHARACTER={target}
+                autoLoadUrl={editUrl}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
