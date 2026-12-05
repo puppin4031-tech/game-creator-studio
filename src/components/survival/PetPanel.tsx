@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Egg, Drumstick, Lock, LockOpen, Merge, Shield, Swords } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Egg, Drumstick, Lock, LockOpen, Merge, Shield, Swords } from 'lucide-react';
 import { ContextualHelpButton } from './ContextualHelpButton';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -25,7 +25,22 @@ export default function PetPanel({ growthMult = 1, pets, defense, ready, now, on
   const { tTut, tFac, tPet } = useLanguage();
   const [pair, setPair] = useState<[string, string] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [eggsCollapsed, setEggsCollapsed] = useState(false);
   const [fusionResult, setFusionResult] = useState<PetFusionResult | null>(null);
+  // Sort eggs fastest-to-hatch first: ready eggs first, then smallest remaining distance (need - walked)
+  const sortedEggs = useMemo(() => {
+    return [...eggs].sort((a, b) => {
+      if (a.ready !== b.ready) return a.ready ? -1 : 1;
+      const remA = Math.max(0, a.need - a.walked);
+      const remB = Math.max(0, b.need - b.walked);
+      if (remA !== remB) return remA - remB;
+      const pctA = a.need > 0 ? a.walked / a.need : 1;
+      const pctB = b.need > 0 ? b.walked / b.need : 1;
+      return pctB - pctA;
+    });
+  }, [eggs]);
+  const readyEggCount = sortedEggs.filter(e => e.ready).length;
+  const fastestEgg = sortedEggs[0] ?? null;
   const autoHuntExhausted = autoHuntUsed >= autoHuntLimit;
   const effect: Record<PetRole, string> = { guard: '거점에 다가오는 맹수 자동 퇴치 · 전리품 창고로', hunt: `${PET_HUNT_MS / 60000}분 후 전리품 귀환 (오늘 자동사냥 ${autoHuntUsed}/${autoHuntLimit}회 · 완료 시 자동 휴식)`, follow: `함께 걸으며 공격 +${PET_FOLLOW_ATK}`, idle: '거점에서 휴식' };
   const first = pets.find(p => p.uid === pair?.[0]), second = pets.find(p => p.uid === pair?.[1]);
@@ -63,16 +78,86 @@ export default function PetPanel({ growthMult = 1, pets, defense, ready, now, on
         />
       </div>
     </div>
-    {eggs.length > 0 && <div className="space-y-2">
-      <b className="flex items-center gap-1 text-sm"><Egg className="!h-4 !w-4" />{tFac('petUi.ownedEggs', { count: eggs.length })}</b>
-      {eggs.map(e => <div key={e.id} className="pixel-frame flex items-center gap-2 bg-card p-2 text-xs">
-        <img src={eggArt(e.id)} alt="egg" className="pixelated h-12 w-12 shrink-0 object-contain" />
-        <div className="min-w-0 flex-1"><b className="block text-sm">{e.name}</b>
-          <span>{e.ready ? tFac('petUi.eggReady') : tFac('petUi.eggWalk', { cur: Math.floor(e.walked), need: e.need })}</span>
-          <div className="mt-1 h-1.5 bg-muted"><div className="h-full bg-primary" style={{ width: `${Math.min(100, (e.walked / e.need) * 100)}%` }} /></div></div>
-        <Button className="min-h-11 shrink-0 text-xs" disabled={!e.ready || !onHatch} onClick={() => onHatch?.(e.id)}><Egg className="!h-4 !w-4" />{tFac('petUi.hatchBtn')}</Button>
-      </div>)}
-    </div>}
+    {sortedEggs.length > 0 && (
+      <div className="pixel-frame space-y-2 bg-card/60 p-2">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setEggsCollapsed(v => !v)}
+            aria-expanded={!eggsCollapsed}
+            className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          >
+            <Egg className="!h-4 !w-4 shrink-0 text-amber-500" />
+            <b className="truncate text-sm">{tFac('petUi.ownedEggs', { count: sortedEggs.length })}</b>
+            {eggsCollapsed && fastestEgg && (
+              <span className="ml-1 truncate rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                {readyEggCount > 0
+                  ? `${tFac('petUi.eggReady')} (${readyEggCount})`
+                  : `${Math.min(100, Math.round((fastestEgg.walked / Math.max(1, fastestEgg.need)) * 100))}% · ${Math.max(0, Math.ceil(fastestEgg.need - fastestEgg.walked))}m`}
+              </span>
+            )}
+          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!eggsCollapsed && sortedEggs.length > 1 && (
+              <span className="text-[10px] text-muted-foreground whitespace-nowrap">← 스와이프 →</span>
+            )}
+            <button
+              type="button"
+              onClick={() => setEggsCollapsed(v => !v)}
+              aria-label={eggsCollapsed ? '공룡알 펼치기' : '공룡알 접기'}
+              className="flex h-7 w-7 items-center justify-center rounded border border-border bg-background/80 text-muted-foreground hover:text-foreground"
+            >
+              {eggsCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+        {!eggsCollapsed && (
+          <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+            {sortedEggs.map((e, idx) => {
+              const pct = Math.min(100, Math.round((e.walked / Math.max(1, e.need)) * 100));
+              return (
+                <div
+                  key={`${e.id}:${idx}`}
+                  className={`pixel-frame flex shrink-0 snap-start items-center gap-2 bg-card p-2 text-xs ${
+                    sortedEggs.length === 1 ? 'w-full' : 'w-[248px]'
+                  } ${e.ready ? 'border-primary ring-1 ring-primary/50' : ''}`}
+                >
+                  <div className="relative shrink-0">
+                    <img src={eggArt(e.id)} alt="egg" className="pixelated h-11 w-11 object-contain" />
+                    {idx === 0 && (
+                      <span className="absolute -left-1 -top-1 rounded bg-primary px-1 text-[9px] font-extrabold text-primary-foreground">
+                        #1
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <b className="truncate text-xs">{e.name}</b>
+                      <span className="shrink-0 text-[10px] font-bold text-primary">{pct}%</span>
+                    </div>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {e.ready ? tFac('petUi.eggReady') : tFac('petUi.eggWalk', { cur: Math.floor(e.walked), need: e.need })}
+                    </span>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="min-h-10 shrink-0 px-2.5 text-xs"
+                    disabled={!e.ready || !onHatch}
+                    onClick={() => onHatch?.(e.id)}
+                  >
+                    <Egg className="!h-3.5 !w-3.5" />
+                    {tFac('petUi.hatchBtn')}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    )}
     {!pets.length && <p className="py-6 text-center text-sm text-muted-foreground">{tFac('petUi.empty')}</p>}
     {pets.map(p => {
       const partner = fusionPartner(pets, p), stats = petStats(p.level, growthMult);

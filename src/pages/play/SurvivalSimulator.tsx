@@ -2418,9 +2418,11 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
             </div>
           )}
 
-          {s.dinoEggs?.[0] && (() => {
-            const egg = s.dinoEggs[0];
+          {!!s.dinoEggs?.length && (() => {
             const discount = g.hatchDiscountPct;
+            const valid = (s.dinoEggs ?? []).filter((x): x is CarriedEgg => !!x);
+            if (!valid.length) return null;
+            const egg = [...valid].sort((a, b) => (eggNeedM(a, discount) - eggWalkedM(a, s.walkSteps ?? 0)) - (eggNeedM(b, discount) - eggWalkedM(b, s.walkSteps ?? 0)))[0];
             const walked = eggWalkedM(egg, s.walkSteps ?? 0);
             const need = eggNeedM(egg, discount);
             const pct = Math.min(100, Math.round((walked / need) * 100));
