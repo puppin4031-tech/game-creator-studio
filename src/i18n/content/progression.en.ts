@@ -156,6 +156,10 @@ export const progressionEn: Record<ProgressionKey, string> = {
   'energy.bond.how': 'Walk 100m w/ Tribe (+2), Win Base Defense (+10)',
 
   // ── 4 Base Actions ──
+  'baseAction.spear_throw.name': 'Spear Throw',
+  'baseAction.spear_throw.desc': 'Strike one foe with a thrown spear or harpoon. Requires an equipped spear/harpoon and one sling stone or flint.',
+  'baseAction.bow_shot.name': 'Precise Shot',
+  'baseAction.bow_shot.desc': 'Shoot one foe accurately with a bow. Requires an equipped bow and one arrow.',
   'baseAction.stone_throw.name': 'Stone Throw',
   'baseAction.stone_throw.desc': 'Hurl a stone or sling shot to strike a distant foe.',
   'baseAction.heavy_strike.name': 'Heavy Strike',

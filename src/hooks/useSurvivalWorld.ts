@@ -3,6 +3,7 @@ import { migrateEraProgress, eraBenefits, developEraArtifact, buildEraBuilding, 
 import { acceptJourneyQuest, claimJourneyQuest, journeyEvidence, type JourneyEvidence, type ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
 import { levelStat, awakeningCritical, addPermanentStats, type PermanentStats } from '@/lib/survival/levelGrowth';
 import { preferSnapshot } from '@/lib/survival/saveSelection';
+import { isWeaponSkill, prepareWeaponSkill } from '@/lib/survival/rangedSkills';
 // @refresh reset
 import { armorySuccessChance, armoryUpgradeCost, gearMult, upgradeCost, weaponAtkWithPlus, weaponAuraForPlus } from '@/lib/survival/upgrade';
 import { isWalkingPace } from '@/lib/survival/walkPace';
@@ -89,7 +90,7 @@ import { computeExpeditionLevel, detectExpeditionPins, type RadarPin } from '@/l
 import { addStacks, countOf, hasAll, removeStacks, splitDeathDrop, splitByCapacity, stackWeight, transferStack, validStackCount } from '@/lib/survival/inventory';
 import { addExperience, dayPhase, xpToNext } from '@/lib/survival/progression';
 import { claimWorldQuest, freshProgress, type WorldProgress } from '@/lib/survival/worldProgress';
-import { currentQuest, LANGUAGE_QUEST, languageQuestProgress, QUESTS, questReady, type QuestState } from '@/lib/survival/quests';
+import { currentQuest, LANGUAGE_QUEST, languageQuestProgress, QUESTS, questReady, restoreQuestSkills, type QuestState } from '@/lib/survival/quests';
 import { checkInspiration, isRecipeUnlocked, prerequisitesMet, readSkillBook, techById, type TechDef } from '@/lib/survival/tech';
 import { giantHeartHpBonus, ironSkinDef, primalStrikeMult, longReachBonus, techLevel, wildVitalityRegenBonus } from '@/lib/survival/techLevels';
 import { SANCTUARY_RADIUS_M, SANCTUARY_REGEN_PER_TICK, LANDMARK_INFO, SHAMAN_BLESS_XP, SHAMAN_RUMORS, SHAMAN_TIPS, TRADER_STOCK, canClaimLandmark, landmarkReward, recordLandmarkClaim, sellPrice, type Landmark, type LandmarkClaims } from '@/lib/survival/landmarks';
@@ -494,16 +495,7 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
   const defaultMod = defaultModularSkillsState();
   if (p.modularSkills && typeof p.modularSkills === 'object') {
     const rawMod = p.modularSkills as Partial<ModularSkillsSaveState>;
-    const unlocked: Record<string, PlayerModularSkill> = { ...(rawMod.unlockedSkills ?? {}) };
-
-    // Ensure players who already completed quests that grant starter skills receive them
-    const qIdx = merged.questIndex ?? 0;
-    for (let i = 0; i < Math.min(qIdx, QUESTS.length); i++) {
-      const rewardSkill = QUESTS[i]?.reward?.unlockSkillId;
-      if (rewardSkill && !unlocked[rewardSkill]) {
-        unlocked[rewardSkill] = defaultPlayerSkill(rewardSkill);
-      }
-    }
+    const unlocked = restoreQuestSkills(rawMod.unlockedSkills ?? {}, merged.questIndex ?? 0);
 
     const rawSlots = Array.isArray(rawMod.equippedSkillSlots) && rawMod.equippedSkillSlots.length === 3
       ? rawMod.equippedSkillSlots
@@ -525,16 +517,11 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
     };
   } else {
     // Brand-new save: start with 0 skills; earn base actions through quests
-    const unlocked: Record<string, PlayerModularSkill> = {};
+    const unlocked = restoreQuestSkills({}, merged.questIndex ?? 0);
     const slots: [string | null, string | null, string | null] = [null, null, null];
-    const qIdx = merged.questIndex ?? 0;
-    for (let i = 0; i < Math.min(qIdx, QUESTS.length); i++) {
-      const rewardSkill = QUESTS[i]?.reward?.unlockSkillId;
-      if (rewardSkill && !unlocked[rewardSkill]) {
-        unlocked[rewardSkill] = defaultPlayerSkill(rewardSkill);
-        const emptyIdx = slots.indexOf(null);
-        if (emptyIdx !== -1) slots[emptyIdx] = rewardSkill;
-      }
+    for (const rewardSkill of Object.keys(unlocked)) {
+      const emptyIdx = slots.indexOf(null);
+      if (emptyIdx !== -1) slots[emptyIdx] = rewardSkill;
     }
     merged.modularSkills = {
       unlockedSkills: unlocked,
@@ -2802,14 +2789,23 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       return false;
     }
 
-    const category = baseAction?.category ?? fusedDef!.category;
+    const category = baseAction?.category ?? fusedDef?.category;
+    if (!category) return false;
     const displayName = getSkillDisplayName(skillId, playerSkill);
     const isAwakened = playerSkill.masteryLevel >= 10 || playerSkill.isAwakened;
     const vfxMeta = getSkillVfxMeta(skillId, playerSkill);
     let next: WorldSave = { ...p, damage: { ...p.damage }, depleted: { ...p.depleted }, gathered: { ...p.gathered } };
 
-    // Ammo requirement check for non-awakened ranged skills
-    if (category === 'attack') {
+    let weaponSkillRange: number | undefined;
+    if (isWeaponSkill(skillId)) {
+      const prepared = prepareWeaponSkill(skillId, weapon, next.backpack, p.level, enabledRef.current);
+      if (prepared.ok === false) { toast.warning(prepared.reason); return false; }
+      weaponSkillRange = prepared.rangeM;
+      next.backpack = removeStacks(next.backpack, [{ itemId: prepared.ammo, count: 1 }]);
+    }
+
+    // Physical bow/spear skills never substitute sling ammo or become weaponless magic.
+    if (category === 'attack' && !isWeaponSkill(skillId)) {
       const isRanged = baseAction?.attackSubtype === 'ranged' || fusedDef?.attackSubtype === 'ranged';
       if (isRanged && !isAwakened) {
         const needsArrow = fusedDef?.stage1RequiredItem === 'arrow';
@@ -2835,13 +2831,17 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (category === 'attack') {
       const creatures = entities.filter(
         (e): e is Extract<WorldEntity, { kind: 'creature' }> => e.kind === 'creature' && !next.depleted[e.id]
+          && (weaponSkillRange === undefined || distanceM(p.pos, e) <= weaponSkillRange)
       );
       if (creatures.length === 0) {
         toast.info('주변에 공격할 대상이 없습니다.');
         return false;
       }
 
-      const targetCreature = creatures.find(c => c.id === targetEntityId) || creatures[0];
+      const targetCreature = targetEntityId && isWeaponSkill(skillId)
+        ? creatures.find(c => c.id === targetEntityId)
+        : creatures.find(c => c.id === targetEntityId) || creatures.sort((a, b) => distanceM(p.pos, a) - distanceM(p.pos, b))[0];
+      if (!targetCreature) { toast.warning('선택한 대상이 무기 사거리 밖에 있습니다.'); return false; }
       primaryTargetPos = { lat: targetCreature.lat, lng: targetCreature.lng };
 
       const basePow = baseAction?.basePower ?? fusedDef?.basePower ?? 12;
@@ -2981,7 +2981,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
       if (updatedSkill.masteryLevel === 10 && !updatedSkill.isAwakened) {
         updatedSkill.isAwakened = true;
-        toast.success(`🌟 [각성 완료] ${displayName} 기술이 2단계로 각성되었습니다! (무기/탄환 제약 해제)`);
+        toast.success(isWeaponSkill(skillId) ? `[숙련 완료] ${displayName} Lv.10 달성!` : `🌟 [각성 완료] ${displayName} 기술이 2단계로 각성되었습니다! (무기/탄환 제약 해제)`);
       }
       if (updatedSkill.masteryLevel === 20) {
         toast.info(`👑 [마스터 달성] ${displayName} 기술이 Lv.20에 도달했습니다! 스킬 창에서 3가지 중 1가지 궁극 특화를 선택하세요.`);

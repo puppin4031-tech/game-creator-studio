@@ -156,6 +156,10 @@ export const progressionJa: Record<ProgressionKey, string> = {
   'energy.bond.how': '仲間同行100m歩行 (+2)、拠点防衛勝利 (+10)',
 
   // ── 4 Base Actions ──
+  'baseAction.spear_throw.name': '投槍',
+  'baseAction.spear_throw.desc': '槍・銛を投げて敵1体を攻撃します。槍・銛の装備と石弾または火打石1個が必要です。',
+  'baseAction.bow_shot.name': '精密射撃',
+  'baseAction.bow_shot.desc': '弓で敵1体を正確に射撃します。弓の装備と矢1本が必要です。',
   'baseAction.stone_throw.name': '投石',
   'baseAction.stone_throw.desc': '石やスリングで遠距離の敵を正確に撃ちます。',
   'baseAction.heavy_strike.name': '振り下ろし',

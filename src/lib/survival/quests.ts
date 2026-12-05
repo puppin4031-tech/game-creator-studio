@@ -1,7 +1,7 @@
 import { countOf } from './inventory';
 import type { ItemId } from './items';
 import type { Stack, SurvivalState } from './types';
-import type { BaseActionId } from '@/data/modularSkills';
+import { defaultPlayerSkill, type BaseActionId, type PlayerModularSkill } from '@/data/modularSkills';
 
 export type QuestState = Pick<SurvivalState, 'base' | 'gear' | 'storedGear' | 'backpack' | 'storage' | 'questIndex'> & {
   level?: number;
@@ -78,9 +78,9 @@ export const QUESTS: QuestDef[] = [
     id: 'cordage',
     title: '끈 꼬기',
     hint: '식물 섬유로 노끈 4개를 만드세요.',
-    shamanQuote: '풀줄기를 비틀어 노끈 4개를 꼬아 보게. 돌과 나무를 단단히 묶는 생명의 줄이라네.',
+    shamanQuote: '노끈 4개를 꼬아 오면 창을 단단히 묶고 멀리 던지는 [투창]을 가르쳐 주겠네. 창이나 작살을 장착하고 연습하게.',
     progress: crafted('cordage', 4),
-    reward: { xp: 30, stacks: [] },
+    reward: { xp: 30, stacks: [], unlockSkillId: 'spear_throw' },
   },
   {
     id: 'hunt',
@@ -126,9 +126,9 @@ export const QUESTS: QuestDef[] = [
     id: 'hunter5',
     title: '사냥 무리',
     hint: '짐승 8마리를 사냥하세요.',
-    shamanQuote: '부족의 이름을 떨칠 때가 되었네. 맹수 8마리를 사냥해 이 대지의 주인이 누구인지 보여 주게!',
+    shamanQuote: '맹수 8마리를 사냥하면 활의 [정밀 사격]을 전수하겠네. 활을 장착하고 배낭에 화살을 챙기게.',
     progress: (s) => ({ cur: Math.min(8, s.stats.kills), max: 8 }),
-    reward: { xp: 80, stacks: [{ itemId: 'cooked_meat', count: 2 }] },
+    reward: { xp: 80, stacks: [{ itemId: 'cooked_meat', count: 2 }], unlockSkillId: 'bow_shot' },
   },
   {
     id: 'cave',
@@ -147,6 +147,16 @@ export const QUESTS: QuestDef[] = [
     reward: { xp: 300, stacks: [] },
   },
 ];
+
+/** Recover only claimed quest skills; preserve mastery and never re-award XP/items. */
+export function restoreQuestSkills(unlocked: Record<string, PlayerModularSkill>, questIndex: number): Record<string, PlayerModularSkill> {
+  const restored = { ...unlocked };
+  for (const q of QUESTS.slice(0, Math.max(0, Math.min(questIndex, QUESTS.length)))) {
+    const id = q.reward.unlockSkillId;
+    if (id && !restored[id]) restored[id] = defaultPlayerSkill(id);
+  }
+  return restored;
+}
 
 /**
  * Lv.5 특별 주술사 퀘스트: 고대 언어 학습

@@ -156,6 +156,10 @@ export const progressionZh: Record<ProgressionKey, string> = {
   'energy.bond.how': '与族人同行 100m (+2)，据点防御胜利 (+10)',
 
   // ── 4 Base Actions ──
+  'baseAction.spear_throw.name': '投矛',
+  'baseAction.spear_throw.desc': '投掷长矛或鱼叉攻击单个敌人。需要装备长矛/鱼叉并消耗1个石弹或燧石。',
+  'baseAction.bow_shot.name': '精准射击',
+  'baseAction.bow_shot.desc': '用弓精准射击单个敌人。需要装备弓并消耗1支箭。',
   'baseAction.stone_throw.name': '投石攻击',
   'baseAction.stone_throw.desc': '用石块或投石索精准打击远处敌人。',
   'baseAction.heavy_strike.name': '重击劈砍',

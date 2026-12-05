@@ -1138,7 +1138,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
     // Map ranged skill vfxKind -> projectile arc
     if (eff.isRanged) {
       const projKind: ProjectileVfx['kind'] =
-        vfxKind === 'fire'
+        eff.id === 'bow_shot' ? 'arrow' : eff.id === 'spear_throw' ? 'spear' : vfxKind === 'fire'
           ? 'fireball'
           : vfxKind === 'ice'
             ? 'iceball'
@@ -1219,7 +1219,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
             id: crypto.randomUUID(),
             x: tx,
             y: ty - 18,
-            damage: eff.damage!,
+            damage: eff.damage,
             isCrit: !!eff.isCrit,
           },
         ]);

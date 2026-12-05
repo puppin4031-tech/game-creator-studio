@@ -56,12 +56,7 @@ export interface SkillTreeModalProps {
 
 type TabType = 'affinity' | 'fusion' | 'my_skills';
 
-const BASE_ACTION_LIST: { id: BaseActionId; name: string; icon: string; category: SkillCategory; desc: string }[] = [
-  { id: 'stone_throw', name: '돌팔매질', icon: '🎯', category: 'attack', desc: '돌이나 탄환을 던지는 원거리 기본 공격' },
-  { id: 'heavy_strike', name: '내려찍기', icon: '🔨', category: 'attack', desc: '무기나 주먹으로 강하게 타격하는 근접 공격' },
-  { id: 'guard_brace', name: '웅크려 막기', icon: '🛡️', category: 'defense', desc: '신체를 웅크려 충격을 완화하는 방어 기술' },
-  { id: 'primal_shout', name: '원시 함성', icon: '📢', category: 'buff', desc: '투지를 끌어올리고 동료를 고양하는 보조/소환 기술' },
-];
+const BASE_ACTION_LIST = Object.values(BASE_ACTIONS);
 
 export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
   open,
@@ -476,7 +471,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                   <b className="text-xs text-amber-300">아직 배운 스킬이 없습니다</b>
                   <p className="text-[11px] leading-relaxed text-stone-400">
                     떠돌이 주술사의 생존 퀘스트를 완료하면<br />
-                    <b>🔨 내려찍기 · 🪨 돌팔매질 · 🛡️ 웅크려 막기 · 📢 원시 함성</b>을<br />
+                    <b>내려찍기 · 돌팔매질 · 웅크려 막기 · 원시 함성 · 투창 · 정밀 사격</b>을<br />
                     차례대로 배울 수 있습니다!
                   </p>
                 </div>

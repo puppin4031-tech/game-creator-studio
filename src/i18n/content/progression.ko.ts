@@ -153,7 +153,11 @@ export const progressionKo = {
   'energy.bond.desc': '부족원 및 펫과 함께 발을 맞추고 마을을 지켜내는 신뢰입니다.',
   'energy.bond.how': '부족원 동행 100m 걷기 (+2), 거점 방어전 승리 (+10)',
 
-  // ── 4 Base Actions ──
+  // ── Base Actions ──
+  'baseAction.spear_throw.name': '투창',
+  'baseAction.spear_throw.desc': '창·작살을 던져 단일 적을 강하게 타격합니다. 창·작살 장착과 돌멩이 탄환 또는 부싯돌 1개가 필요합니다.',
+  'baseAction.bow_shot.name': '정밀 사격',
+  'baseAction.bow_shot.desc': '활로 단일 적을 정확하게 사격합니다. 활 장착과 화살 1개가 필요합니다.',
   'baseAction.stone_throw.name': '돌팔매질',
   'baseAction.stone_throw.desc': '돌멩이나 슬링으로 원거리의 적을 정확히 타격합니다.',
   'baseAction.heavy_strike.name': '내려찍기',

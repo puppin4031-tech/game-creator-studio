@@ -4,7 +4,7 @@ import type { ItemId } from '@/lib/survival/items';
 export type SkillCategory = 'attack' | 'defense' | 'buff';
 export type AttackSubtype = 'ranged' | 'melee';
 
-export type BaseActionId = 'stone_throw' | 'heavy_strike' | 'guard_brace' | 'primal_shout';
+export type BaseActionId = 'stone_throw' | 'heavy_strike' | 'guard_brace' | 'primal_shout' | 'spear_throw' | 'bow_shot';
 
 export interface BaseActionDef {
   id: BaseActionId;
@@ -83,6 +83,16 @@ export interface ModularSkillsSaveState {
 
 // ── 1. Starter Base Actions (항상 사용 가능) ──
 export const BASE_ACTIONS: Record<BaseActionId, BaseActionDef> = {
+  spear_throw: {
+    id: 'spear_throw', name: '투창', category: 'attack', attackSubtype: 'ranged',
+    icon: '➶', desc: '창·작살을 던져 단일 적을 강하게 타격합니다. 창·작살 장착과 돌멩이 탄환 또는 부싯돌 1개가 필요합니다.',
+    cooldownMs: 8_000, basePower: 22, requiresWeapon: true,
+  },
+  bow_shot: {
+    id: 'bow_shot', name: '정밀 사격', category: 'attack', attackSubtype: 'ranged',
+    icon: '➹', desc: '활로 단일 적을 정확하게 사격합니다. 활 장착과 화살 1개가 필요합니다.',
+    cooldownMs: 6_000, basePower: 20, requiresWeapon: true,
+  },
   stone_throw: {
     id: 'stone_throw',
     name: '돌팔매질',
@@ -736,6 +746,8 @@ export function getSkillVfxMeta(
       heavy_strike: { vfxKind: 'heavy', color: '#f97316' },
       guard_brace: { vfxKind: 'guard', color: '#38bdf8' },
       primal_shout: { vfxKind: 'roar', color: '#fbbf24' },
+      spear_throw: { vfxKind: 'stone', color: 'hsl(var(--foreground))' },
+      bow_shot: { vfxKind: 'stone', color: 'hsl(var(--foreground))' },
     };
     return {
       ...map[base.id],
