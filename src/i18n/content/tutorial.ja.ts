@@ -150,7 +150,7 @@ export const tutorialJa: Record<TutorialKey, string> = {
   'guide.sec.combat.b1': '獣に {aggro}m 以内まで近づくと先制攻撃されます。{leash}m 以上離れると元の場所へ戻ります。',
   'guide.sec.combat.b2': '武器を装備すると攻撃力が上がり、防具は受けるダメージを減らします。',
   'guide.sec.combat.b3': '攻撃スキルは右下のクイックスロットから発動し、気の合成で新スキルを解放できます。',
-  'guide.sec.combat.b4': '他のサバイバーをタップすると挨拶・いいね・決闘・同盟が可能です。決闘は100m離れると終了します。',
+  'guide.sec.combat.b4': '半径500m以内の他のサバイバーをタップすると挨拶・いいね・決闘・同盟が可能です。決闘は100m離れると終了します。',
 
   'guide.sec.research.title': '技術研究',
   'guide.sec.research.b1': '拠点で素材を捧げて技術を研究します（実時間30分〜24時間）。同時研究も可能です。',

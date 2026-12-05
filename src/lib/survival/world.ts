@@ -1,8 +1,19 @@
 import { BOSS_TYPES, CREATURES, NODES, type CreatureType, type NodeType } from './entities';
-import { biomeAt, distanceM, fromGrid, hash01, pickWeighted, toGrid } from './geo';
+import { biomeAt, distanceM, fromGrid, hash01, offsetM, pickWeighted, toGrid } from './geo';
 import { zoneCellKey, zoneWeight, type TerrainZone } from './terrainZone';
 import { PARK_CREATURE_MULT, SANCTUARY_RADIUS_M } from './landmarks';
 import type { LatLng, WorldCreature, WorldEntity, WorldNode } from './types';
+import {
+  APEX_CAP_RADIUS_M,
+  APEX_MIN_SEPARATION_M,
+  MAX_APEX_MOBS_IN_RADIUS,
+  PACKMATE_MIN_SEPARATION_M,
+  TIER5_MIN_SEPARATION_M,
+  getEffectiveTierWeights,
+  getMobTrophicTier,
+  getTierConfig,
+  type MobTrophicTier,
+} from '@/data/mobSpawnConfig';
 
 export const NODE_CELL_M = 24;
 export const NODE_DENSITY = 0.75;
@@ -74,6 +85,18 @@ export function generateNodes(q: WorldQuery): WorldNode[] {
   return out;
 }
 
+function pickTierRoll(weights: [MobTrophicTier, number][], roll: number): MobTrophicTier {
+  const total = weights.reduce((sum, [, w]) => sum + Math.max(0, w), 0);
+  if (total <= 0) return 1;
+  let r = roll * total;
+  for (const [tier, w] of weights) {
+    if (w <= 0) continue;
+    r -= w;
+    if (r <= 0) return tier;
+  }
+  return weights[0]?.[0] ?? 1;
+}
+
 export function generateCreatures(q: WorldQuery): WorldCreature[] {
   const { x, y } = toGrid(q.center);
   const r = q.radiusM;
@@ -83,8 +106,12 @@ export function generateCreatures(q: WorldQuery): WorldCreature[] {
   const cx1 = Math.floor((x + r) / CREATURE_CELL_M);
   const cy0 = Math.floor((y - r) / CREATURE_CELL_M);
   const cy1 = Math.floor((y + r) / CREATURE_CELL_M);
-  const types = Object.keys(CREATURES) as CreatureType[];
+  const allTypes = Object.keys(CREATURES) as CreatureType[];
+  const customTypes = allTypes.filter((t) => String(t).startsWith('custom_'));
   const out: WorldCreature[] = [];
+  const tier5Positions: LatLng[] = [];
+  const apexPositions: LatLng[] = [];
+  let apexCountInRadius = 0;
 
   // Sort candidate cells from closest to furthest from query center so closest mobs spawn cleanly first
   const cells: { cx: number; cy: number; d2: number }[] = [];
@@ -98,6 +125,8 @@ export function generateCreatures(q: WorldQuery): WorldCreature[] {
   }
   cells.sort((a, b) => a.d2 - b.d2 || (a.cx * 10000 + a.cy) - (b.cx * 10000 + b.cy));
 
+  const pLv = q.playerLevel ?? 1;
+
   for (const { cx, cy } of cells) {
     const gx = (cx + 0.1 + hash01(cx, cy, epoch, 8) * 0.8) * CREATURE_CELL_M;
     const gy = (cy + 0.1 + hash01(cx, cy, epoch, 9) * 0.8) * CREATURE_CELL_M;
@@ -108,40 +137,89 @@ export function generateCreatures(q: WorldQuery): WorldCreature[] {
     if (q.safeZone && distanceM(pos, q.safeZone.center) < q.safeZone.radiusM + SAFE_MARGIN_M) continue;
     if (q.sanctuaries?.some((c) => distanceM(pos, c) < SANCTUARY_RADIUS_M)) continue;
 
-    // "몹들 지금 너무 붙어있는 애들이 있어서... 20m 수준으로 떨어져있게 해줘."
-    // Enforce strictly at least 20m separation between any two spawned creatures
+    // Enforce base separation between primary creature spawns
     if (out.some((other) => distanceM(pos, other) < MIN_CREATURE_DISTANCE_M)) continue;
 
     const biome = biomeAt(pos);
-    const pLv = q.playerLevel ?? 1;
-    const isBeginner = pLv <= 1;
+    const terrain = q.terrainZones?.[zoneCellKey(pos)];
 
-    const weights = types.map((t) => {
-      const d = CREATURES[t];
-      const bw = zoneWeight(d.biomes, biome, q.terrainZones?.[zoneCellKey(pos)]);
-      let w = bw * (q.isNight ? d.nightWeight : 1);
+    // Hard cap & territory spacing checks for Tier 5 and Tier 6+ / Boss fauna
+    const canSpawnApex =
+      apexCountInRadius < MAX_APEX_MOBS_IN_RADIUS &&
+      !apexPositions.some((ap) => distanceM(pos, ap) < APEX_MIN_SEPARATION_M);
+    const canSpawnTier5 =
+      !tier5Positions.some((t5) => distanceM(pos, t5) < TIER5_MIN_SEPARATION_M);
 
-      // 초심자의 축복/버프: 레벨1일 때 토끼(식량/가죽)와 늑대(뼈/털/길들이기) 출현 빈도 대폭 증가
-      if (isBeginner) {
-        if (t === 'rabbit') {
-          w *= 3.5;
-        } else if (t === 'wolf') {
-          w *= 2.5;
-        } else if (t === 'raptor' || t === 'mammoth') {
-          w *= 0.35; // 초심자 구간 고위험 맹수 급사 방지
-        }
+    let chosenTier: MobTrophicTier;
+    let type: CreatureType | null = null;
+
+    const bossRoll = hash01(cx, cy, epoch, 11);
+    if (inPark && bossRoll < PARK_BOSS_CHANCE && canSpawnApex) {
+      chosenTier = 7;
+      type = BOSS_TYPES[Math.floor((bossRoll / PARK_BOSS_CHANCE) * BOSS_TYPES.length) % BOSS_TYPES.length];
+    } else {
+      const rawTierWeights = getEffectiveTierWeights(pLv, canSpawnApex).map(([t, w]) =>
+        [t, t === 5 && !canSpawnTier5 ? 0 : w] as [MobTrophicTier, number]
+      );
+      chosenTier = pickTierRoll(rawTierWeights, hash01(cx, cy, epoch, 12));
+      const tierCfg = getTierConfig(chosenTier);
+
+      // Build intra-tier weighted pool (biome & day/night modulate species within the tier without breaking pyramid ratios)
+      const memberWeights: [CreatureType, number][] = [];
+      for (const m of tierCfg.members) {
+        const def = CREATURES[m.type];
+        if (!def) continue;
+        const bw = zoneWeight(def.biomes, biome, terrain);
+        const biomeFactor = bw > 0 ? Math.max(0.35, Math.min(2.2, bw / 2.5)) : 0.35;
+        const nightFactor = q.isNight ? Math.max(0.25, def.nightWeight) : 1;
+        memberWeights.push([m.type, m.subWeight * biomeFactor * nightFactor]);
       }
 
-      return [t, w] as [CreatureType, number];
-    });
-    const bossRoll = hash01(cx, cy, epoch, 11);
-    const type = inPark && bossRoll < PARK_BOSS_CHANCE
-      ? BOSS_TYPES[Math.floor((bossRoll / PARK_BOSS_CHANCE) * BOSS_TYPES.length) % BOSS_TYPES.length]
-      : pickWeighted(weights, hash01(cx, cy, epoch, 10));
+      // Include active admin custom_* mobs that belong to this trophic tier
+      for (const ct of customTypes) {
+        const def = CREATURES[ct];
+        if (!def) continue;
+        if (getMobTrophicTier(ct, def) !== chosenTier) continue;
+        const bw = zoneWeight(def.biomes, biome, terrain);
+        memberWeights.push([ct, Math.max(0.15, bw * 0.12) * (q.isNight ? def.nightWeight : 1)]);
+      }
+
+      type = pickWeighted(memberWeights, hash01(cx, cy, epoch, 10)) ?? tierCfg.members[0]?.type ?? null;
+    }
+
     if (!type) continue;
     const id = `c:${cx}:${cy}:${epoch}`;
     if (!q.depleted[id]) {
       out.push({ id, kind: 'creature', type, lat: pos.lat, lng: pos.lng });
+      if (chosenTier === 5) {
+        tier5Positions.push(pos);
+      } else if (chosenTier >= 6) {
+        apexPositions.push(pos);
+        if (distanceM(pos, q.center) <= APEX_CAP_RADIUS_M) {
+          apexCountInRadius++;
+        }
+      }
+
+      // Tier 1 (Abundant Prey) small pack clustering (2–3 total)
+      const tierCfg = getTierConfig(chosenTier);
+      if (chosenTier === 1 && tierCfg.packCluster && hash01(cx, cy, epoch, 13) < tierCfg.packCluster.chance) {
+        const { minExtra, maxExtra, minOffsetM, maxOffsetM } = tierCfg.packCluster;
+        const extraRange = Math.max(0, maxExtra - minExtra);
+        const extraCount = minExtra + Math.floor(hash01(cx, cy, epoch, 14) * (extraRange + 1));
+        for (let k = 1; k <= extraCount; k++) {
+          const angle = hash01(cx, cy, epoch, 20 + k) * Math.PI * 2;
+          const dist = minOffsetM + hash01(cx, cy, epoch, 30 + k) * (maxOffsetM - minOffsetM);
+          const matePos = offsetM(pos, Math.cos(angle) * dist, Math.sin(angle) * dist);
+          if (distanceM(matePos, q.center) > r) continue;
+          if (q.safeZone && distanceM(matePos, q.safeZone.center) < q.safeZone.radiusM + SAFE_MARGIN_M) continue;
+          if (q.sanctuaries?.some((c) => distanceM(matePos, c) < SANCTUARY_RADIUS_M)) continue;
+          if (out.some((other) => distanceM(matePos, other) < PACKMATE_MIN_SEPARATION_M)) continue;
+          const mateId = `c:${cx}:${cy}:${epoch}:p${k}`;
+          if (!q.depleted[mateId]) {
+            out.push({ id: mateId, kind: 'creature', type, lat: matePos.lat, lng: matePos.lng });
+          }
+        }
+      }
     }
   }
   return out;

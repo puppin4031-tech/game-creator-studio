@@ -109,7 +109,8 @@ import uiChevronDownImg from '@/assets/survival/ui-chevron-down.png';
 import PeerActionMenu, { type PeerChatMessage } from '@/components/survival/PeerActionMenu';
 import { LANGUAGE_QUEST } from '@/lib/survival/quests';
 import { useSurvivalPresence, type PeerEvent, type PeerPlayer } from '@/hooks/useSurvivalPresence';
-import { EMOTES, PVP_BASE_DAMAGE, DUEL_MAX_DISTANCE_M } from '@/lib/survival/presence';
+import { EMOTES, PVP_BASE_DAMAGE, DUEL_MAX_DISTANCE_M, NEARBY_PLAYER_RADIUS_M } from '@/lib/survival/presence';
+import { NearbyPeerMarker } from '@/components/survival/NearbyPeerMarker';
 import { researchJobsOf } from '@/lib/survival/abilities';
 import { JobCard, ExpeditionPanel } from '@/components/survival/HomeJobs';
 import { BASE_UPGRADE_MS, isReady, researchDurationMs } from '@/lib/survival/homeActivities';
@@ -2078,18 +2079,24 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
               const p = project(expeditionHit.target);
               return <div className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-full" style={{ left: p.x, top: p.y }}><CombatImpact stamp={expeditionHit.at} damage={expeditionHit.damage} defeated /></div>;
             })()}
-            {presence.peers.filter((pr) => distanceM(s.pos, pr) <= g.vision).map((pr) => {
+            {presence.peers.filter((pr) => distanceM(s.pos, pr) <= Math.min(g.vision, NEARBY_PLAYER_RADIUS_M)).map((pr) => {
               const p = project(pr);
               const ally = allies.some(a => a.id === pr.id);
               const prZIndex = computeEntityZIndex(pr.lat, activeMapCenter.lat);
               return (
-                <button key={pr.id} type="button" aria-label={`${pr.name} 상호작용`} onClick={(ev) => { ev.stopPropagation(); setSelPeerId(pr.id); }}
-                  className="pointer-events-auto absolute flex min-h-11 min-w-11 flex-col items-center"
-                  style={{ left: p.x, top: p.y, transform: `translate(-50%,-100%) scale(${worldScale})`, transformOrigin: 'center bottom', zIndex: prZIndex }}>
-                  {bubbles[pr.id] && <span className="whitespace-nowrap rounded bg-card px-1.5 text-[11px]">{bubbleView(bubbles[pr.id])}</span>}
-                  <div className="relative"><div aria-hidden className="pointer-events-none absolute left-1/2 bottom-0 h-2 w-8 -translate-x-1/2 translate-y-1/2 rounded-full bg-foreground/30 blur-[2px]" /><CharacterSprite height={PLAYER_SPRITE_HEIGHT} className="opacity-90 hue-rotate-90" /></div>
-                  <span className={`rounded px-1 text-[10px] ${ally ? 'bg-primary text-primary-foreground' : 'bg-background/80'}`}>{pr.name}</span>
-                </button>
+                <NearbyPeerMarker
+                  key={pr.id}
+                  id={pr.id}
+                  name={pr.name}
+                  x={p.x}
+                  y={p.y}
+                  worldScale={worldScale}
+                  zIndex={prZIndex}
+                  spriteHeight={PLAYER_SPRITE_HEIGHT}
+                  isAlly={ally}
+                  bubbleText={bubbles[pr.id] ? bubbleView(bubbles[pr.id]) : null}
+                  onSelect={setSelPeerId}
+                />
               );
             })}
             {(() => {

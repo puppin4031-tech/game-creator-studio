@@ -150,7 +150,7 @@ export const tutorialZh: Record<TutorialKey, string> = {
   'guide.sec.combat.b1': '靠近猛兽 {aggro}m 内会触发主动攻击，远离 {leash}m 以上猛兽会返回原地。',
   'guide.sec.combat.b2': '装备武器可提升攻击力，穿戴防具可降低所受伤害。',
   'guide.sec.combat.b3': '通过右下角快捷栏释放战斗技能，组合灵气还能解锁新技能。',
-  'guide.sec.combat.b4': '点击其他幸存者可打招呼、点赞、发起切磋或结盟；距离超过100m自动结束战斗。',
+  'guide.sec.combat.b4': '点击半径500m内的其他幸存者可打招呼、点赞、发起切磋或结盟；距离超过100m自动结束战斗。',
 
   'guide.sec.research.title': '科技研究',
   'guide.sec.research.b1': '在据点消耗材料研究科技（真实耗时30分钟~24小时），可同时进行多项研究。',

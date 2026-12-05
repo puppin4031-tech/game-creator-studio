@@ -150,7 +150,7 @@ export const tutorialEn: Record<TutorialKey, string> = {
   'guide.sec.combat.b1': 'Beasts aggro within {aggro}m and retreat to their territory if you move beyond {leash}m.',
   'guide.sec.combat.b2': 'Equipped weapons boost ATK while armor reduces incoming damage.',
   'guide.sec.combat.b3': 'Trigger combat skills from the bottom-right quickbar, and fuse energies to unlock new skills.',
-  'guide.sec.combat.b4': 'Tap nearby survivors to greet, heart, duel, or ally. Duels end if separated by 100m+.',
+  'guide.sec.combat.b4': 'Tap nearby survivors within 500m to greet, heart, duel, or ally. Duels end if separated by 100m+.',
 
   'guide.sec.research.title': 'Tech Research',
   'guide.sec.research.b1': 'Spend materials at camp to research tech (30 min–24 hrs real time). Multiple projects can run at once.',
