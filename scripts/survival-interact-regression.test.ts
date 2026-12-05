@@ -9,6 +9,7 @@ import { CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit, rollLoot } from '../sr
 import { addStacks, removeStacks, stackWeight } from '../src/lib/survival/inventory';
 import { defaultAffinityState, applyEnergyGain } from '../src/data/affinitySystem';
 import type { WorldEntity } from '../src/lib/survival/types';
+import { levelStat, awakeningCritical } from '../src/lib/survival/levelGrowth';
 
 // Execute the production callback with isolated state, not a duplicated hit implementation.
 const text = readFileSync(new URL('../src/hooks/useSurvivalWorld.ts', import.meta.url), 'utf8');
@@ -41,7 +42,7 @@ function harness(ranged = false, indoor = false) {
     armor: undefined, capacity: 100,
     toast: { warning() {}, error() {}, success() {}, info() {} },
     ITEMS, computeRangedReach, findAvailableAmmo, creatureDef, nodeDef,
-    CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit,
+    CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit, levelStat, awakeningCritical,
     rollLoot: (loot: Parameters<typeof rollLoot>[0]) => rollLoot(loot, () => 0),
     ...electricRules,
     expeditionLoot: () => [{ itemId: 'branch', count: 10 }],

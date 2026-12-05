@@ -2246,11 +2246,12 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
             {/* Sleek red HP pill bar */}
             <div className="flex items-center gap-1.5">
               <img src={uiHeartImg} alt="HP" width={14} height={14} className="pixelated shrink-0 drop-shadow-xs" />
-              <div className="h-3 flex-1 rounded-full bg-[#2b1d14] p-[1.5px] border border-[#1a110b] overflow-hidden">
+              <div className="relative h-4 flex-1 rounded-full bg-background p-[1.5px] border border-border overflow-hidden" role="progressbar" aria-label="체력" aria-valuenow={Math.round(s.hp)} aria-valuemax={Math.round(g.maxHp)}>
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-red-400 transition-all duration-300 shadow-sm"
                   style={{ width: `${Math.min(100, Math.max(0, (s.hp / Math.max(1, g.maxHp)) * 100))}%` }}
                 />
+                <span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold tabular-nums text-foreground bg-background/70">{Math.round(s.hp)} / {Math.round(g.maxHp)}</span>
               </div>
             </div>
 
@@ -2867,6 +2868,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                   )}
                   {baseTab === 'village' && (
                     <BaseVillageView
+                      awakeningState={s}
                       eraProgress={s}
                       onDevelopArtifact={g.developArtifact}
                       onBuildEraBuilding={g.constructEraBuilding}

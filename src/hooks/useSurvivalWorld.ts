@@ -1,6 +1,8 @@
 import { HISTORICAL_ERAS } from '@/data/eraTechTree';
 import { migrateEraProgress, eraBenefits, developEraArtifact, buildEraBuilding, settleEraYields, scaledEraLoot, canStoreEraStack, type EraProgress } from '@/lib/survival/eraProgression';
-import { acceptJourneyQuest, claimJourneyQuest, type ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
+import { acceptJourneyQuest, claimJourneyQuest, journeyEvidence, type JourneyEvidence, type ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
+import { levelStat, awakeningCritical, addPermanentStats, type PermanentStats } from '@/lib/survival/levelGrowth';
+import { preferSnapshot } from '@/lib/survival/saveSelection';
 // @refresh reset
 import { armorySuccessChance, armoryUpgradeCost, gearMult, upgradeCost, weaponAtkWithPlus, weaponAuraForPlus } from '@/lib/survival/upgrade';
 import { isWalkingPace } from '@/lib/survival/walkPace';
@@ -98,7 +100,7 @@ import { ALTAR_COST, INVENTED_DURABILITY, inventionId, registerInventions, gearC
 import { checkFacility, reforgePower, REFORGE_SLOTS, type InventionInput, type ReforgeGrade } from '@/lib/survival/invention';
 import { equipInSlot, resolveLoadout, type Equipped, type GearSlot } from '@/lib/survival/equipment';
 import { type InventionCredits } from '@/lib/survival/inventionCredits';
-import { payAccessible } from '@/lib/survival/abilities';
+import { payAccessible, payStored } from '@/lib/survival/abilities';
 import {
   type CodexState,
   type CodexAiInvention,
@@ -121,6 +123,8 @@ const MAX_EXPLORED = 3000;
 
 export interface WorldSave extends WorldProgress, EraProgress, ElectricState {
   shamanHiddenQuests?: ShamanQuestRecord;
+  personalHunts?: Record<string, number>;
+  journeyBaselines?: Record<string, JourneyEvidence>;
   hiddenOmensSeen?: string[];
   saveVersion?: number;
   lastActiveAt?: number;
@@ -210,12 +214,7 @@ export interface WorldSave extends WorldProgress, EraProgress, ElectricState {
   /** Active food timed buffs */
   activeBuffs?: ActiveFoodBuff[];
   /** Permanent stat increases gained from consuming health tonics/건강식 (+0.5 ~ +1) */
-  permanentStats?: {
-    maxHpBonus?: number;
-    atkBonus?: number;
-    defBonus?: number;
-    carryBonus?: number;
-  };
+  permanentStats?: PermanentStats;
   /** Cooking cauldron ongoing jobs */
   cookingJobs?: CookingJob[];
   codex?: CodexState;
@@ -265,30 +264,6 @@ function migrateTribeState(saved: Partial<WorldSave>): Partial<WorldSave> {
     };
   }
   return saved;
-}
-
-function computeSaveScore(w?: Partial<WorldSave> | null): number {
-  if (!w) return 0;
-  const level = w.level ?? 1;
-  const xp = w.xp ?? 0;
-  const petsCount = w.pets?.length ?? 0;
-  const backpackCount = (w.backpack ?? []).reduce((acc, item) => acc + (item.count || 1), 0);
-  const storageCount = (w.storage ?? []).reduce((acc, item) => acc + (item.count || 1), 0);
-  const techsCount = (w.techs ?? []).length;
-  const baseLevel = w.base?.level ?? 0;
-  const villageBuildings = Object.keys(w.village?.buildings ?? {}).length;
-  const discoveries = (w.codex?.discoveredResources?.length ?? 0) + (w.codex?.discoveredPets?.length ?? 0);
-
-  return (
-    level * 100_000_000 +
-    xp * 100 +
-    baseLevel * 10_000_000 +
-    petsCount * 1_000_000 +
-    techsCount * 100_000 +
-    villageBuildings * 500_000 +
-    (backpackCount + storageCount) * 10 +
-    discoveries * 1_000
-  );
 }
 
 function isFreshOrEmptySave(w?: Partial<WorldSave> | null): boolean {
@@ -575,7 +550,6 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
 function load(start: LatLng, saveKey: string): WorldSave {
   try {
     let bestSaved: Partial<WorldSave> | null = null;
-    let bestScore = -1;
 
     // 1. Primary target key
     const rawTarget = localStorage.getItem(saveKey);
@@ -583,7 +557,6 @@ function load(start: LatLng, saveKey: string): WorldSave {
       try {
         const parsed = JSON.parse(rawTarget) as Partial<WorldSave>;
         bestSaved = parsed;
-        bestScore = computeSaveScore(parsed);
       } catch (e) {
         console.warn('[survival] failed to parse target save', e);
       }
@@ -604,11 +577,9 @@ function load(start: LatLng, saveKey: string): WorldSave {
         if (!raw) continue;
         try {
           const parsed = JSON.parse(raw) as Partial<WorldSave>;
-          const score = computeSaveScore(parsed);
-          if (score > bestScore && !isFreshOrEmptySave(parsed)) {
-            console.info(`[survival] Auto-recovered higher progress save from ${fbKey} (score: ${score} vs ${bestScore})`);
+          if (preferSnapshot(parsed, bestSaved) && !isFreshOrEmptySave(parsed)) {
+            console.info(`[survival] Auto-recovered higher progress save from ${fbKey}`);
             bestSaved = parsed;
-            bestScore = score;
           }
         } catch {
           // ignore malformed candidate
@@ -627,13 +598,14 @@ function load(start: LatLng, saveKey: string): WorldSave {
 
 const fmt = (st: Stack[]) => st.map((s) => `${ITEMS[s.itemId]?.name ?? s.itemId} ×${s.count}`).join(', ');
 
-/** Max HP grows with giant_heart tech level + permanent health tonic bonus (+10 per tonic). */
+/** Level growth affects base HP only; research and permanent bonuses remain additive. */
 const maxHpOf = (p: {
+  level: number;
   techs: string[];
   techLevels?: Record<string, number>;
   permanentStats?: { maxHpBonus?: number };
 }) =>
-  C.baseMaxHp +
+  levelStat(C.baseMaxHp, p.level) +
   (p.techs.includes('giant_heart')
     ? giantHeartHpBonus(techLevel(p.techLevels, 'giant_heart'))
     : 0) +
@@ -904,8 +876,6 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       const remote = data?.payload as Partial<WorldSave> | undefined;
       const local = ref.current;
 
-      const remoteScore = computeSaveScore(remote);
-      const localScore = computeSaveScore(local);
       const remoteFresh = isFreshOrEmptySave(remote);
       const localFresh = isFreshOrEmptySave(local);
 
@@ -915,11 +885,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         if (localFresh) {
           // Local is completely blank (e.g. newly opened browser), remote has real progress: ALWAYS restore remote!
           useRemote = true;
-        } else if (remoteScore > localScore) {
-          useRemote = true;
-        } else if (remoteScore === localScore) {
-          useRemote = (remote.lastTickAt ?? 0) > (local.lastTickAt ?? 0);
-        }
+        } else useRemote = preferSnapshot(remote, local);
       }
 
       if (remote && useRemote) {
@@ -1953,6 +1919,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       if (codexProgressAtk.atkBonusPct > 0) {
         power = Math.round(power * (1 + codexProgressAtk.atkBonusPct / 100));
       }
+      power = awakeningCritical(levelStat(power, p.level), p.permanentStats?.critBonus);
 
       const mobDist = distanceM(p.pos, e);
       // "원거리 무기의 특징은 몹이 가까이 다가올때까지 시간이 있다는거야."
@@ -2200,6 +2167,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }
     next.gathered = gathered;
     next.kills = p.kills + (e.kind === 'creature' ? 1 : 0);
+    if (e.kind === 'creature') next.personalHunts = { ...p.personalHunts, [e.type]: (p.personalHunts?.[e.type] ?? 0) + 1, boss: (p.personalHunts?.boss ?? 0) + Number(!!creatureDef(e.type).boss) };
     if (e.kind === 'creature' && creatureDef(e.type).boss) {
       next.rescueTokens = Math.min(2, (p.rescueTokens ?? 0) + 1);
       recordCodexBoss(e.type);
@@ -2440,7 +2408,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (!enabledRef.current || !atMainBase(p)) { toast.warning('거점에서 주술사와 대화해 주세요.'); return false; }
     const records = acceptJourneyQuest(p, id);
     if (!records) return false;
-    setS({ ...p, shamanHiddenQuests: records, lastTickAt: Date.now() });
+    setS({ ...p, shamanHiddenQuests: records, journeyBaselines: { ...p.journeyBaselines, [id]: journeyEvidence(p) }, lastTickAt: Date.now() });
     toast.success('주술사의 새로운 과제를 받았습니다.');
     return true;
   }, [setS]);
@@ -2449,10 +2417,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (!enabledRef.current || !atMainBase(p)) { toast.warning('보상은 정확한 위치가 확인된 거점에서 받을 수 있습니다.'); return false; }
     const result = claimJourneyQuest(p, id);
     if (!result) { toast.warning('과제를 받은 뒤 모든 조건을 완료해 주세요.'); return false; }
-    setS(gainXp({ ...p, shamanHiddenQuests: result.records, storage: addStacks(p.storage, result.reward.stacks), lastTickAt: Date.now() }, result.reward.xp));
-    toast.success('주술사 과제 완료! 보상 재료가 창고에 들어왔습니다.');
+    const paid = result.cost ? payStored(p, result.cost) : p;
+    if (!paid) { toast.warning('약초 조제 재료가 부족합니다.'); return false; }
+    const permanentStats = addPermanentStats(p.permanentStats, result.reward.stats);
+    const next = { ...paid, permanentStats, shamanHiddenQuests: result.records, storage: addStacks(paid.storage, result.reward.stacks), lastTickAt: Date.now() };
+    setS(gainXp({ ...next, hp: Math.min(maxHpOf(next), p.hp + (result.reward.stats?.maxHpBonus ?? 0)) }, result.reward.xp));
+    setTimeout(flushSave, 0);
+    toast.success(result.reward.stats ? '각성 완료! 능력치가 영구 상승했습니다.' : '주술사 과제 완료! 보상 재료가 창고에 들어왔습니다.');
     return true;
-  }, [setS]);
+  }, [setS, flushSave]);
 
   const claimQuest = useCallback(() => {
     const p = ref.current;
@@ -2533,7 +2506,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     let next: WorldSave = { ...result.state, damage: { ...p.damage }, depleted: { ...p.depleted }, cooldowns: { ...result.state.cooldowns, [id]: at + skillCooldownMs(id, lv) } };
     if (id !== 'roar') for (const e of result.targets ?? []) {
       const def = creatureDef(e.type);
-      const damage = (next.damage[e.id] ?? 0) + skillDamage(id, lv);
+      const damage = (next.damage[e.id] ?? 0) + awakeningCritical(levelStat(skillDamage(id, lv), p.level), p.permanentStats?.critBonus);
       if (damage < def.hp) { next.damage[e.id] = damage; continue; }
       delete next.damage[e.id];
       next.depleted[e.id] = at;
@@ -2545,6 +2518,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         toast.success(`획득: ${fmt(got)}`);
       } else toast.warning('배낭이 가득 차 전리품을 담지 못했습니다');
       next.kills += 1;
+      next.personalHunts = { ...next.personalHunts, [e.type]: (next.personalHunts?.[e.type] ?? 0) + 1, boss: (next.personalHunts?.boss ?? 0) + Number(!!def.boss) };
       if (def.boss) next.rescueTokens = Math.min(2, (next.rescueTokens ?? 0) + 1);
       next = gainXp(next, def.xp);
     }
@@ -2875,9 +2849,10 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       let totalPower = Math.round(
         basePow + powerGrowth + (weapon ? ITEMS[weapon.itemId]?.weapon?.atk ?? 0 : 0) * 0.8
       );
+      totalPower = levelStat(totalPower + (p.permanentStats?.atkBonus ?? 0), p.level);
 
       const spec = playerSkill.chosenSpecialization;
-      const isCrit = (spec === 'crit' && Math.random() < 0.45) || Math.random() < 0.1;
+      const isCrit = (spec === 'crit' && Math.random() < 0.45) || Math.random() < 0.1 + (p.permanentStats?.critBonus ?? 0);
       if (isCrit) totalPower = Math.round(totalPower * 1.8);
       if (spec === 'strike') totalPower = Math.round(totalPower * 1.7);
 
@@ -2904,6 +2879,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
             }
           }
           next.kills = (next.kills ?? 0) + 1;
+          next.personalHunts = { ...next.personalHunts, [t.type]: (next.personalHunts?.[t.type] ?? 0) + 1, boss: (next.personalHunts?.boss ?? 0) + Number(!!cDef.boss) };
           if (cDef.boss) {
             next.rescueTokens = Math.min(2, (next.rescueTokens ?? 0) + 1);
             recordCodexBoss(t.type);
@@ -4552,6 +4528,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     let permStats = p.permanentStats ?? {};
     if (r.permStats) {
       permStats = {
+        ...permStats,
         maxHpBonus: (permStats.maxHpBonus ?? 0) + (r.permStats.maxHpBonus ?? 0),
         atkBonus: (permStats.atkBonus ?? 0) + (r.permStats.atkBonus ?? 0),
         defBonus: (permStats.defBonus ?? 0) + (r.permStats.defBonus ?? 0),
@@ -4667,7 +4644,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (userId) {
       const { data } = await supabase.from('survival_saves').select('payload').eq('user_id', userId).maybeSingle();
       const remote = data?.payload as Partial<WorldSave> | undefined;
-      if (remote && computeSaveScore(remote) > computeSaveScore(chosen)) {
+      if (remote && preferSnapshot(remote, chosen)) {
         chosen = migrateSaveData(remote, ref.current.pos);
       }
     }

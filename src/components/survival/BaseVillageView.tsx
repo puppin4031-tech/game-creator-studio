@@ -3,7 +3,7 @@ import BuildingIcon from '@/components/village/BuildingIcon';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { HISTORICAL_ERAS } from '@/data/eraTechTree';
 import { eraBenefits, type EraProgress } from '@/lib/survival/eraProgression';
-import type { ShamanQuestRecord } from '@/lib/survival/shamanHiddenQuests';
+import type { ShamanQuestRecord, ShamanJourney } from '@/lib/survival/shamanHiddenQuests';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -83,6 +83,7 @@ import FacilityDrawer, { type UnifiedFacilityModal } from '@/components/village/
 type FacilityModalKind = UnifiedFacilityModal | null;
 
 interface Props {
+  awakeningState?: ShamanJourney;
   eraProgress: EraProgress;
   onDevelopArtifact: (id: string) => boolean;
   onBuildEraBuilding: (id: string) => boolean;
@@ -241,6 +242,7 @@ function getTribeDialogueLines(
 }
 
 export default function BaseVillageView({
+  awakeningState,
   eraProgress, onDevelopArtifact, onBuildEraBuilding, ready,
   village,
   baseLevel,
@@ -1345,7 +1347,7 @@ export default function BaseVillageView({
       <WanderingShamanModal
         onOpenEraResearch={() => setShowEraConsole(true)}
         open={activeModal === 'shaman'}
-        journey={{ civilizationTechs, affinityState, village: vState, crafted: questState?.stats.crafted ?? {}, kills: questState?.stats.kills ?? 0, shamanHiddenQuests }}
+        journey={{ ...awakeningState, level: playerLevel, languageLearned, storage, backpack, civilizationTechs, affinityState, village: vState, crafted: questState?.stats.crafted ?? {}, kills: questState?.stats.kills ?? 0, shamanHiddenQuests }}
         onAcceptJourney={onAcceptJourney}
         onClaimJourney={onClaimJourney}
         onClose={() => setActiveModal(null)}
