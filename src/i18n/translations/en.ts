@@ -48,6 +48,8 @@ export const en: Record<TranslationKey, string> = {
   'hud.indoorRetry': '🏠 Indoor (Retry GPS)',
   'hud.gpsAccuracy': '📡 GPS ±{meters}m',
   'hud.gpsSearching': '📡 GPS... (Indoor)',
+  'safeZone.badge': 'Safe Zone',
+  'safeZone.entered': 'Entered Safe Zone (Mob Immunity)',
   'hud.saved': 'Saved ✓',
   'hud.eggTitle': 'Dino Egg Hatch Progress · Tap to manage Pets',
 

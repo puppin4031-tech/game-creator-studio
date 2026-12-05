@@ -111,6 +111,9 @@ import { LANGUAGE_QUEST } from '@/lib/survival/quests';
 import { useSurvivalPresence, type PeerEvent, type PeerPlayer } from '@/hooks/useSurvivalPresence';
 import { EMOTES, PVP_BASE_DAMAGE, DUEL_MAX_DISTANCE_M, NEARBY_PLAYER_RADIUS_M } from '@/lib/survival/presence';
 import { NearbyPeerMarker } from '@/components/survival/NearbyPeerMarker';
+import { SafeZoneRing } from '@/components/survival/SafeZoneRing';
+import { isInsideSafeZone, stepMobOutsideSafeZone } from '@/utils/safeZone';
+import { isSafeZoneExcludedMob } from '@/data/mobSpawnConfig';
 import { researchJobsOf } from '@/lib/survival/abilities';
 import { JobCard, ExpeditionPanel } from '@/components/survival/HomeJobs';
 import { BASE_UPGRADE_MS, isReady, researchDurationMs } from '@/lib/survival/homeActivities';
@@ -1331,6 +1334,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
   const strikeGraceUntilRef = useRef(0);
   const viewRef = useRef(view); viewRef.current = view;
   const entryLoadingRef = useRef(entryLoading); entryLoadingRef.current = entryLoading;
+  const prevInSafeZoneRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    const nowInSafe = g.safeZoneStatus.inSafeZone;
+    if (prevInSafeZoneRef.current === false && nowInSafe) {
+      toast.success(`🛡️ ${t('safeZone.entered')}`, { id: 'safe-zone-enter', duration: 2400 });
+    }
+    prevInSafeZoneRef.current = nowInSafe;
+  }, [g.safeZoneStatus.inSafeZone, t]);
   useEffect(() => {
     const id = window.setInterval(() => {
       if (document.hidden) return;
@@ -1339,11 +1350,14 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       // A sudden GPS jump (base <-> real location confusion) pauses beast strikes briefly.
       if (lastStrikePosRef.current && distanceM(lastStrikePosRef.current, p.pos) > 25) strikeGraceUntilRef.current = t + 8000;
       lastStrikePosRef.current = p.pos;
-      const strikesPaused = viewRef.current !== 'user' || t < strikeGraceUntilRef.current || entryLoadingRef.current;
+      const baseRadius = p.base ? BASE_LEVELS[p.base.level].radiusM : undefined;
+      const playerSafe = isInsideSafeZone(p.pos.lat, p.pos.lng, p.base, p.outpost, baseRadius);
+      const strikesPaused = playerSafe.inSafeZone || viewRef.current !== 'user' || t < strikeGraceUntilRef.current || entryLoadingRef.current;
       const curPosMap = mobPositionsRef.current;
       const nextPosMap: Record<string, LatLng> = {};
       const nextFacings: Record<string, 'left' | 'right'> = {};
       const hostile: Extract<WorldEntity, { kind: 'creature' }>[] = [];
+      const leashedIds: string[] = [];
       let posChanged = false;
       let facingChanged = false;
 
@@ -1356,11 +1370,34 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         const curPos = curPosMap[e.id] ?? { lat: e.lat, lng: e.lng };
         const engaged = (p.damage[e.id] ?? 0) > 0;
         const dist = distanceM(p.pos, curPos);
-        const isAggro = beastAggro(e.type, dist, {
-          isNight: w.isNight,
-          engaged,
-          calm: (p.calmUntil?.[e.id] ?? 0) > t || w.inSanctuary,
-        });
+        const mobSafe = isInsideSafeZone(curPos.lat, curPos.lng, p.base, p.outpost, baseRadius);
+
+        // Strict 50m Safe Zone immunity: instant de-aggro when player is inside Base/Outpost safe zone
+        const isAggro = playerSafe.inSafeZone
+          ? false
+          : beastAggro(e.type, dist, {
+              isNight: w.isNight,
+              engaged,
+              calm: (p.calmUntil?.[e.id] ?? 0) > t || w.inSanctuary,
+            });
+
+        if (playerSafe.inSafeZone && engaged) {
+          leashedIds.push(e.id);
+        }
+
+        // Smoothly leash chasing or hostile mobs back outside the 50m safe perimeter
+        if (mobSafe.inSafeZone && mobSafe.nearestZone && (engaged || isSafeZoneExcludedMob(e.type, creatureDef(e.type)))) {
+          const leashed = stepMobOutsideSafeZone(curPos, mobSafe.nearestZone, 4.2, 5);
+          nextPosMap[e.id] = leashed;
+          nextFacings[e.id] = leashed.lng < curPos.lng ? 'left' : 'right';
+          if (Math.abs(curPos.lat - leashed.lat) > 1e-8 || Math.abs(curPos.lng - leashed.lng) > 1e-8) {
+            posChanged = true;
+            facingChanged = true;
+          }
+          if (engaged) leashedIds.push(e.id);
+          continue;
+        }
+
         if (isAggro) {
           hostile.push(e);
           // Chase toward player up to ~1.5m melee range
@@ -1436,6 +1473,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       }
       if (facingChanged) {
         setMobFacings(prev => ({ ...prev, ...nextFacings }));
+      }
+      if (leashedIds.length > 0) {
+        w.clearMobAggro(leashedIds);
       }
 
       setAggroIds(prev => { const n = new Set(hostile.map(e => e.id)); return n.size === prev.size && [...n].every(x => prev.has(x)) ? prev : n; });
@@ -1834,6 +1874,18 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                 </>
               );
             })()}
+            {g.safeZoneCircles.map((zone) => {
+              const zp = project(zone.center);
+              return (
+                <SafeZoneRing
+                  key={`safe-ring-${zone.zoneType}-${zone.center.lat.toFixed(5)}-${zone.center.lng.toFixed(5)}`}
+                  x={zp.x}
+                  y={zp.y}
+                  radiusPx={zone.radiusM / mpp}
+                  zIndex={2}
+                />
+              );
+            })}
             {s.base && g.baseDef && (() => {
               const p = project(s.base); const r = 10 / mpp;
               const baseZIndex = computeEntityZIndex(s.base.lat, activeMapCenter.lat);
@@ -2324,7 +2376,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         </div>
 
         {/* Attached carved-stone mini-pill underneath */}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 max-w-[230px]">
           {realGps && (
             <button
               type="button"
@@ -2354,6 +2406,16 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                 </>
               )}
             </button>
+          )}
+
+          {g.safeZoneStatus.inSafeZone && (
+            <div
+              className="pixelated flex items-center gap-1 rounded-xl border-2 border-[#164e3b] bg-[#1e5642]/95 px-2 py-0.5 text-[9px] font-bold text-emerald-200 shadow-[2px_2px_0_0_#1a110b] whitespace-nowrap"
+              title={t('safeZone.entered')}
+            >
+              <span className="leading-none">🛡️</span>
+              <span className="i18n-micro-label">{t('safeZone.badge')}</span>
+            </div>
           )}
 
           {s.dinoEggs?.[0] && (() => {

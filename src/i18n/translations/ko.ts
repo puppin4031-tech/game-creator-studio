@@ -46,6 +46,8 @@ export const ko = {
   'hud.indoorRetry': '🏠 실내 (GPS 재시도)',
   'hud.gpsAccuracy': '📡 GPS ±{meters}m',
   'hud.gpsSearching': '📡 검색중 (실내 전환)',
+  'safeZone.badge': '안전지대',
+  'safeZone.entered': '안전지대에 진입했습니다 (몹 공격 면역)',
   'hud.saved': '저장됨 ✓',
   'hud.eggTitle': '공룡 알 부화 진행도 · 클릭하여 펫 관리',
 

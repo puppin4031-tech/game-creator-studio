@@ -48,6 +48,8 @@ export const zh: Record<TranslationKey, string> = {
   'hud.indoorRetry': '🏠 室内 (重试GPS)',
   'hud.gpsAccuracy': '📡 GPS ±{meters}m',
   'hud.gpsSearching': '📡 定位中 (切室内)',
+  'safeZone.badge': '安全区',
+  'safeZone.entered': '已进入安全区（免疫怪物攻击）',
   'hud.saved': '已保存 ✓',
   'hud.eggTitle': '恐龙蛋孵化进度 · 点击管理宠物',
 

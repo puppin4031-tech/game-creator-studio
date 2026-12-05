@@ -48,6 +48,8 @@ export const ja: Record<TranslationKey, string> = {
   'hud.indoorRetry': '🏠 屋内 (GPS再試行)',
   'hud.gpsAccuracy': '📡 GPS ±{meters}m',
   'hud.gpsSearching': '📡 測位中 (屋内切替)',
+  'safeZone.badge': '安全地帯',
+  'safeZone.entered': '安全地帯に入りました（攻撃無効）',
   'hud.saved': '保存済み ✓',
   'hud.eggTitle': '恐竜の卵の孵化状況 · タップでペット管理',
 

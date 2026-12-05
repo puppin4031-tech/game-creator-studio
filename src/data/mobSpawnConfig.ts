@@ -161,6 +161,15 @@ export function isApexOrBossTier(type: CreatureType, def?: CreatureDef): boolean
 }
 
 /**
+ * True for mobs forbidden from spawning inside a 50m Base/Outpost Safe Zone:
+ * any hostile/aggressive mob, night-aggressive predator, Tier 5 heavy fauna, or Tier 6+ / Boss.
+ */
+export function isSafeZoneExcludedMob(type: CreatureType, def?: CreatureDef): boolean {
+  if (def?.temper === 'aggressive' || def?.nightAggressive || def?.boss) return true;
+  return getMobTrophicTier(type, def) >= 5;
+}
+
+/**
  * Computes tier weights adjusted for player level (gentle Lv.1 beginner shield
  * that shifts apex/boss weight into abundant prey & common fauna).
  */

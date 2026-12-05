@@ -24,6 +24,7 @@ import { MYSTERIOUS_ALTAR_COST, MYSTERIOUS_RECIPES, type ElectricGadgetId } from
 import { CREATURE_ATTACK_INTERVAL_MS, resolveCreatureHit, rollLoot } from '@/lib/survival/combat';
 import { RECIPES, type Recipe } from '@/lib/survival/recipes';
 import { BASE_LEVELS, CAMP_COST } from '@/lib/survival/bases';
+import { getSafeZoneCircles, isInsideSafeZone } from '@/utils/safeZone';
 import { SURVIVAL_CONFIG as C } from '@/lib/survival/config';
 import { visionBonus, reachRadius, eggReachRadius, pocketBonusKg } from '@/lib/survival/utilitySkills';
 import {
@@ -980,6 +981,14 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   sanctuariesRef.current = sanctuaries;
   const inSanctuary = sanctuaries.some((c) => distanceM(s.pos, c) <= SANCTUARY_RADIUS_M);
   const inBase = atWorkshop(s);
+  const safeZoneCircles = useMemo(
+    () => getSafeZoneCircles(s.base, s.outpost, baseDef?.radiusM),
+    [s.base, s.outpost, baseDef?.radiusM]
+  );
+  const safeZoneStatus = useMemo(
+    () => isInsideSafeZone(s.pos.lat, s.pos.lng, s.base, s.outpost, baseDef?.radiusM),
+    [s.pos.lat, s.pos.lng, s.base, s.outpost, baseDef?.radiusM]
+  );
   const weight = stackWeight(s.backpack);
   const baseCapacity = C.baseCarryKg + (s.level - 1) * C.carryPerLevelKg + ((s.base?.level ?? 0) >= 2 ? 10 : 0) + pocketBonusKg(s.techs) + villageBonuses.carryBonusKg;
   const sledMult = s.classSkills?.includes('wooden_sled') ? 1.2 : 1;
@@ -1026,8 +1035,8 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   const customMobVer = getCustomMobVersion();
   const entities: WorldEntity[] = useMemo(() => generateWorld({
     center: s.pos, radiusM: vision, now, isNight, depleted: s.depleted, terrainZones: s.terrainZones, parkCells: s.parkCells, sanctuaries,
-    safeZone: null, playerLevel: s.level,
-  }).filter(e => !(e.kind === 'creature' && s.outpost && distanceM(e, s.outpost) < C.outpostRadiusM + 15)), [s.pos, vision, now, isNight, s.depleted, s.terrainZones, s.parkCells, sanctuaries, s.outpost, customMobVer, s.level]);
+    safeZone: null, safeZones: safeZoneCircles, playerLevel: s.level,
+  }), [s.pos, vision, now, isNight, s.depleted, s.terrainZones, s.parkCells, sanctuaries, safeZoneCircles, customMobVer, s.level]);
 
   // Beasts are no longer blocked or auto-killed around the base on the world map.
   // Defense will occur inside the base village view during siege / invasion events.
@@ -3370,9 +3379,16 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     toast.success(`${valid.reduce((n, d) => n + d.count, 0)}개를 버렸습니다`);
   }, [setS]);
 
-  /** Apply external damage (e.g. another player's attack), reduced by worn armor. */
+  /** Apply external damage (e.g. another player's attack or ambient wild mob ambush), reduced by worn armor. */
   const takeDamage = useCallback((amount: number, ambush = false) => {
     const p = ref.current;
+    // Strict 50m Safe Zone immunity around Main Base & Forward Bases against ambient world mob attacks.
+    if (ambush) {
+      const baseRadius = p.base ? BASE_LEVELS[p.base.level].radiusM : undefined;
+      if (isInsideSafeZone(p.pos.lat, p.pos.lng, p.base, p.outpost, baseRadius).inSafeZone) {
+        return;
+      }
+    }
     if (ambush && escortReady(p.tribe, Date.now(), !!p.observedExpedition?.mercenary)) {
       amount = escortAmbushDamage(amount, Math.random(), p.tribe?.classId);
       if (amount <= 0) { toast.success('동행 부족민이 기습을 막아냈어요!'); return; }
@@ -3386,6 +3402,22 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const hp = p.hp - dmg;
     setS(hp <= 0 ? die({ ...p, hp }) : { ...p, hp });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setS]);
+
+  /** Clears combat engagement locks for wild mobs that were leashed back out of a 50m Safe Zone. */
+  const clearMobAggro = useCallback((mobIds: string[]) => {
+    if (!mobIds.length) return;
+    setS((p) => {
+      let changed = false;
+      const nextDamage = { ...p.damage };
+      for (const id of mobIds) {
+        if (id in nextDamage) {
+          delete nextDamage[id];
+          changed = true;
+        }
+      }
+      return changed ? { ...p, damage: nextDamage } : p;
+    });
   }, [setS]);
 
   const upgradeSkill = useCallback((id: ActiveSkill) => {
@@ -4814,7 +4846,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     specializeModularSkill,
     resetModularSpecialization,
     savedIndicator, flushSave,
-    moveOutpost, petHits, mergePets, togglePetDeploy, assignPetRole, feedPet, togglePetLock, recordTerrainZone, recordPark, visitLandmark, sellItem, buyItem, takeDamage,
+    moveOutpost, petHits, mergePets, togglePetDeploy, assignPetRole, feedPet, togglePetLock, recordTerrainZone, recordPark, visitLandmark, sellItem, buyItem, takeDamage, clearMobAggro, safeZoneStatus, safeZoneCircles,
     state: s, entities, vision, reach, isNight, inBase, baseDef, weight, capacity, weapon, maxHp: maxHpOf(s),
     moveTo, interact, eat, placeBase, upgradeBase, claimBaseUpgrade, research, claimTech, startExpedition, claimExpedition, craft, reset, dropItems,
     quest, questProgress, canClaimQuest, claimQuest, nextLevelXp: xpToNext(s.level),

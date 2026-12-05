@@ -12,6 +12,7 @@ import {
   getEffectiveTierWeights,
   getMobTrophicTier,
   getTierConfig,
+  isSafeZoneExcludedMob,
   type MobTrophicTier,
 } from '@/data/mobSpawnConfig';
 
@@ -38,6 +39,8 @@ export interface WorldQuery {
   isNight: boolean;
   depleted: Record<string, number>;
   safeZone?: { center: LatLng; radiusM: number } | null;
+  /** Multiple safe zones (Main Base + Forward Bases) where hostile/aggressive & Tier 5+ mobs never spawn. */
+  safeZones?: { center: LatLng; radiusM: number }[];
   /** Sampled real-world terrain per zone cell; absent cells use the procedural biome only. */
   terrainZones?: Record<string, TerrainZone>;
   /** Zone cells sampled as parks; creatures crowd there. */
@@ -140,27 +143,33 @@ export function generateCreatures(q: WorldQuery): WorldCreature[] {
     // Enforce base separation between primary creature spawns
     if (out.some((other) => distanceM(pos, other) < MIN_CREATURE_DISTANCE_M)) continue;
 
+    const inSafePerimeter = !!q.safeZones?.some((z) => distanceM(pos, z.center) < z.radiusM);
+
     const biome = biomeAt(pos);
     const terrain = q.terrainZones?.[zoneCellKey(pos)];
 
     // Hard cap & territory spacing checks for Tier 5 and Tier 6+ / Boss fauna
     const canSpawnApex =
+      !inSafePerimeter &&
       apexCountInRadius < MAX_APEX_MOBS_IN_RADIUS &&
       !apexPositions.some((ap) => distanceM(pos, ap) < APEX_MIN_SEPARATION_M);
     const canSpawnTier5 =
+      !inSafePerimeter &&
       !tier5Positions.some((t5) => distanceM(pos, t5) < TIER5_MIN_SEPARATION_M);
 
     let chosenTier: MobTrophicTier;
     let type: CreatureType | null = null;
 
     const bossRoll = hash01(cx, cy, epoch, 11);
-    if (inPark && bossRoll < PARK_BOSS_CHANCE && canSpawnApex) {
+    if (inPark && !inSafePerimeter && bossRoll < PARK_BOSS_CHANCE && canSpawnApex) {
       chosenTier = 7;
       type = BOSS_TYPES[Math.floor((bossRoll / PARK_BOSS_CHANCE) * BOSS_TYPES.length) % BOSS_TYPES.length];
     } else {
-      const rawTierWeights = getEffectiveTierWeights(pLv, canSpawnApex).map(([t, w]) =>
-        [t, t === 5 && !canSpawnTier5 ? 0 : w] as [MobTrophicTier, number]
-      );
+      const rawTierWeights = getEffectiveTierWeights(pLv, canSpawnApex).map(([t, w]) => {
+        if (inSafePerimeter && t >= 3) return [t, 0] as [MobTrophicTier, number];
+        if (t === 5 && !canSpawnTier5) return [t, 0] as [MobTrophicTier, number];
+        return [t, w] as [MobTrophicTier, number];
+      });
       chosenTier = pickTierRoll(rawTierWeights, hash01(cx, cy, epoch, 12));
       const tierCfg = getTierConfig(chosenTier);
 
@@ -169,6 +178,7 @@ export function generateCreatures(q: WorldQuery): WorldCreature[] {
       for (const m of tierCfg.members) {
         const def = CREATURES[m.type];
         if (!def) continue;
+        if (inSafePerimeter && isSafeZoneExcludedMob(m.type, def)) continue;
         const bw = zoneWeight(def.biomes, biome, terrain);
         const biomeFactor = bw > 0 ? Math.max(0.35, Math.min(2.2, bw / 2.5)) : 0.35;
         const nightFactor = q.isNight ? Math.max(0.25, def.nightWeight) : 1;
@@ -179,15 +189,17 @@ export function generateCreatures(q: WorldQuery): WorldCreature[] {
       for (const ct of customTypes) {
         const def = CREATURES[ct];
         if (!def) continue;
+        if (inSafePerimeter && isSafeZoneExcludedMob(ct, def)) continue;
         if (getMobTrophicTier(ct, def) !== chosenTier) continue;
         const bw = zoneWeight(def.biomes, biome, terrain);
         memberWeights.push([ct, Math.max(0.15, bw * 0.12) * (q.isNight ? def.nightWeight : 1)]);
       }
 
-      type = pickWeighted(memberWeights, hash01(cx, cy, epoch, 10)) ?? tierCfg.members[0]?.type ?? null;
+      type = pickWeighted(memberWeights, hash01(cx, cy, epoch, 10)) ?? null;
     }
 
     if (!type) continue;
+    if (inSafePerimeter && isSafeZoneExcludedMob(type, CREATURES[type])) continue;
     const id = `c:${cx}:${cy}:${epoch}`;
     if (!q.depleted[id]) {
       out.push({ id, kind: 'creature', type, lat: pos.lat, lng: pos.lng });
