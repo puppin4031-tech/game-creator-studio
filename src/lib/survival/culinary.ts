@@ -247,6 +247,9 @@ export interface ActiveFoodBuff {
     thornsPct?: number;
     undying?: boolean;
     dodgePct?: number;
+    regenOnHitPct?: number;
+    summonKind?: 'turret' | 'skeleton';
+    summonAtk?: number;
   };
 }
 

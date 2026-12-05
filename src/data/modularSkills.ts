@@ -800,3 +800,115 @@ export function getSkillCooldownMs(
   }
   return cd;
 }
+
+export interface ComputedSkillCombatStats {
+  category: SkillCategory;
+  isRanged: boolean;
+  isAwakened: boolean;
+  requiresAmmoOrWeapon: boolean;
+  cooldownSec: number;
+  durationSec: number;
+  // Attack
+  attackPower: number;
+  splashPower: number;
+  critChancePct: number;
+  // Defense
+  shieldHp: number;
+  drPct: number;
+  thornsPct: number;
+  dodgePct: number;
+  undying: boolean;
+  regenOnHitPct: number;
+  // Buff / Summon
+  atkBonusPct: number;
+  speedBonusPct: number;
+  regenHpPer5s: number;
+  summonKind: 'turret' | 'skeleton' | null;
+  summonAtk: number;
+}
+
+/**
+ * Single source of truth for skill combat stats used by BOTH execution (`useSurvivalWorld`)
+ * and UI (`SkillDetailPanel`, `RightSkillDrawer` popup) so displayed numbers match real combat.
+ */
+export function computeSkillCombatStats(
+  skillId: string,
+  playerSkill?: PlayerModularSkill,
+  weaponAtk = 0
+): ComputedSkillCombatStats {
+  const baseAction = BASE_ACTIONS[skillId as BaseActionId];
+  const fusedDef = FUSED_SKILLS_MAP[skillId];
+  const category: SkillCategory = baseAction?.category ?? fusedDef?.category ?? 'attack';
+  const level = playerSkill?.masteryLevel ?? 1;
+  const spec = playerSkill?.chosenSpecialization ?? null;
+  const isAwakened = level >= 10 || !!playerSkill?.isAwakened;
+  const isRanged = baseAction?.attackSubtype === 'ranged' || fusedDef?.attackSubtype === 'ranged';
+  const requiresAmmoOrWeapon =
+    category === 'attack' &&
+    !isAwakened &&
+    (isRanged || !!baseAction?.requiresWeapon || !!fusedDef?.stage1RequiredItem);
+
+  const cooldownMs = getSkillCooldownMs(skillId, playerSkill);
+  const cooldownSec = Math.round((cooldownMs / 1000) * 10) / 10;
+
+  // Attack stats
+  const basePow = baseAction?.basePower ?? fusedDef?.basePower ?? 12;
+  const powerGrowth = (level - 1) * (fusedDef?.powerPerLevel ?? 1.5);
+  let attackPower = Math.round(basePow + powerGrowth + weaponAtk * 0.8);
+  if (spec === 'strike') attackPower = Math.round(attackPower * 1.7);
+  const splashPower = spec === 'spread' ? Math.round(attackPower * 0.65) : 0;
+  const critChancePct = spec === 'crit' ? 45 : 10;
+
+  // Defense stats
+  const defMult = spec === 'iron_wall' ? 2.0 : 1.0;
+  const shieldHp = category === 'defense' ? Math.round((basePow * 2 + level * 5) * defMult) : 0;
+  const drPct = category === 'defense' ? Math.min(85, Math.round((20 + level * 2) * defMult)) : 0;
+  const thornsPct = category === 'defense' ? (spec === 'reflect' ? 50 : fusedDef?.vfx === 'toxic' ? 35 : 0) : 0;
+  const dodgePct = category === 'defense' ? (fusedDef?.vfx === 'wind' ? 40 : 15) : 0;
+  const undying = category === 'defense' && (spec === 'iron_wall' || fusedDef?.vfx === 'pain');
+  const regenOnHitPct = category === 'defense' && spec === 'regen' ? 15 : 0;
+
+  // Buff / Summon stats
+  const isSummon = fusedDef?.vfx === 'turret' || fusedDef?.vfx === 'skeleton';
+  const summonKind: 'turret' | 'skeleton' | null =
+    fusedDef?.vfx === 'turret' ? 'turret' : fusedDef?.vfx === 'skeleton' ? 'skeleton' : null;
+  const boostMult = spec === 'maximize' ? 1.6 : 1.0;
+  const buffBase = baseAction?.basePower ?? fusedDef?.basePower ?? 20;
+  const buffGrowth = (level - 1) * (fusedDef?.powerPerLevel ?? 1.2);
+  const atkBonusPct = category === 'buff' ? Math.round((buffBase + buffGrowth) * boostMult) : 0;
+  const speedBonusPct = category === 'buff' ? Math.round((20 + level) * boostMult) : 0;
+  const regenHpPer5s = category === 'buff' ? Math.max(2, Math.round((2 + level * 0.4) * boostMult)) : 0;
+  const summonAtk = isSummon ? Math.round((14 + level * 2.5 + weaponAtk * 0.4) * boostMult) : 0;
+
+  const baseDurationMs =
+    category === 'defense'
+      ? (fusedDef?.durationMs ?? 12_000)
+      : category === 'buff'
+        ? (fusedDef?.durationMs ?? 25_000)
+        : 0;
+  const durationMs = spec === 'eternal' ? baseDurationMs * 2 : baseDurationMs;
+  const durationSec = Math.round(durationMs / 1000);
+
+  return {
+    category,
+    isRanged,
+    isAwakened,
+    requiresAmmoOrWeapon,
+    cooldownSec,
+    durationSec,
+    attackPower,
+    splashPower,
+    critChancePct,
+    shieldHp,
+    drPct,
+    thornsPct,
+    dodgePct,
+    undying,
+    regenOnHitPct,
+    atkBonusPct,
+    speedBonusPct,
+    regenHpPer5s,
+    summonKind,
+    summonAtk,
+  };
+}

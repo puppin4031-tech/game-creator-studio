@@ -2692,6 +2692,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         <RightSkillDrawer
           modularSkills={g.modularSkills}
           cooldowns={s.cooldowns}
+          activeBuffs={s.activeBuffs}
+          weaponAtk={g.loadout.weapon ? (ITEMS[g.loadout.weapon.itemId]?.weapon?.atk ?? 0) : 0}
           ready={actionReady}
           onUseSkill={g.useModularSkill}
           onOpenSettings={(slotIdx) => {
@@ -3475,6 +3477,7 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         onClose={() => setSkillSettingsModalOpen(false)}
         modularSkills={g.modularSkills}
         initialTargetSlot={initialSkillSlot}
+        weaponAtk={g.loadout.weapon ? (ITEMS[g.loadout.weapon.itemId]?.weapon?.atk ?? 0) : 0}
         onEquipSlot={g.equipModularSlot}
         onOpenSkillBench={() => setSkillTreeModalOpen(true)}
       />

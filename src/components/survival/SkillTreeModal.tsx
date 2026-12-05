@@ -34,6 +34,7 @@ import type { ShamanClassId } from '@/lib/survival/shamanEvolution';
 import { X, Lock, Check, Sparkles, ChevronRight, Wand2, Shield, Swords, Flame, RotateCcw, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n/LanguageContext';
+import SkillDetailPanel from './SkillDetailPanel';
 
 export interface SkillTreeModalProps {
   open: boolean;
@@ -79,6 +80,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
   // My skills state
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
   const [selectedSkillId, setSelectedSkillId] = useState<string>('');
+  const [detailCollapsed, setDetailCollapsed] = useState<boolean>(false);
 
   const aff = affinityState ?? defaultAffinityState();
   const modState = modularSkills ?? defaultModularSkillsState();
@@ -443,9 +445,22 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
 
         {/* Tab 3: [내 스킬] */}
         {activeTab === 'my_skills' && (
-          <div className="flex-1 overflow-hidden p-3 sm:p-4 flex flex-col sm:flex-row gap-3">
+          <div className="flex-1 overflow-hidden p-3 sm:p-4 flex flex-col gap-2.5">
+            {/* Sticky Collapsible Skill Detail Panel at Top */}
+            {activePlayerSkill && (
+              <div className="shrink-0">
+                <SkillDetailPanel
+                  skillId={effectiveSelectedSkillId}
+                  playerSkill={activePlayerSkill}
+                  collapsed={detailCollapsed}
+                  onToggleCollapse={() => setDetailCollapsed(prev => !prev)}
+                />
+              </div>
+            )}
+
+            <div className="flex-1 min-h-0 overflow-hidden flex flex-col sm:flex-row gap-3">
             {/* Left Column: Skill Grid with Category Filter */}
-            <div className="flex-1 flex flex-col min-w-0 border-b sm:border-b-0 sm:border-r border-[#2b1d14] pr-0 sm:pr-3 pb-3 sm:pb-0">
+            <div className="flex-1 flex flex-col min-w-0 min-h-0 border-b sm:border-b-0 sm:border-r border-[#2b1d14] pr-0 sm:pr-3 pb-3 sm:pb-0">
               {/* Category Filter Tabs */}
               <div className="flex gap-1 mb-2.5">
                 {(['all', 'attack', 'defense', 'buff'] as const).map(cat => (
@@ -453,13 +468,13 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                     key={cat}
                     type="button"
                     onClick={() => setCategoryFilter(cat)}
-                    className={`flex-1 py-1 px-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                    className={`flex-1 py-1 px-1.5 rounded-lg text-[10px] font-bold transition-colors whitespace-nowrap truncate ${
                       categoryFilter === cat
                         ? 'bg-amber-500 text-stone-900'
                         : 'bg-[#292524] text-stone-300 hover:bg-[#342f2c]'
                     }`}
                   >
-                    {cat === 'all' ? '전체' : cat === 'attack' ? '⚔️ 공격' : cat === 'defense' ? '🛡️ 방어' : '✨ 보조'}
+                    {cat === 'all' ? t('skillModal.catAll') : cat === 'attack' ? t('skillModal.catAttack') : cat === 'defense' ? t('skillModal.catDefense') : t('skillModal.catBuff')}
                   </button>
                 ))}
               </div>
@@ -468,11 +483,9 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
               {unlockedIds.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#44403c] bg-[#24201d] p-4 text-center">
                   <span className="text-3xl">📜</span>
-                  <b className="text-xs text-amber-300">아직 배운 스킬이 없습니다</b>
+                  <b className="text-xs text-amber-300">{t('skillModal.noSkills')}</b>
                   <p className="text-[11px] leading-relaxed text-stone-400">
-                    떠돌이 주술사의 생존 퀘스트를 완료하면<br />
-                    <b>내려찍기 · 돌팔매질 · 웅크려 막기 · 원시 함성 · 투창 · 정밀 사격</b>을<br />
-                    차례대로 배울 수 있습니다!
+                    {t('skillModal.noSkillsHint')}
                   </p>
                 </div>
               ) : (
@@ -497,7 +510,10 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
                       <button
                         key={skillId}
                         type="button"
-                        onClick={() => setSelectedSkillId(skillId)}
+                        onClick={() => {
+                          if (!selectedSkillId) setDetailCollapsed(false);
+                          setSelectedSkillId(skillId);
+                        }}
                         className={`relative flex h-14 w-full flex-col items-center justify-center rounded-xl border p-1 text-center transition-all ${
                           isSelected
                             ? 'border-amber-400 bg-amber-950/50 shadow-[0_0_8px_rgba(245,158,11,0.5)]'
@@ -656,6 +672,7 @@ export const SkillTreeModal: React.FC<SkillTreeModalProps> = ({
               </div>
               </>
               )}
+            </div>
             </div>
           </div>
         )}

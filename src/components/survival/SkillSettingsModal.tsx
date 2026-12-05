@@ -1,22 +1,23 @@
-import { useState } from 'react';
-import { X, Check, Wand2, Plus, Sparkles, Trash2, ArrowRightLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useEffect, useState } from 'react';
+import { X, Check, Wand2, Trash2 } from 'lucide-react';
 import {
   type ModularSkillsSaveState,
   type SkillCategory,
   BASE_ACTIONS,
   FUSED_SKILLS_MAP,
-  getSkillDisplayName,
   getSkillDisplayIcon,
   type BaseActionId,
+  type PlayerModularSkill,
 } from '@/data/modularSkills';
 import { useLanguage } from '@/i18n/LanguageContext';
+import SkillDetailPanel from './SkillDetailPanel';
 
 export interface SkillSettingsModalProps {
   open: boolean;
   onClose: () => void;
   modularSkills?: ModularSkillsSaveState;
   initialTargetSlot?: 0 | 1 | 2;
+  weaponAtk?: number;
   onEquipSlot: (slotIndex: 0 | 1 | 2, skillId: string | null) => boolean;
   onOpenSkillBench?: () => void;
 }
@@ -26,12 +27,21 @@ export default function SkillSettingsModal({
   onClose,
   modularSkills,
   initialTargetSlot = 0,
+  weaponAtk = 0,
   onEquipSlot,
   onOpenSkillBench,
 }: SkillSettingsModalProps) {
-  const { t } = useLanguage();
+  const { t, tContent } = useLanguage();
   const [targetSlot, setTargetSlot] = useState<0 | 1 | 2>(initialTargetSlot);
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
+  const [inspectedSkillId, setInspectedSkillId] = useState<string | null>(null);
+  const [detailCollapsed, setDetailCollapsed] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (open) {
+      setTargetSlot(initialTargetSlot);
+    }
+  }, [open, initialTargetSlot]);
 
   if (!open) return null;
 
@@ -43,10 +53,27 @@ export default function SkillSettingsModal({
   ];
 
   const currentTargetSkillId = currentSlots[targetSlot];
-  const currentTargetSkill = currentTargetSkillId ? unlocked[currentTargetSkillId] : undefined;
+  const effectiveInspectedId =
+    (inspectedSkillId && unlocked[inspectedSkillId] ? inspectedSkillId : null) ??
+    (currentTargetSkillId && unlocked[currentTargetSkillId] ? currentTargetSkillId : null) ??
+    Object.keys(unlocked)[0] ??
+    null;
+
+  const localizedName = (skillId: string, skill?: PlayerModularSkill) => {
+    const fused = FUSED_SKILLS_MAP[skillId];
+    if (fused) {
+      const awak = (skill?.masteryLevel ?? 1) >= 10 || !!skill?.isAwakened;
+      return tContent(`fused.${fused.id}.${awak ? 'name2' : 'name1'}`);
+    }
+    const base = BASE_ACTIONS[skillId as BaseActionId];
+    if (base) return tContent(`baseAction.${base.id}.name`);
+    return skillId;
+  };
 
   // Handles clicking a skill from the catalog
   const handleSelectSkill = (skillId: string) => {
+    if (!inspectedSkillId) setDetailCollapsed(false);
+    setInspectedSkillId(skillId);
     onEquipSlot(targetSlot, skillId);
   };
 
@@ -102,7 +129,7 @@ export default function SkillSettingsModal({
               const skillId = currentSlots[index];
               const isSelected = targetSlot === index;
               const skill = skillId ? unlocked[skillId] : undefined;
-              const name = skillId ? getSkillDisplayName(skillId, skill) : t('skillModal.emptySlot');
+              const name = skillId ? localizedName(skillId, skill) : t('skillModal.emptySlot');
               const icon = skillId ? getSkillDisplayIcon(skillId) : '+';
               const level = skill?.masteryLevel ?? 1;
               const isAwakened = level >= 10 || !!skill?.isAwakened;
@@ -111,7 +138,10 @@ export default function SkillSettingsModal({
                 <button
                   key={index}
                   type="button"
-                  onClick={() => setTargetSlot(index)}
+                  onClick={() => {
+                    setTargetSlot(index);
+                    if (skillId && unlocked[skillId]) setInspectedSkillId(skillId);
+                  }}
                   className={`relative flex flex-col items-center justify-between p-2.5 rounded-xl border-3 transition-all cursor-pointer min-w-0 ${
                     isSelected
                       ? 'border-amber-400 bg-amber-950/50 shadow-[0_0_12px_rgba(245,158,11,0.5)] ring-2 ring-amber-400/60'
@@ -157,8 +187,20 @@ export default function SkillSettingsModal({
           </div>
         </div>
 
-        {/* ── Bottom Section: Unlocked Skills Catalog ── */}
+        {/* ── Bottom Section: Sticky Collapsible Detail Panel + Unlocked Skills Catalog ── */}
         <div className="flex-1 flex flex-col min-h-0 p-3 sm:p-4 space-y-2.5">
+          {/* Sticky Collapsible Skill Detail Panel */}
+          <div className="shrink-0">
+            <SkillDetailPanel
+              skillId={effectiveInspectedId}
+              playerSkill={effectiveInspectedId ? unlocked[effectiveInspectedId] : undefined}
+              weaponAtk={weaponAtk}
+              collapsed={detailCollapsed}
+              onToggleCollapse={() => setDetailCollapsed(prev => !prev)}
+              compact
+            />
+          </div>
+
           {/* Category Filter Tabs */}
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 flex-1">
@@ -215,7 +257,7 @@ export default function SkillSettingsModal({
               .map(skillId => {
                 const skill = unlocked[skillId];
                 const icon = getSkillDisplayIcon(skillId);
-                const name = getSkillDisplayName(skillId, skill);
+                const name = localizedName(skillId, skill);
                 const level = skill.masteryLevel ?? 1;
                 const isAwakened = level >= 10 || !!skill.isAwakened;
 

@@ -83,6 +83,7 @@ import {
   getSkillDisplayIcon,
   getSkillCooldownMs,
   getSkillVfxMeta,
+  computeSkillCombatStats,
   type UnifiedSkillVfxKind,
 } from '@/data/modularSkills';
 import { settleFoodSpoilage, SMOKE_CURING_MS, TAVERN_RECIPES, SHAMAN_CUISINE_RECIPES, type SmokehouseBatch, type ActiveFoodBuff, type CookingJob, type ShamanDishDef } from '@/lib/survival/culinary';
@@ -2046,6 +2047,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         let activeBuffs = [...p.activeBuffs];
         let buffChanged = false;
 
+        const incomingBeforeDefense = reducedCounter;
         for (let i = 0; i < activeBuffs.length; i++) {
           const b = activeBuffs[i];
           if (b.expiresAt <= Date.now()) continue;
@@ -2077,15 +2079,23 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
             buffChanged = true;
           }
 
-          // 4. Thorns Reflect
-          if (b.effects.thornsPct && b.effects.thornsPct > 0) {
-            const reflected = Math.max(1, Math.round(reducedCounter * (b.effects.thornsPct / 100)));
+          // 4. Thorns Reflect (calculated on pre-mitigation blocked/incoming damage)
+          if (b.effects.thornsPct && b.effects.thornsPct > 0 && incomingBeforeDefense > 0) {
+            const reflected = Math.max(1, Math.round(incomingBeforeDefense * (b.effects.thornsPct / 100)));
             const currDmg = next.damage[e.id] ?? 0;
             next.damage[e.id] = currDmg + reflected;
             toast.error(`🪞 [${b.name}] 가시 반사! ${d.name}에게 ${reflected} 피해 반사`);
           }
 
-          // 5. Undying Survival Guard
+          // 5. Vital Ward (Regen on Hit specialization)
+          if (b.effects.regenOnHitPct && b.effects.regenOnHitPct > 0 && incomingBeforeDefense > 0) {
+            const maxHpCur = maxHpOf(next);
+            const healAmt = Math.max(4, Math.round(maxHpCur * (b.effects.regenOnHitPct / 100)));
+            hp = Math.min(maxHpCur, hp + healAmt);
+            toast.success(`💚 [${b.name}] 재생 발동! 체력 +${healAmt} 회복`);
+          }
+
+          // 6. Undying Survival Guard
           if (b.effects.undying && hp - reducedCounter <= 0) {
             reducedCounter = Math.max(0, hp - 1);
             toast.warning(`💀 [${b.name}] 불사의 의지 발동! 죽음의 문턱에서 생존했습니다!`);
@@ -2095,7 +2105,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         }
 
         if (buffChanged) {
-          next.activeBuffs = activeBuffs.filter(b => (b.effects.shieldHp ?? 1) > 0);
+          next.activeBuffs = activeBuffs.filter(b => b.expiresAt > Date.now());
         }
       }
 
@@ -2647,16 +2657,18 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
     const updatedSkillIds = currentSlots.filter((id): id is string => Boolean(id));
 
-    setS({
+    const updatedSave: WorldSave = {
       ...p,
       modularSkills: {
         ...currentModState,
         equippedSkillSlots: currentSlots,
         equippedSkillIds: updatedSkillIds,
       },
-    });
+    };
+    setS(updatedSave);
+    void flushSave();
     return true;
-  }, [setS]);
+  }, [setS, flushSave]);
 
   const equipModularSkill = useCallback((skillId: string, slotIndex: number): boolean => {
     const p = ref.current;
@@ -2687,16 +2699,18 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
     const updatedSkillIds = currentSlots.filter((id): id is string => Boolean(id));
 
-    setS({
+    const updatedSave: WorldSave = {
       ...p,
       modularSkills: {
         ...currentModState,
         equippedSkillSlots: currentSlots,
         equippedSkillIds: updatedSkillIds,
       },
-    });
+    };
+    setS(updatedSave);
+    void flushSave();
     return true;
-  }, [setS]);
+  }, [setS, flushSave]);
 
   const specializeModularSkill = useCallback((skillId: string, specId: string): boolean => {
     const p = ref.current;
@@ -2843,11 +2857,18 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     let lastTotalPower: number | undefined;
     let lastIsCrit = false;
 
+    const weaponAtk = weapon ? (ITEMS[weapon.itemId]?.weapon?.atk ?? 0) : 0;
+    const computed = computeSkillCombatStats(skillId, playerSkill, weaponAtk);
+
     if (category === 'attack') {
-      const creatures = entities.filter(
-        (e): e is Extract<WorldEntity, { kind: 'creature' }> => e.kind === 'creature' && !next.depleted[e.id]
-          && (weaponSkillRange === undefined || distanceM(p.pos, e) <= weaponSkillRange)
-      );
+      const creatures = entities
+        .filter(
+          (e): e is Extract<WorldEntity, { kind: 'creature' }> =>
+            e.kind === 'creature' &&
+            !next.depleted[e.id] &&
+            (weaponSkillRange === undefined || distanceM(p.pos, e) <= weaponSkillRange)
+        )
+        .sort((a, b) => distanceM(p.pos, a) - distanceM(p.pos, b));
       if (creatures.length === 0) {
         toast.info('주변에 공격할 대상이 없습니다.');
         return false;
@@ -2855,31 +2876,49 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
       const targetCreature = targetEntityId && isWeaponSkill(skillId)
         ? creatures.find(c => c.id === targetEntityId)
-        : creatures.find(c => c.id === targetEntityId) || creatures.sort((a, b) => distanceM(p.pos, a) - distanceM(p.pos, b))[0];
+        : creatures.find(c => c.id === targetEntityId) || creatures[0];
       if (!targetCreature) { toast.warning('선택한 대상이 무기 사거리 밖에 있습니다.'); return false; }
       primaryTargetPos = { lat: targetCreature.lat, lng: targetCreature.lng };
 
-      const basePow = baseAction?.basePower ?? fusedDef?.basePower ?? 12;
-      const powerGrowth = (playerSkill.masteryLevel - 1) * (fusedDef?.powerPerLevel ?? 1.5);
-      let totalPower = Math.round(
-        basePow + powerGrowth + (weapon ? ITEMS[weapon.itemId]?.weapon?.atk ?? 0 : 0) * 0.8
-      );
-      totalPower = levelStat(totalPower + (p.permanentStats?.atkBonus ?? 0), p.level);
+      // Apply active ATK% buffs (from buff skills or cooked dishes) + level/permanent scaling
+      const activeAtkBuffPct = (next.activeBuffs ?? [])
+        .filter(b => b.expiresAt > at && b.effects.atkBonusPct)
+        .reduce((sum, b) => sum + (b.effects.atkBonusPct ?? 0), 0);
 
+      let totalPower = Math.round(
+        levelStat(computed.attackPower + (p.permanentStats?.atkBonus ?? 0), p.level) *
+          (1 + activeAtkBuffPct / 100)
+      );
       const spec = playerSkill.chosenSpecialization;
-      const isCrit = (spec === 'crit' && Math.random() < 0.45) || Math.random() < 0.1 + (p.permanentStats?.critBonus ?? 0);
+      const isCrit = Math.random() * 100 < computed.critChancePct + (p.permanentStats?.critBonus ?? 0) * 100;
       if (isCrit) totalPower = Math.round(totalPower * 1.8);
-      if (spec === 'strike') totalPower = Math.round(totalPower * 1.7);
+
+      // Crit specialization guarantees elemental status proc (burn/poison bonus or freeze calm)
+      const elementalProc = spec === 'crit';
+      if (elementalProc && (fusedDef?.vfx === 'ice' || fusedDef?.vfx === 'water' || fusedDef?.vfx === 'wind')) {
+        next.calmUntil = { ...(next.calmUntil ?? {}), [targetCreature.id]: at + 2500 };
+      } else if (elementalProc) {
+        totalPower += Math.max(4, Math.round(totalPower * 0.2));
+      }
 
       lastTotalPower = totalPower;
       lastIsCrit = isCrit;
 
-      const hitTargets = spec === 'spread' ? creatures.slice(0, 3) : [targetCreature];
+      const secondaryTargets =
+        spec === 'spread'
+          ? creatures
+              .filter(c => c.id !== targetCreature.id && distanceM(targetCreature, c) <= 15)
+              .slice(0, 2)
+          : [];
+      const hitList: { mob: Extract<WorldEntity, { kind: 'creature' }>; dmg: number }[] = [
+        { mob: targetCreature, dmg: totalPower },
+        ...secondaryTargets.map(m => ({ mob: m, dmg: Math.max(1, Math.round(totalPower * 0.65)) })),
+      ];
 
-      for (const t of hitTargets) {
+      for (const { mob: t, dmg } of hitList) {
         const cDef = creatureDef(t.type);
         const currDmg = next.damage[t.id] ?? 0;
-        const newDmg = currDmg + totalPower;
+        const newDmg = currDmg + dmg;
 
         if (newDmg >= cDef.hp) {
           delete next.damage[t.id];
@@ -2906,7 +2945,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         } else {
           next.damage[t.id] = newDmg;
           toast.success(
-            `⚔️ [${displayName}] 적중! ${cDef.name}에게 ${totalPower} 피해${isCrit ? ' (💥치명타!)' : ''}`
+            `⚔️ [${displayName}] 적중! ${cDef.name}에게 ${dmg} 피해${isCrit ? ' (💥치명타!)' : ''}${elementalProc ? ' · 상태이상!' : ''}`
           );
         }
       }
@@ -2919,27 +2958,20 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
       next = learn(next, checkInspiration(next.gathered, next.techs));
     } else if (category === 'defense') {
-      const basePow = baseAction?.basePower ?? fusedDef?.basePower ?? 15;
       const spec = playerSkill.chosenSpecialization;
-      const mult = spec === 'iron_wall' ? 2.0 : 1.0;
-      const shieldVal = Math.round((basePow * 2 + playerSkill.masteryLevel * 5) * mult);
-      const drVal = Math.min(85, Math.round((20 + playerSkill.masteryLevel * 2) * mult));
-      const thornsVal = spec === 'reflect' ? 50 : fusedDef?.vfx === 'toxic' ? 35 : 0;
-      const undyingVal = spec === 'iron_wall' || fusedDef?.vfx === 'pain';
-      const dodgeVal = fusedDef?.vfx === 'wind' ? 40 : 15;
-
       const newBuff: ActiveFoodBuff = {
         id: `skill-defense-${skillId}`,
         icon: getSkillDisplayIcon(skillId),
         desc: displayName,
         name: `${displayName} (${isAwakened ? '각성' : 'Lv.' + playerSkill.masteryLevel})`,
-        expiresAt: at + (spec === 'eternal' ? 24_000 : 12_000),
+        expiresAt: at + computed.durationSec * 1000,
         effects: {
-          shieldHp: shieldVal,
-          drPct: drVal,
-          thornsPct: thornsVal,
-          undying: undyingVal,
-          dodgePct: dodgeVal,
+          shieldHp: computed.shieldHp,
+          drPct: computed.drPct,
+          thornsPct: computed.thornsPct,
+          undying: computed.undying,
+          dodgePct: computed.dodgePct,
+          regenOnHitPct: computed.regenOnHitPct,
         },
       };
 
@@ -2954,22 +2986,21 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         ...(next.activeBuffs ?? []).filter(b => b.expiresAt > at && b.id !== newBuff.id),
         newBuff,
       ];
-      toast.success(`🛡️ [${displayName}] 방어 태세 가동! (보호막: ${shieldVal}, 피해감소: ${drVal}%)`);
+      toast.success(`🛡️ [${displayName}] 방어 태세 가동! (보호막: ${computed.shieldHp}, 피해감소: ${computed.drPct}%)`);
     } else {
-      const spec = playerSkill.chosenSpecialization;
-      const durationMs = spec === 'eternal' ? 45_000 : 25_000;
-      const boostMult = spec === 'maximize' ? 1.6 : 1.0;
-
       const newBuff: ActiveFoodBuff = {
         id: `skill-buff-${skillId}`,
         icon: getSkillDisplayIcon(skillId),
         desc: displayName,
-        name: `${displayName} 버프`,
-        expiresAt: at + durationMs,
+        name: `${displayName}`,
+        expiresAt: at + computed.durationSec * 1000,
         effects: {
-          atkBonusPct: Math.round(20 * boostMult),
-          speedBonusPct: Math.round(30 * boostMult),
-          regenHpPer5s: Math.round(3 * boostMult),
+          atkBonusPct: computed.atkBonusPct,
+          speedBonusPct: computed.speedBonusPct,
+          regenHpPer5s: computed.regenHpPer5s,
+          ...(computed.summonKind
+            ? { summonKind: computed.summonKind, summonAtk: computed.summonAtk }
+            : {}),
         },
       };
 
@@ -2978,7 +3009,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         newBuff,
       ];
       toast.success(
-        `${vfxMeta.icon} [${displayName}] 발동! 공격력+${newBuff.effects.atkBonusPct}%, 이동속도+${newBuff.effects.speedBonusPct}%`
+        computed.summonKind
+          ? `${vfxMeta.icon} [${displayName}] 소환! (${computed.durationSec}초간 자동 공격 · 공격력 ${computed.summonAtk})`
+          : `${vfxMeta.icon} [${displayName}] 발동! 공격력+${computed.atkBonusPct}%, 이동속도+${computed.speedBonusPct}% (${computed.durationSec}초)`
       );
     }
 
@@ -2991,7 +3024,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const expReq = expRequiredForMasteryLevel(updatedSkill.masteryLevel);
     if (updatedSkill.masteryExp >= expReq && updatedSkill.masteryLevel < 20) {
       updatedSkill.masteryLevel += 1;
-      updatedSkill.masteryExp = 0;
+      updatedSkill.masteryExp = Math.max(0, updatedSkill.masteryExp - expReq);
       toast.success(`🎉 [${displayName}] 숙련도 상승! Lv.${updatedSkill.masteryLevel}`);
 
       if (updatedSkill.masteryLevel === 10 && !updatedSkill.isAwakened) {
@@ -3024,6 +3057,107 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     });
     return true;
   }, [capacity, entities, weapon, setS, recordCodexResource, recordCodexBoss]);
+
+  // Active Summon Auto-Attack (2.5s) & Buff HP Regen (5s) loop — runs ONLY while an active summon/regen buff exists
+  const hasActiveSummonOrRegen = (s.activeBuffs ?? []).some(
+    b => b.expiresAt > Date.now() && (b.effects.summonKind || (b.effects.regenHpPer5s ?? 0) > 0)
+  );
+  useEffect(() => {
+    if (!hasActiveSummonOrRegen) return;
+    let tickCount = 0;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      tickCount += 1;
+      const at = Date.now();
+      const p = ref.current;
+      const liveBuffs = (p.activeBuffs ?? []).filter(b => b.expiresAt > at);
+      if (liveBuffs.length === 0) return;
+
+      let next: WorldSave | null = null;
+      const ensureNext = () => {
+        if (!next) {
+          next = {
+            ...p,
+            damage: { ...p.damage },
+            depleted: { ...p.depleted },
+            gathered: { ...p.gathered },
+            activeBuffs: liveBuffs,
+          };
+        }
+        return next;
+      };
+
+      // 1. Buff HP Regeneration every 5 seconds (every 2nd tick)
+      if (tickCount % 2 === 0) {
+        const regenTotal = liveBuffs.reduce((sum, b) => sum + (b.effects.regenHpPer5s ?? 0), 0);
+        const maxHp = maxHpOf(p);
+        if (regenTotal > 0 && p.hp < maxHp) {
+          const n = ensureNext();
+          n.hp = Math.min(maxHp, n.hp + regenTotal);
+        }
+      }
+
+      // 2. Active Summon (Turret / Skeleton) Auto-Attack against nearest living mob within 45m
+      const summons = liveBuffs.filter(b => b.effects.summonKind && (b.effects.summonAtk ?? 0) > 0);
+      if (summons.length > 0) {
+        const curDepleted = next?.depleted ?? p.depleted;
+        const nearest = entities
+          .filter(
+            (e): e is Extract<WorldEntity, { kind: 'creature' }> =>
+              e.kind === 'creature' && !curDepleted[e.id] && distanceM(p.pos, e) <= 45
+          )
+          .sort((a, b) => distanceM(p.pos, a) - distanceM(p.pos, b))[0];
+
+        if (nearest) {
+          for (const sumBuff of summons) {
+            const n = ensureNext();
+            if (n.depleted[nearest.id]) break;
+            const dmg = sumBuff.effects.summonAtk ?? 12;
+            const cDef = creatureDef(nearest.type);
+            const newDmg = (n.damage[nearest.id] ?? 0) + dmg;
+            if (newDmg >= cDef.hp) {
+              delete n.damage[nearest.id];
+              n.depleted[nearest.id] = at;
+              const got = rollLoot(cDef.loot);
+              const fits = stackWeight(got) <= capacity - stackWeight(n.backpack);
+              if (fits) {
+                n.backpack = addStacks(n.backpack, got);
+                for (const item of got) {
+                  n.gathered[item.itemId] = (n.gathered[item.itemId] ?? 0) + item.count;
+                  recordCodexResource(item.itemId);
+                }
+              }
+              n.kills = (n.kills ?? 0) + 1;
+              if (cDef.boss) {
+                n.rescueTokens = Math.min(2, (n.rescueTokens ?? 0) + 1);
+                recordCodexBoss(nearest.type);
+              }
+              next = gainXp(n, cDef.xp);
+              toast.success(`${sumBuff.icon} [${sumBuff.name}] ${cDef.name} 처치! (+${cDef.xp} XP)`);
+            } else {
+              n.damage[nearest.id] = newDmg;
+            }
+            setSkillEffect({
+              id: sumBuff.id,
+              at,
+              vfxKind: sumBuff.effects.summonKind === 'turret' ? 'turret' : 'skeleton',
+              color: sumBuff.effects.summonKind === 'turret' ? '#38bdf8' : '#a855f7',
+              icon: sumBuff.icon,
+              label: sumBuff.name,
+              isRanged: sumBuff.effects.summonKind === 'turret',
+              category: 'buff',
+              targetPos: { lat: nearest.lat, lng: nearest.lng },
+              damage: dmg,
+              isCrit: false,
+            });
+          }
+        }
+      }
+
+      if (next) setS(next);
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [hasActiveSummonOrRegen, entities, capacity, setS, recordCodexResource, recordCodexBoss]);
   const construct = useCallback((kind: 'palisade' | 'outpost') => {
     const result = buildStructure(ref.current, kind, enabledRef.current);
     if (result.ok === false) { toast.warning(result.reason); return; }
