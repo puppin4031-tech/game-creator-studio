@@ -43,6 +43,7 @@ export type VillageBuildingId =
   | 'golden_totem'
   | 'rex_skull'
   | 'flower_bed'
+  | 'building_trading_post'
   | 'custom_intent_building';
 
 export type ShamanSkillId =
@@ -72,6 +73,8 @@ export interface VillageBuildingDef {
   name: string;
   category: VillageBuildingCategory;
   unlockBaseLevel: 1 | 2 | 3;
+  /** Minimum chief/player level required to place this building (e.g. Lv.5 for Trading Post). */
+  minPlayerLevel?: number;
   maxHp: number;
   cost: Stack[];
   blueprintCost?: Stack[];
@@ -653,6 +656,32 @@ export const VILLAGE_BUILDINGS: Record<VillageBuildingId, VillageBuildingDef> = 
     heightTiles: 1,
     footprintLabel: '2칸 (2×1)',
   },
+  building_trading_post: {
+    id: 'building_trading_post',
+    name: '장터',
+    category: 'facility',
+    unlockBaseLevel: 1,
+    minPlayerLevel: 5,
+    maxHp: 550,
+    cost: [S('branch', 4), S('cordage', 2), S('hide', 1)],
+    desc: '전국 모든 부족 마을을 잇는 떠돌이 상인 형제들의 2×2 교역 천막. NPC 상점과 유저 간 조개화폐·물물교환 장터를 이용할 수 있습니다.',
+    effectLabel: '4칸 (2×2) · Lv.5 해금 · 상점 & 유저 장터',
+    icon: '🐚',
+    restSpot: true,
+    maxCount: 1,
+    widthTiles: 2,
+    heightTiles: 2,
+    footprintLabel: '4칸 (2×2)',
+    residentBonus: 1,
+    idleYield: {
+      itemId: 'shell',
+      icon: '🐚',
+      label: '조개 통행세',
+      intervalMs: 2 * 3_600_000,
+      amountPerCycle: 2,
+      maxCount: 6,
+    },
+  },
   custom_intent_building: {
     id: 'custom_intent_building',
     name: '특수 맞춤 건축물',
@@ -793,7 +822,8 @@ export function canPlaceVillageBuilding(
   buildingId: VillageBuildingId,
   x: number,
   y: number,
-  baseLevel: 1 | 2 | 3
+  baseLevel: 1 | 2 | 3,
+  playerLevel?: number
 ): { ok: true } | { ok: false; reason: string } {
   const def = VILLAGE_BUILDINGS[buildingId];
   if (!def) return { ok: false, reason: '알 수 없는 시설입니다' };
@@ -801,6 +831,9 @@ export function canPlaceVillageBuilding(
   const gridSize = getVillageGridSize(state.shamanLevel ?? 1);
   if (cells.some(c => !inVillageBounds(c.x, c.y, gridSize))) {
     return { ok: false, reason: `${def.name}(${def.footprintLabel})이(가) 마을 경계를 벗어납니다` };
+  }
+  if (def.minPlayerLevel && playerLevel !== undefined && playerLevel < def.minPlayerLevel) {
+    return { ok: false, reason: `족장 Lv.${def.minPlayerLevel} 달성 시 해금됩니다` };
   }
   if (baseLevel < def.unlockBaseLevel) {
     return { ok: false, reason: `거점 Lv.${def.unlockBaseLevel} 달성 시 해금됩니다` };

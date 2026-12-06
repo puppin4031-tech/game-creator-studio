@@ -26,6 +26,8 @@ export const facilitiesKo = {
   'fac.smokehouse.sub': '훈연 · 보관',
   'fac.tavern.title': '원시주막',
   'fac.tavern.sub': '음식 · 가마솥',
+  'fac.trading_post.title': '장터',
+  'fac.trading_post.sub': '상점 · 물물교환',
   'fac.altar.title': '고대제단',
   'fac.altar.sub': '발명 · 각성',
 
@@ -232,6 +234,7 @@ export const facilitiesKo = {
   'vb.golden_totem': '황금 토템',
   'vb.rex_skull': '티렉스 두개골',
   'vb.flower_bed': '원시 꽃밭',
+  'vb.building_trading_post': '장터',
   'vb.custom_intent_building': '커스텀 건축물',
 
   // ── VillageHUD Phases, Heatmaps & Shaman Resource HUD ──

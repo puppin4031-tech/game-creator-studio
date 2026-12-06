@@ -216,6 +216,8 @@ export const ITEMS = def({
   primal_sap: { name: '황금 송진액', desc: '거대한 원시 침엽수에서 흘러나온 끈끈한 고접착 황금 수액.', category: 'material', rarity: 'common', weight: 0.6, sprite: 'item-primal-sap' },
   volcanic_ash: { name: '화산재 비료', desc: '풍부한 대지의 미네랄을 함유한 회색 화산재. 토양을 비옥하게 한다.', category: 'material', rarity: 'uncommon', weight: 1.0, sprite: 'item-volcanic-ash' },
   dragon_bone: { name: '고룡의 뼈', desc: '태고의 전설적 대형 용족 골격 파편. 신성한 무기와 제단의 핵심 촉매.', category: 'material', rarity: 'epic', weight: 3.0, sprite: 'item-dragon-bone' },
+  wild_honey: { name: '석청', desc: '절벽과 고목의 틈에서 채취한 귀한 야생 벌꿀. 허기 +30 · 체력 +15', category: 'food', rarity: 'rare', weight: 0.3, sprite: 'item-primal-sap', food: { hunger: 30, hp: 15 } },
+  reed: { name: '갈대', desc: '물가 습지에서 자라는 질긴 갈대 줄기. 바구니·지붕·피리 재료.', category: 'material', rarity: 'common', weight: 0.2, sprite: 'item-fiber' },
 });
 
 export type ItemId = keyof typeof ITEMS;

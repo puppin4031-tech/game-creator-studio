@@ -14,7 +14,7 @@ import { detectInitialLanguage, translateWorld } from '@/i18n/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Json } from '@/integrations/supabase/types';
-import { ITEMS, requiredRangedAmmo, findAvailableAmmo, computeRangedReach, type ItemId } from '@/lib/survival/items';
+import { ITEMS, isGearItem, requiredRangedAmmo, findAvailableAmmo, computeRangedReach, type ItemId } from '@/lib/survival/items';
 import { CREATURES, NODES, creatureDef, nodeDef, type LootRoll } from '@/lib/survival/entities';
 import { activePetAbilities, bleedDamage, walkLimitKmh, regenHp, REGEN_INTERVAL_MS } from '@/lib/survival/petAbilities';
 import { MAX_WALK_KMH } from '@/lib/survival/walkPace';
@@ -26,6 +26,7 @@ import { RECIPES, type Recipe } from '@/lib/survival/recipes';
 import { BASE_LEVELS, CAMP_COST } from '@/lib/survival/bases';
 import { getSafeZoneCircles, isInsideSafeZone } from '@/utils/safeZone';
 import { useLanguage } from '@/i18n/LanguageContext';
+import type { CustomGearSnapshot, MarketListing } from '@/lib/survival/tradingPost';
 import { SURVIVAL_CONFIG as C } from '@/lib/survival/config';
 import { visionBonus, reachRadius, eggReachRadius, pocketBonusKg } from '@/lib/survival/utilitySkills';
 import {
@@ -223,6 +224,10 @@ export interface WorldSave extends WorldProgress, EraProgress, ElectricState {
   cookingJobs?: CookingJob[];
   codex?: CodexState;
   affinityState?: AffinityState;
+  /** True once the player accepted the Lv.5 Wandering Merchant Brothers intro event. */
+  marketMerchantIntroduced?: boolean;
+  /** Tracks per-epoch NPC shop purchase counts (`<epoch>:<itemId>`). */
+  marketShopPurchases?: Record<string, number>;
   modularSkills?: ModularSkillsSaveState;
   lastTickAt: number;
 }
@@ -494,6 +499,11 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
   merged.activeElectricGadgets = Array.isArray(p.activeElectricGadgets) ? p.activeElectricGadgets.filter(g => merged.mysteriousRelics!.includes(g)) : [];
   merged.electricWalkAccM = Math.max(0, Number(p.electricWalkAccM) || 0);
   merged.musketArmed = p.musketArmed === true;
+  merged.marketMerchantIntroduced = p.marketMerchantIntroduced === true;
+  merged.marketShopPurchases =
+    p.marketShopPurchases && typeof p.marketShopPurchases === 'object'
+      ? (p.marketShopPurchases as Record<string, number>)
+      : {};
 
   const defaultMod = defaultModularSkillsState();
   if (p.modularSkills && typeof p.modularSkills === 'object') {
@@ -1822,6 +1832,208 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     setS({ ...p, backpack: addStacks(left, [{ itemId: 'shell', count: price }]) });
     toast.success(`${ITEMS[itemId].name}을(를) 판매하여 조개 ${price}개를 획득했습니다!`);
   }, [setS]);
+
+  // ── Trading Post (`장터`) & Wandering Merchant Brothers Actions ──
+  const acceptMerchantIntro = useCallback(() => {
+    setS((p) => ({ ...p, marketMerchantIntroduced: true }));
+    setTimeout(flushSave, 0);
+  }, [setS, flushSave]);
+
+  const buyFromMerchantShop = useCallback((itemId: ItemId, shellCost: number, epochKey: string): boolean => {
+    const p = ref.current;
+    const paid = payAccessible(p, [{ itemId: 'shell', count: shellCost }]);
+    if (!paid) {
+      toast.error(tRef.current('market.errNotEnoughShells', { need: shellCost }));
+      return false;
+    }
+    const prevPurchases = p.marketShopPurchases ?? {};
+    setS({
+      ...paid,
+      storage: addStacks(paid.storage, [{ itemId, count: 1 }]),
+      marketShopPurchases: {
+        ...prevPurchases,
+        [epochKey]: (prevPurchases[epochKey] ?? 0) + 1,
+      },
+    });
+    setTimeout(flushSave, 0);
+    toast.success(tRef.current('market.shopBoughtToast', { name: tItemRef.current(itemId, ITEMS[itemId]?.name ?? itemId) }));
+    return true;
+  }, [setS, flushSave]);
+
+  const sellToMerchantShop = useCallback((itemId: ItemId, qty: number, shellEarned: number): boolean => {
+    const p = ref.current;
+    const paid = payAccessible(p, [{ itemId, count: qty }]);
+    if (!paid) {
+      toast.error(tRef.current('market.errNotEnoughItem'));
+      return false;
+    }
+    setS({
+      ...paid,
+      backpack: addStacks(paid.backpack, [{ itemId: 'shell', count: shellEarned }]),
+    });
+    setTimeout(flushSave, 0);
+    toast.success(
+      tRef.current('market.shopSoldToast', {
+        name: tItemRef.current(itemId, ITEMS[itemId]?.name ?? itemId),
+        qty,
+        shells: shellEarned,
+      }),
+    );
+    return true;
+  }, [setS, flushSave]);
+
+  const escrowMarketItem = useCallback(
+    (params: { kind: 'stack' | 'gear'; itemId: ItemId; qty: number; gearUid?: string }): CustomGearSnapshot | boolean => {
+      const p = ref.current;
+      if (params.kind === 'stack') {
+        const paid = payAccessible(p, [{ itemId: params.itemId, count: params.qty }]);
+        if (!paid) {
+          toast.error(tRef.current('market.errNotEnoughItem'));
+          return false;
+        }
+        setS(paid);
+        setTimeout(flushSave, 0);
+        return true;
+      }
+      const equippedSet = new Set(Object.values(p.equipped ?? {}).filter(Boolean));
+      if (!params.gearUid || equippedSet.has(params.gearUid)) {
+        toast.warning(tRef.current('market.errSelectGear'));
+        return false;
+      }
+      const inBag = p.gear.find((g) => g.uid === params.gearUid);
+      const inStore = (p.storedGear ?? []).find((g) => g.uid === params.gearUid);
+      const piece = inBag ?? inStore;
+      if (!piece) {
+        toast.error(tRef.current('market.errNotEnoughItem'));
+        return false;
+      }
+      const inv = (p.inventions ?? []).find((i) => i.id === piece.itemId);
+      setS({
+        ...p,
+        gear: p.gear.filter((g) => g.uid !== piece.uid),
+        storedGear: (p.storedGear ?? []).filter((g) => g.uid !== piece.uid),
+      });
+      setTimeout(flushSave, 0);
+      return { gear: piece, ...(inv ? { invention: inv } : {}) };
+    },
+    [setS, flushSave],
+  );
+
+  const restoreMarketItem = useCallback(
+    (listing: MarketListing) => {
+      setS((p) => {
+        if (listing.custom_item_json?.gear) {
+          const snap = listing.custom_item_json;
+          const nextInvs = snap.invention && !(p.inventions ?? []).some((i) => i.id === snap.invention!.id)
+            ? [...(p.inventions ?? []), snap.invention]
+            : p.inventions;
+          if (snap.invention) registerInventions([snap.invention]);
+          return {
+            ...p,
+            inventions: nextInvs,
+            storedGear: [...(p.storedGear ?? []), snap.gear],
+          };
+        }
+        return {
+          ...p,
+          storage: addStacks(p.storage, [{ itemId: listing.item_id as ItemId, count: listing.quantity }]),
+        };
+      });
+      setTimeout(flushSave, 0);
+    },
+    [setS, flushSave],
+  );
+
+  const completeBuyerPurchase = useCallback(
+    (listing: MarketListing): boolean => {
+      const p = ref.current;
+      const cost: Stack[] =
+        listing.payment_type === 'shell'
+          ? [{ itemId: 'shell', count: listing.price_shells ?? 1 }]
+          : listing.barter_item_id
+            ? [{ itemId: listing.barter_item_id, count: listing.barter_quantity ?? 1 }]
+            : [];
+      const paid = payAccessible(p, cost);
+      if (!paid) return false;
+
+      if (listing.custom_item_json?.gear) {
+        const snap = listing.custom_item_json;
+        const nextInvs = snap.invention && !(paid.inventions ?? []).some((i) => i.id === snap.invention!.id)
+          ? [...(paid.inventions ?? []), snap.invention]
+          : paid.inventions;
+        if (snap.invention) registerInventions([snap.invention]);
+        setS({
+          ...paid,
+          inventions: nextInvs,
+          storedGear: [...(paid.storedGear ?? []), { ...snap.gear, uid: crypto.randomUUID() }],
+        });
+      } else if (listing.item_id in ITEMS && isGearItem(listing.item_id as ItemId)) {
+        const def = ITEMS[listing.item_id as ItemId];
+        setS({
+          ...paid,
+          storedGear: [
+            ...(paid.storedGear ?? []),
+            {
+              uid: crypto.randomUUID(),
+              itemId: listing.item_id as ItemId,
+              quality: 'NORMAL',
+              durability: def.durability ?? 50,
+              maxDurability: def.durability ?? 50,
+            },
+          ],
+        });
+      } else {
+        setS({
+          ...paid,
+          storage: addStacks(paid.storage, [{ itemId: listing.item_id as ItemId, count: listing.quantity }]),
+        });
+      }
+      setTimeout(flushSave, 0);
+      return true;
+    },
+    [setS, flushSave],
+  );
+
+  const refundBuyerPayment = useCallback(
+    (listing: MarketListing) => {
+      setS((p) => {
+        const refund: Stack[] =
+          listing.payment_type === 'shell'
+            ? [{ itemId: 'shell', count: listing.price_shells ?? 1 }]
+            : listing.barter_item_id
+              ? [{ itemId: listing.barter_item_id, count: listing.barter_quantity ?? 1 }]
+              : [];
+        return { ...p, storage: addStacks(p.storage, refund) };
+      });
+    },
+    [setS],
+  );
+
+  const claimSellerPayout = useCallback(
+    (listing: MarketListing) => {
+      setS((p) => {
+        const payout: Stack[] =
+          listing.payment_type === 'shell'
+            ? [{ itemId: 'shell', count: listing.price_shells ?? 1 }]
+            : listing.barter_item_id
+              ? [{ itemId: listing.barter_item_id, count: listing.barter_quantity ?? 1 }]
+              : [];
+        return {
+          ...p,
+          backpack:
+            listing.payment_type === 'shell'
+              ? addStacks(p.backpack, payout)
+              : p.backpack,
+          storage:
+            listing.payment_type === 'barter'
+              ? addStacks(p.storage, payout)
+              : p.storage,
+        };
+      });
+      setTimeout(flushSave, 0);
+    },
+    [setS, flushSave],
+  );
 
   const buyItem = useCallback((itemId: ItemId) => {
     const p = ref.current;
@@ -3876,7 +4088,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     if (!p.base) { toast.warning('먼저 거점을 세우세요'); return false; }
     if (!atWorkshop(p) && !options.indoor) { toast.warning('거점 반경 안에서 건설할 수 있어요'); return false; }
     const v = ensureVillageState(p.village, !!p.altar);
-    const check = canPlaceVillageBuilding(v, buildingId, x, y, p.base.level);
+    const check = canPlaceVillageBuilding(v, buildingId, x, y, p.base.level, p.level);
     if (check.ok === false) { toast.warning(check.reason); return false; }
     const def = VILLAGE_BUILDINGS[buildingId];
     const paid0 = payCost(p, def.cost); const paid = paid0 && { ...p, ...paid0 };
@@ -4859,7 +5071,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     specializeModularSkill,
     resetModularSpecialization,
     savedIndicator, flushSave,
-    moveOutpost, petHits, mergePets, togglePetDeploy, assignPetRole, feedPet, togglePetLock, recordTerrainZone, recordPark, visitLandmark, sellItem, buyItem, takeDamage, clearMobAggro, safeZoneStatus, safeZoneCircles,
+    moveOutpost, petHits, mergePets, togglePetDeploy, assignPetRole, feedPet, togglePetLock, recordTerrainZone, recordPark, visitLandmark, sellItem, buyItem, acceptMerchantIntro, buyFromMerchantShop, sellToMerchantShop, escrowMarketItem, restoreMarketItem, completeBuyerPurchase, refundBuyerPayment, claimSellerPayout, takeDamage, clearMobAggro, safeZoneStatus, safeZoneCircles,
     state: s, entities, vision, reach, isNight, inBase, baseDef, weight, capacity, weapon, maxHp: maxHpOf(s),
     moveTo, interact, eat, placeBase, upgradeBase, claimBaseUpgrade, research, claimTech, startExpedition, claimExpedition, craft, reset, dropItems,
     quest, questProgress, canClaimQuest, claimQuest, nextLevelXp: xpToNext(s.level),

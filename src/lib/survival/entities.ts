@@ -82,6 +82,7 @@ export const NODES = {
     loot: [
       { itemId: 'flint', min: 1, max: 2 },
       { itemId: 'rock_salt', min: 1, max: 2, chance: 0.7 },
+      { itemId: 'wild_honey', min: 1, max: 1, chance: 0.22 },
     ],
     xp: 4, respawnMin: 20,
     biomes: { rocky: 4, plains: 2, forest: 1 },
@@ -99,6 +100,7 @@ export const NODES = {
     name: '맑은 옹달샘', sprite: 'node-clay', hp: 2, requires: { kind: 'none', tier: 0 },
     loot: [
       { itemId: 'spring_water', min: 2, max: 3 },
+      { itemId: 'reed', min: 1, max: 2, chance: 0.65 },
       { itemId: 'clay', min: 0, max: 1, chance: 0.5 },
     ],
     xp: 4, respawnMin: 15,
@@ -131,7 +133,7 @@ export const NODES = {
   },
   oak_tree: {
     name: '참나무', sprite: 'node-oak', hp: 4, requires: { kind: 'chop', tier: 1 },
-    loot: [{ itemId: 'log', min: 2, max: 3 }, { itemId: 'branch', min: 1, max: 2 }], xp: 8, respawnMin: 30,
+    loot: [{ itemId: 'log', min: 2, max: 3 }, { itemId: 'branch', min: 1, max: 2 }, { itemId: 'wild_honey', min: 1, max: 1, chance: 0.2 }], xp: 8, respawnMin: 30,
     biomes: { forest: 5, plains: 1, wetland: 1 },
   },
   pine_tree: {
@@ -239,7 +241,7 @@ export const CREATURES = {
   },
   dodo: {
     name: '도도새', sprite: 'mob-dodo', hp: 12, atk: 2, temper: 'passive', escapeChance: 0.4,
-    loot: [{ itemId: 'raw_meat', min: 1, max: 2 }, { itemId: 'fiber', min: 1, max: 2 }], xp: 10,
+    loot: [{ itemId: 'raw_meat', min: 1, max: 2 }, { itemId: 'fiber', min: 1, max: 2 }, { itemId: 'primal_feather', min: 1, max: 2, chance: 0.65 }], xp: 10,
     biomes: { plains: 4, forest: 2 }, nightWeight: 0.1,
   },
   boar: {
@@ -249,17 +251,17 @@ export const CREATURES = {
   },
   wolf: {
     name: '회색 늑대', sprite: 'mob-wolf', hp: 24, atk: 5, temper: 'aggressive', nightAggressive: true,
-    loot: [{ itemId: 'hide', min: 1, max: 2 }, { itemId: 'fur', min: 1, max: 1, chance: 0.45 }, { itemId: 'bone', min: 1, max: 2 }, { itemId: 'raw_meat', min: 1, max: 1 }], xp: 26,
+    loot: [{ itemId: 'hide', min: 1, max: 2 }, { itemId: 'fur', min: 1, max: 1, chance: 0.45 }, { itemId: 'bone', min: 1, max: 2 }, { itemId: 'sinew', min: 1, max: 1, chance: 0.5 }, { itemId: 'raw_meat', min: 1, max: 1 }], xp: 26,
     biomes: { forest: 3, rocky: 3, plains: 1 }, nightWeight: 2.5,
   },
   raptor: {
     name: '랩터', sprite: 'mob-raptor', hp: 36, atk: 8, temper: 'aggressive',
-    loot: [{ itemId: 'hide', min: 2, max: 3 }, { itemId: 'bone', min: 2, max: 3 }, { itemId: 'raw_meat', min: 2, max: 2 }], xp: 45,
+    loot: [{ itemId: 'hide', min: 2, max: 3 }, { itemId: 'bone', min: 2, max: 3 }, { itemId: 'sinew', min: 1, max: 2, chance: 0.6 }, { itemId: 'raw_meat', min: 2, max: 2 }], xp: 45,
     biomes: { rocky: 3, forest: 1, plains: 1 }, nightWeight: 1.4,
   },
   eagle: {
     name: '거대 독수리', sprite: 'mob-eagle', hp: 28, atk: 6, temper: 'aggressive',
-    loot: [{ itemId: 'hide', min: 1, max: 2 }, { itemId: 'raw_meat', min: 1, max: 2 }, { itemId: 'bone', min: 1, max: 2 }], xp: 35,
+    loot: [{ itemId: 'hide', min: 1, max: 2 }, { itemId: 'primal_feather', min: 1, max: 3 }, { itemId: 'raw_meat', min: 1, max: 2 }, { itemId: 'bone', min: 1, max: 2 }], xp: 35,
     biomes: { rocky: 4, plains: 2 }, nightWeight: 1.2,
   },
   sabertooth: {

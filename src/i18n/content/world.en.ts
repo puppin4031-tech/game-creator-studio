@@ -85,6 +85,8 @@ export const worldEn: Record<WorldContentKey, string> = {
 
   // ── 159 Items ──
   'item.branch': 'Branch',
+  'item.wild_honey': 'Cliff Honey',
+  'item.reed': 'Wild Reed',
   'item.log': 'Log',
   'item.fiber': 'Plant Fiber',
   'item.flint': 'Flint',

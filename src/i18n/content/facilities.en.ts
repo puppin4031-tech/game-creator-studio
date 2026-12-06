@@ -28,6 +28,8 @@ export const facilitiesEn: Record<FacilitiesKey, string> = {
   'fac.smokehouse.sub': 'Smoke · Store',
   'fac.tavern.title': 'Primal Tavern',
   'fac.tavern.sub': 'Cook · Cauldron',
+  'fac.trading_post.title': 'Market',
+  'fac.trading_post.sub': 'Shop · Barter',
   'fac.altar.title': 'Ancient Altar',
   'fac.altar.sub': 'Invent · Awaken',
 
@@ -234,6 +236,7 @@ export const facilitiesEn: Record<FacilitiesKey, string> = {
   'vb.golden_totem': 'Golden Totem',
   'vb.rex_skull': 'T-Rex Skull',
   'vb.flower_bed': 'Wildflower Bed',
+  'vb.building_trading_post': 'Trading Post',
   'vb.custom_intent_building': 'Custom Building',
 
   // ── VillageHUD Phases, Heatmaps & Shaman Resource HUD ──

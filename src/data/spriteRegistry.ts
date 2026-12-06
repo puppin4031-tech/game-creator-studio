@@ -115,6 +115,7 @@ export const HUNTER_TARGETS: SpriteTargetEntry[] = [
 
 export const TRIBE_TARGETS: SpriteTargetEntry[] = [
   { key: 'tribe', label: '부족민 (공통 기본)', category: 'tribe' },
+  { key: 'npc_wandering_merchant', label: '🐚 떠돌이 상인 형제 (장터 NPC)', category: 'tribe' },
   ...TRIBE_CLASS_LIST.map(c => ({
     key: `tribe:${c.id}`,
     label: `부족 용병 · ${c.icon} ${c.name} (${c.role})`,
@@ -151,6 +152,7 @@ export const BUILDING_TARGETS: SpriteTargetEntry[] = [
   { key: 'bld-workshop', label: '🔨 시설 · 건축 공방', category: 'building' },
   { key: 'bld-barracks', label: '⚔️ 시설 · 원정대 막사', category: 'building' },
   { key: 'bld-altar', label: '🗿 시설 · 고대 제단', category: 'building' },
+  { key: 'building_trading_post', label: '🐚 시설 · 장터 (2×2 교역 천막)', category: 'building' },
 ];
 
 /** Village canvas image key -> admin sprite key for per-facility art. */
@@ -165,6 +167,7 @@ export const FACILITY_ART_KEYS: ReadonlyArray<readonly [string, string]> = [
   ['bld_watchtower', 'bld-watchtower'],
   ['bld_treehouse', 'bld-treehouse'],
   ['bld_dino_shelter', 'bld-dino-shelter'],
+  ['building_trading_post', 'building_trading_post'],
 ];
 
 export const NODE_TARGETS: SpriteTargetEntry[] = [

@@ -85,6 +85,8 @@ export const worldZh: Record<WorldContentKey, string> = {
 
   // ── 159 Items ──
   'item.branch': '树枝',
+  'item.wild_honey': '石蜜',
+  'item.reed': '芦苇',
   'item.log': '原木',
   'item.fiber': '植物纤维',
   'item.flint': '燧石',

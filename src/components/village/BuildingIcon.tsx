@@ -31,6 +31,7 @@ import shamanTent from '@/assets/survival/building-icons/shaman_tent.webp.asset.
 import goldenTotem from '@/assets/survival/building-icons/golden_totem.webp.asset.json';
 import rexSkull from '@/assets/survival/building-icons/rex_skull.webp.asset.json';
 import flowerBed from '@/assets/survival/building-icons/flower_bed.webp.asset.json';
+import { TRADING_POST_PIXEL_ART_URL } from '@/assets/survival/tradingPostPixelArt';
 
 const BUILDING_ICONS: Record<VillageBuildingId, { url: string }> = {
   wood_pillar: woodPillar,
@@ -58,6 +59,7 @@ const BUILDING_ICONS: Record<VillageBuildingId, { url: string }> = {
   golden_totem: goldenTotem,
   rex_skull: rexSkull,
   flower_bed: flowerBed,
+  building_trading_post: { url: TRADING_POST_PIXEL_ART_URL },
   custom_intent_building: buildWorkshop,
 };
 

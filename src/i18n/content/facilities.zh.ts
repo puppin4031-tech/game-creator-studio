@@ -28,6 +28,8 @@ export const facilitiesZh: Record<FacilitiesKey, string> = {
   'fac.smokehouse.sub': '熏制 · 储藏',
   'fac.tavern.title': '原始酒馆',
   'fac.tavern.sub': '烹饪 · 大锅',
+  'fac.trading_post.title': '集市',
+  'fac.trading_post.sub': '商店 · 以物易物',
   'fac.altar.title': '古代祭坛',
   'fac.altar.sub': '发明 · 觉醒',
 
@@ -234,6 +236,7 @@ export const facilitiesZh: Record<FacilitiesKey, string> = {
   'vb.golden_totem': '黄金图腾',
   'vb.rex_skull': '霸王龙头骨',
   'vb.flower_bed': '原始花坛',
+  'vb.building_trading_post': '集市',
   'vb.custom_intent_building': '自定义建筑',
 
   // ── VillageHUD Phases, Heatmaps & Shaman Resource HUD ──

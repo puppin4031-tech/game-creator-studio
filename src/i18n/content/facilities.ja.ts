@@ -28,6 +28,8 @@ export const facilitiesJa: Record<FacilitiesKey, string> = {
   'fac.smokehouse.sub': '燻煙 · 保管',
   'fac.tavern.title': '原始酒場',
   'fac.tavern.sub': '料理 · 大鍋',
+  'fac.trading_post.title': '市場',
+  'fac.trading_post.sub': '商店 · 物々交換',
   'fac.altar.title': '古代祭壇',
   'fac.altar.sub': '発明 · 覚醒',
 
@@ -234,6 +236,7 @@ export const facilitiesJa: Record<FacilitiesKey, string> = {
   'vb.golden_totem': '黄金トーテム',
   'vb.rex_skull': 'Tレックス頭蓋骨',
   'vb.flower_bed': '原始の花壇',
+  'vb.building_trading_post': '市場',
   'vb.custom_intent_building': 'カスタム建築',
 
   // ── VillageHUD Phases, Heatmaps & Shaman Resource HUD ──

@@ -43,6 +43,7 @@ interface BuildToolbarProps {
   onSelectTerrainTool: (t: TerrainToolKind) => void;
   vState: VillageState;
   baseLevel: 1 | 2 | 3;
+  playerLevel?: number;
   ownedPool: Stack[];
   shamanSkills?: ShamanSkillMap;
   spoiledCount: number;
@@ -66,6 +67,7 @@ export default function BuildToolbar({
   onSelectTerrainTool,
   vState,
   baseLevel,
+  playerLevel = 1,
   ownedPool,
   shamanSkills,
   spoiledCount,
@@ -81,7 +83,7 @@ export default function BuildToolbar({
     { id: 'defense', icon: ShieldAlert, label: tFac('vbar.tabDefense') },
   ] as const;
   const filteredCatalog = VILLAGE_BUILDING_LIST.filter(
-    b => catFilter === 'all' || b.category === catFilter
+    b => b.id !== 'custom_intent_building' && (catFilter === 'all' || b.category === catFilter)
   );
 
   return (
@@ -196,7 +198,8 @@ export default function BuildToolbar({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 overflow-y-auto">
               {filteredCatalog.map(def => {
                 const artisanOk = isArtisanUnlocked(shamanSkills, def.id);
-                const unlocked = baseLevel >= def.unlockBaseLevel && artisanOk;
+                const playerLvOk = !def.minPlayerLevel || playerLevel >= def.minPlayerLevel;
+                const unlocked = baseLevel >= def.unlockBaseLevel && artisanOk && playerLvOk;
                 const affordable = hasAll(ownedPool, def.cost);
                 const count = vState.buildings.filter(b => b.buildingId === def.id).length;
                 const capped = def.maxCount !== undefined && count >= def.maxCount;
@@ -232,7 +235,9 @@ export default function BuildToolbar({
                             {tFac('vbar.tiles', { n: def.widthTiles * def.heightTiles, w: def.widthTiles, h: def.heightTiles })}
                           </span>
                           {!unlocked ? (
-                            <span className="text-destructive font-semibold">Lv.{def.unlockBaseLevel}</span>
+                            <span className="text-destructive font-semibold">
+                              {!playerLvOk ? `족장 Lv.${def.minPlayerLevel}` : `Lv.${def.unlockBaseLevel}`}
+                            </span>
                           ) : capped ? (
                             <span className="text-muted-foreground">{tFac('vbar.capped')}</span>
                           ) : !affordable ? (

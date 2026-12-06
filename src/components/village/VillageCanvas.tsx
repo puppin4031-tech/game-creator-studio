@@ -67,6 +67,7 @@ import tribeGathererArt from '@/assets/survival/tribe/gatherer.png';
 import tribeRangedArt from '@/assets/survival/tribe/ranged.png';
 import tribeAssassinArt from '@/assets/survival/tribe/assassin.png';
 import { FACILITY_ART_KEYS } from '@/data/spriteRegistry';
+import { TRADING_POST_PIXEL_ART_URL } from '@/assets/survival/tradingPostPixelArt';
 
 export type TerrainToolKind = 'none' | 'path' | 'clear';
 
@@ -141,6 +142,7 @@ const IMAGE_URLS: Record<string, string> = {
   bld_watchtower: watchtowerArt.url,
   bld_treehouse: treehouseArt.url,
   bld_dino_shelter: dinoShelterArt.url,
+  building_trading_post: TRADING_POST_PIXEL_ART_URL,
 };
 
 /** Era buildings borrow a village type for gameplay; this picks their own look by tile uid (visual only). */
@@ -214,6 +216,8 @@ function imageKeyForBuilding(id: VillageBuildingId): string {
     case 'tribal_hall':
     case 'custom_intent_building':
       return 'tribal_hall';
+    case 'building_trading_post':
+      return 'building_trading_post';
     default:
       return 'hut';
   }

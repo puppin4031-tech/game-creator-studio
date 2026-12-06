@@ -158,6 +158,9 @@ interface Props {
   onTreatTribe?: () => boolean;
   onToggleEscort?: () => void;
   onOpenBaseTab?: (tab: 'village' | 'lab' | 'craft' | 'storage' | 'expedition' | 'pets') => void;
+  onOpenTradingPost?: () => void;
+  focusBuildId?: VillageBuildingId | null;
+  onClearFocusBuild?: () => void;
   onOpenObjectives?: () => void;
   onPlaceCustomBuilding?: (params: {
     name: string;
@@ -309,6 +312,9 @@ export default function BaseVillageView({
   cookingJobs = [],
   onCookShamanDish,
   onClaimShamanCooking,
+  onOpenTradingPost,
+  focusBuildId,
+  onClearFocusBuild,
 }: Props) {
   const { tContent, tFac } = useLanguage();
   const [showEraConsole, setShowEraConsole] = useState(false);
@@ -577,6 +583,10 @@ export default function BaseVillageView({
   );
 
   const handleOpenBuildingFacility = (placed: PlacedVillageBuilding) => {
+    if (placed.buildingId === 'building_trading_post' && onOpenTradingPost) {
+      onOpenTradingPost();
+      return;
+    }
     const modal = modalForBuilding(placed.buildingId);
     if (modal) {
       openFacility(modal);
@@ -584,6 +594,14 @@ export default function BaseVillageView({
     }
     setBuildingPopup(placed);
   };
+
+  useEffect(() => {
+    if (!focusBuildId) return;
+    setSelectedBuildId(focusBuildId);
+    setBuildMode(true);
+    setBottomTab('build');
+    onClearFocusBuild?.();
+  }, [focusBuildId, onClearFocusBuild]);
 
   const handleDemolishBuilding = (uid: string) => {
     const target = vState.buildings.find(b => b.uid === uid);
@@ -791,6 +809,15 @@ export default function BaseVillageView({
           <Button key={id} variant="outline" className="pixel-btn h-11 shrink-0 px-2 text-[11px] whitespace-nowrap"
             onClick={() => openFacility(id)}>{tFac(`fac.${id}.title`)}</Button>
         ))}
+        {vState.buildings.some(b => b.buildingId === 'building_trading_post') && onOpenTradingPost && (
+          <Button
+            variant="outline"
+            className="pixel-btn h-11 shrink-0 border-amber-500/60 bg-amber-950/30 px-2.5 text-[11px] font-bold text-amber-300 whitespace-nowrap"
+            onClick={onOpenTradingPost}
+          >
+            🐚 {tFac('fac.trading_post.title')}
+          </Button>
+        )}
         <Button variant="outline" className="pixel-btn h-11 shrink-0 px-2 text-[11px] whitespace-nowrap" onClick={() => setShowEraConsole(true)}>
           {tContent('eraUi.openConsoleBtn', { era: tContent(`era.${eraProgress.currentEra}.name`) })}
         </Button>
@@ -992,6 +1019,7 @@ export default function BaseVillageView({
         onSelectTerrainTool={setTerrainTool}
         vState={vState}
         baseLevel={baseLevel}
+        playerLevel={playerLevel}
         ownedPool={ownedPool}
         shamanSkills={vState.shamanSkills}
         spoiledCount={spoiledCount}

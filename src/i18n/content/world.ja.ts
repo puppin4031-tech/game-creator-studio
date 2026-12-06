@@ -85,6 +85,8 @@ export const worldJa: Record<WorldContentKey, string> = {
 
   // ── 159 Items ──
   'item.branch': '木の枝',
+  'item.wild_honey': '岩蜜',
+  'item.reed': '葦（アシ）',
   'item.log': '丸太',
   'item.fiber': '植物繊維',
   'item.flint': '火打石',

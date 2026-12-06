@@ -5,6 +5,7 @@ import { SHAMAN_CUISINE_RECIPES } from '@/lib/survival/culinary';
 import { MYSTERIOUS_RECIPES } from '@/data/mysteriousTechItems';
 import { SUB_ENERGY_HIDDEN_QUESTS } from '@/data/subEnergyHiddenQuests';
 import { getMobTrophicTier, type MobTrophicTier } from '@/data/mobSpawnConfig';
+import { isMerchantShopItem } from '@/lib/survival/tradingPost';
 import type { Stack } from '@/lib/survival/types';
 
 export interface GatherSource {
@@ -43,7 +44,8 @@ export interface MaterialSourceInfo {
   hunt: HuntSource[];
   craft: CraftSource[];
   shamanOnly: ShamanExclusiveSource | null;
-  special: ('trade' | 'era_building' | 'expedition')[] ;
+  merchantShopPrice: number | null;
+  special: ('trade' | 'era_building' | 'expedition')[];
 }
 
 /**
@@ -159,12 +161,14 @@ export function resolveMaterialSources(itemId: ItemId): MaterialSourceInfo {
     special.push('expedition');
   }
 
+  const shopEntry = isMerchantShopItem(itemId);
   const info: MaterialSourceInfo = {
     itemId,
     gather,
     hunt,
     craft,
     shamanOnly,
+    merchantShopPrice: shopEntry ? shopEntry.buyFromNpcShells : null,
     special,
   };
   sourceCache.set(itemId, info);

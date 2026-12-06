@@ -83,6 +83,8 @@ export const worldKo = {
 
   // ── 159 Items ──
   'item.branch': '나뭇가지',
+  'item.wild_honey': '석청',
+  'item.reed': '갈대',
   'item.log': '통나무',
   'item.fiber': '식물 섬유',
   'item.flint': '부싯돌',

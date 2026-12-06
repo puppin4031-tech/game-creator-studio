@@ -178,9 +178,14 @@ export const MaterialSourcePopover: React.FC = () => {
             </div>
           )}
 
-          {/* 5. Special Sources (Trade / Era Buildings) */}
-          {sources.special.length > 0 && (
+          {/* 5. Special Sources (Merchant Shop / Trade / Era Buildings) */}
+          {(sources.merchantShopPrice != null || sources.special.length > 0) && (
             <div className="rounded-xl border-2 border-[#2b1d14] bg-[#2b1d14]/70 p-2 space-y-1">
+              {sources.merchantShopPrice != null && (
+                <div className="text-[10px] font-bold text-amber-300">
+                  {t('guide.merchantShop', { shells: sources.merchantShopPrice })}
+                </div>
+              )}
               {sources.special.includes('trade') && (
                 <div className="text-[10px] font-bold text-sky-200">{t('guide.trade')}</div>
               )}

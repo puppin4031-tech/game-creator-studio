@@ -116,6 +116,9 @@ import { TrackerProvider, useTracker, type PinnedGoalTarget } from '@/contexts/T
 import { PinnedTrackerHud } from '@/components/survival/PinnedTrackerHud';
 import { MaterialSourcePopover } from '@/components/survival/MaterialSourcePopover';
 import { PinGoalButton } from '@/components/survival/PinGoalButton';
+import { MerchantIntroModal } from '@/components/survival/MerchantIntroModal';
+import { TradingPostModal } from '@/components/survival/TradingPostModal';
+import type { VillageBuildingId } from '@/lib/survival/village';
 import { isInsideSafeZone, stepMobOutsideSafeZone } from '@/utils/safeZone';
 import { isSafeZoneExcludedMob } from '@/data/mobSpawnConfig';
 import { researchJobsOf } from '@/lib/survival/abilities';
@@ -527,6 +530,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
     tribe={s.tribe ? { count: s.tribe.count, trainLevel: s.tribe.trainLevel ?? 0, ratio: tribeRatio(s.tribe), maxHp: Math.max(1, Math.round(g.maxHp * tribeRatio(s.tribe) * s.tribe.count)), injured: tribeInjured(s.tribe, Date.now()), starving: !!s.tribe.starving, classId: s.tribe.classId, classCounts: s.tribe.classCounts, mercenaryName: s.mercenary?.name } : undefined} />;
   const [panel, setPanel] = useState<Panel>('none');
   const [altarOpen, setAltarOpen] = useState(false);
+  const [tradingPostOpen, setTradingPostOpen] = useState(false);
+  const [merchantSnoozed, setMerchantSnoozed] = useState(false);
+  const [focusVillageBuildId, setFocusVillageBuildId] = useState<VillageBuildingId | null>(null);
   const [baseTab, setBaseTab] = useState<'village' | 'lab' | 'craft' | 'storage' | 'expedition' | 'pets'>('village');
   const [craftCat, setCraftCat] = useState<CraftCat>('all');
 
@@ -3076,6 +3082,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       onOpenBaseTab={tab => setBaseTab(tab)}
                       onOpenObjectives={() => setPanel('quests')}
                       onReplayTutorial={handleReplayTutorial}
+                      onOpenTradingPost={() => setTradingPostOpen(true)}
+                      focusBuildId={focusVillageBuildId}
+                      onClearFocusBuild={() => setFocusVillageBuildId(null)}
                     />
                   )}
                   {baseTab === 'lab' && <>
@@ -3615,6 +3624,42 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
       />
       <PinnedTrackerHud />
       <MaterialSourcePopover />
+      <MerchantIntroModal
+        open={
+          !entryLoading &&
+          s.level >= 5 &&
+          !s.marketMerchantIntroduced &&
+          !merchantSnoozed &&
+          !(s.village?.buildings ?? []).some(b => b.buildingId === 'building_trading_post')
+        }
+        onAccept={() => {
+          g.acceptMerchantIntro();
+          setFocusVillageBuildId('building_trading_post');
+          setBaseTab('village');
+          setPanel('base');
+        }}
+        onLater={() => setMerchantSnoozed(true)}
+      />
+      <TradingPostModal
+        open={tradingPostOpen}
+        onClose={() => setTradingPostOpen(false)}
+        userId={user?.id}
+        playerNickname={chiefName || presence.name}
+        backpack={s.backpack}
+        storage={s.storage}
+        gear={s.gear}
+        storedGear={s.storedGear ?? []}
+        equippedUids={new Set(Object.values(s.equipped ?? {}).filter((u): u is string => Boolean(u)))}
+        inventions={s.inventions ?? []}
+        shopPurchases={s.marketShopPurchases}
+        onBuyFromShop={g.buyFromMerchantShop}
+        onSellToShop={g.sellToMerchantShop}
+        onEscrowForListing={g.escrowMarketItem}
+        onRestoreListingItem={g.restoreMarketItem}
+        onCompleteBuyerPurchase={g.completeBuyerPurchase}
+        onRefundBuyerPayment={g.refundBuyerPayment}
+        onClaimSellerPayout={g.claimSellerPayout}
+      />
     </div>
       </ContextThemeWrapper>
       </TrackerProvider>
