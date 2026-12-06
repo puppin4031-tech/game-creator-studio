@@ -3,6 +3,7 @@ import type { ItemId } from '@/lib/survival/items';
 import type { PlacedVillageBuilding, VillageState } from '@/lib/survival/village';
 import { buildingAtTile, VILLAGE_BUILDINGS } from '@/lib/survival/village';
 import type { ShamanClassId } from '@/lib/survival/shamanEvolution';
+import type { SiegeImpact } from './siegePresentation';
 
 export type TerrainTileKind = 'grass' | 'forest' | 'rock' | 'water' | 'path';
 export type HeatmapOverlayKind = 'none' | 'light' | 'defense' | 'happiness' | 'traffic';
@@ -58,6 +59,7 @@ export interface SimEnemy {
   facing: 1 | -1;
   attackCooldownSec: number;
   hitFlashSec: number;
+  siegeImpact?: SiegeImpact;
   spawnDir: CardinalDir;
 }
 

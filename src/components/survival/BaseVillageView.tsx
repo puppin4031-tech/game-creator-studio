@@ -310,7 +310,7 @@ export default function BaseVillageView({
   onCookShamanDish,
   onClaimShamanCooking,
 }: Props) {
-  const { tContent } = useLanguage();
+  const { tContent, tFac } = useLanguage();
   const [showEraConsole, setShowEraConsole] = useState(false);
   const eraPerks = eraBenefits(eraProgress);
   const vState = useMemo(() => ensureVillageState(village, hasAltar), [village, hasAltar]);
@@ -786,11 +786,15 @@ export default function BaseVillageView({
         onHarvestAllBubbles={onHarvestAllBubbles ? () => onHarvestAllBubbles() : undefined}
       />
 
-      {!hudCollapsed && (
-        <Button variant="outline" className="pixel-btn min-h-10 w-full gap-2 text-xs whitespace-nowrap truncate" onClick={() => setShowEraConsole(true)}>
+      <nav aria-label="거점 시설 바로가기" className="flex gap-1 overflow-x-auto overscroll-x-contain border-y border-border py-1">
+        {(['shaman', 'tribal_hall', 'civ_tech', 'workshop', 'armory', 'smokehouse', 'tavern', 'altar'] as const).map(id => (
+          <Button key={id} variant="outline" className="pixel-btn h-11 shrink-0 px-2 text-[11px] whitespace-nowrap"
+            onClick={() => openFacility(id)}>{tFac(`fac.${id}.title`)}</Button>
+        ))}
+        <Button variant="outline" className="pixel-btn h-11 shrink-0 px-2 text-[11px] whitespace-nowrap" onClick={() => setShowEraConsole(true)}>
           {tContent('eraUi.openConsoleBtn', { era: tContent(`era.${eraProgress.currentEra}.name`) })}
         </Button>
-      )}
+      </nav>
       <EraCivilizationModal open={showEraConsole} onClose={() => setShowEraConsole(false)} progress={eraProgress} storage={storage} backpack={backpack} ready={ready && inBase} onDevelop={onDevelopArtifact} onBuild={onBuildEraBuilding} />
       {/* 2. Star of the Show: 60fps True Isometric & Top-Down Interactive Village Canvas */}
       <VillageCanvas
@@ -1028,7 +1032,7 @@ export default function BaseVillageView({
             <div className="flex items-start justify-between gap-2 border-b-2 border-foreground pb-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center border-2 border-foreground bg-card text-xl">
-                  <BuildingIcon buildingId={buildingPopup.buildingId} className="h-9 w-9" />
+                  <BuildingIcon buildingId={buildingPopup.buildingId} placed={buildingPopup} className="h-9 w-9" />
                 </span>
                 <div>
                   <b className="text-sm">

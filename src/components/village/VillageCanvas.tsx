@@ -1,3 +1,11 @@
+import custom_arrow_tower from '@/assets/survival/buildings/custom_arrow_tower.webp.asset.json';
+import custom_healing_shelter from '@/assets/survival/buildings/custom_healing_shelter.webp.asset.json';
+import custom_reinforced_storage from '@/assets/survival/buildings/custom_reinforced_storage.webp.asset.json';
+import custom_beacon_tower from '@/assets/survival/buildings/custom_beacon_tower.webp.asset.json';
+import custom_weatherproof_hut from '@/assets/survival/buildings/custom_weatherproof_hut.webp.asset.json';
+import custom_spiked_barrier from '@/assets/survival/buildings/custom_spiked_barrier.webp.asset.json';
+import { customBuildingArtKey, buildingDisplayScale } from '@/lib/survival/buildingPresentation';
+import { siegeImpactProgress } from '@/lib/sim/siegePresentation';
 import type { EraProgress } from '@/lib/survival/eraProgression';
 import BuildingIcon from './BuildingIcon';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
@@ -95,6 +103,12 @@ interface VillageCanvasProps {
 }
 
 const IMAGE_URLS: Record<string, string> = {
+  custom_arrow_tower: custom_arrow_tower.url,
+  custom_healing_shelter: custom_healing_shelter.url,
+  custom_reinforced_storage: custom_reinforced_storage.url,
+  custom_beacon_tower: custom_beacon_tower.url,
+  custom_weatherproof_hut: custom_weatherproof_hut.url,
+  custom_spiked_barrier: custom_spiked_barrier.url,
   campfire: campfireImg,
   hut: hutImg,
   cave: caveImg,
@@ -468,6 +482,10 @@ export default function VillageCanvas({
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const theme = getComputedStyle(document.documentElement);
+    const impactColor = theme.getPropertyValue('--siege-impact').trim();
+    const debrisColor = theme.getPropertyValue('--siege-debris').trim();
     let uiSyncAccumulator = 0;
 
     const frame = (now: number) => {
@@ -868,14 +886,19 @@ export default function VillageCanvas({
             }
 
             // Upright Sprite (NEVER squished by CSS rotateX!)
-            const imgKey = eraArtKeyForUid(props.eraProgress, b.uid)
+            const imgKey = customBuildingArtKey(b) ?? eraArtKeyForUid(props.eraProgress, b.uid)
               ?? (b.customCategory === 'tower' ? 'bld_watchtower' : imageKeyForBuilding(b.buildingId));
             const img = imgs[imgKey];
-            const sprW = tileW * Math.max(0.85, bw * 0.78);
+            const sprW = tileW * Math.max(0.85, bw * 0.78) * buildingDisplayScale(def, b.customCategory);
             const sprH = sprW * (b.buildingId === 'tribal_hall' ? 1.25 : 0.95);
 
             ctx.save();
             if (curHp <= 0) ctx.globalAlpha = 0.25;
+            const recentImpact = sim.enemies.map(en => en.siegeImpact).find(hit => hit?.buildingUid === b.uid && siegeImpactProgress(hit, Date.now()) !== null);
+            const impactProgress = siegeImpactProgress(recentImpact, Date.now());
+            if (impactProgress !== null && !reducedMotion) {
+              ctx.translate(Math.sin(impactProgress * Math.PI * 8) * (1 - impactProgress) * 3, 0);
+            }
             // Ground shadow
             ctx.fillStyle = 'rgba(0,0,0,0.35)';
             ctx.beginPath();
@@ -938,7 +961,7 @@ export default function VillageCanvas({
             draw: () => {
               const foot = gridToScreen(cx, cy + bh * 0.25, w, h);
               const img = imgs[imageKeyForBuilding(props.selectedBuildId)];
-              const sprW = tileW * Math.max(0.85, bw * 0.78);
+              const sprW = tileW * Math.max(0.85, bw * 0.78) * buildingDisplayScale(def);
               const sprH = sprW * 0.95;
               ctx.save();
               ctx.globalAlpha = 0.72;
@@ -1017,7 +1040,13 @@ export default function VillageCanvas({
           depth: en.x + en.y + 0.7,
           draw: () => {
             const pt = gridToScreen(en.x, en.y, w, h);
-            const bounce = Math.abs(Math.sin(performance.now() / 110)) * 3;
+            const hitProgress = siegeImpactProgress(en.siegeImpact, Date.now());
+            const bounce = hitProgress !== null || reducedMotion ? 0 : Math.abs(Math.sin(performance.now() / 110)) * 3;
+            const target = en.siegeImpact ? gridToScreen(en.siegeImpact.x, en.siegeImpact.y, w, h) : pt;
+            const dx = target.x - pt.x;
+            const dy = target.y - pt.y;
+            const length = Math.max(1, Math.hypot(dx, dy));
+            const lunge = hitProgress !== null && !reducedMotion ? Math.sin(Math.min(1, hitProgress * 2) * Math.PI) * Math.min(length * 0.45, tileW * 0.25) : 0;
             const img = imgs[en.species] ?? imgs.wolf;
             const size = tileW * (en.species === 'mammoth' ? 1.05 : 0.76);
 
@@ -1031,13 +1060,32 @@ export default function VillageCanvas({
 
             if (img && img.complete && img.naturalWidth > 0) {
               ctx.save();
-              ctx.translate(pt.x, pt.y - bounce);
+              ctx.translate(pt.x + dx / length * lunge, pt.y - bounce + dy / length * lunge);
               if (en.facing === -1) ctx.scale(-1, 1);
               if (en.hitFlashSec > 0) ctx.filter = 'brightness(1.8)';
               ctx.drawImage(img, -size / 2, -size * 0.9, size, size);
               ctx.restore();
             }
 
+            if (hitProgress !== null && en.siegeImpact) {
+              ctx.save();
+              ctx.globalAlpha = 1 - hitProgress;
+              ctx.strokeStyle = impactColor;
+              ctx.lineWidth = 2;
+              const spread = reducedMotion ? 5 : 4 + hitProgress * tileW * (en.siegeImpact.destroyed ? 0.65 : 0.3);
+              for (let i = 0; i < 8; i++) {
+                const angle = i * Math.PI / 4;
+                ctx.beginPath();
+                ctx.moveTo(target.x + Math.cos(angle) * 3, target.y - tileH * 0.3 + Math.sin(angle) * 3);
+                ctx.lineTo(target.x + Math.cos(angle) * spread, target.y - tileH * 0.3 + Math.sin(angle) * spread);
+                ctx.stroke();
+                if (en.siegeImpact.destroyed) {
+                  ctx.fillStyle = debrisColor;
+                  ctx.fillRect(target.x + Math.cos(angle) * spread, target.y + Math.sin(angle) * spread * 0.4, 4, 4);
+                }
+              }
+              ctx.restore();
+            }
             // Enemy HP Bar
             const barW = 26;
             const barY = pt.y - size - 6;
@@ -1558,7 +1606,7 @@ export default function VillageCanvas({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <BuildingIcon buildingId={selectedPlaced.buildingId} />
+                <BuildingIcon buildingId={selectedPlaced.buildingId} placed={selectedPlaced} />
                 <b className="truncate text-amber-200">
                   {selectedPlaced.customName ?? VILLAGE_BUILDINGS[selectedPlaced.buildingId].name}
                 </b>

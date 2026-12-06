@@ -1,1 +1,2 @@
 - Construction menus, placement prompts and building details use BuildingIcon with compressed CDN artwork, independent of gameplay IDs; why: icon changes must never affect unlocks, costs or saved buildings.
+- buildingPresentation selects custom building art from saved mechanics and scales visuals without changing footprints or identity; siegePresentation records actual wall-hit metadata without changing damage or positions; why: UI and artwork must preserve saves and combat rules.

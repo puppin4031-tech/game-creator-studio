@@ -1,4 +1,5 @@
 import { eraBenefits, type EraProgress } from '@/lib/survival/eraProgression';
+import { recordSiegeImpact } from './siegePresentation';
 import {
   buildingAtTile,
   VILLAGE_BUILDINGS,
@@ -534,6 +535,7 @@ export function tickVillageSim(
           const dmg = Math.max(2, Math.round(en.atk * (hasTankGuard ? 0.65 : 1.0) * eraPerks.raidDamageMult));
           const afterHp = Math.max(0, blockingHp - dmg);
           state.buildingHpMap[blockingBld.uid] = afterHp;
+          recordSiegeImpact(en, blockingBld, afterHp, nowMs);
           state.activeSiegeWallDamage += dmg;
 
           // Tank counter-damage!

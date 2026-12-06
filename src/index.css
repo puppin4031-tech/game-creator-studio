@@ -60,6 +60,8 @@ html, body, #root {
     --fortress-wood-light: #b48b50;
     --fortress-stone: #999f91;
     --fortress-stone-edge: #4b5149;
+    --siege-impact: #f1c861;
+    --siege-debris: #999f91;
     --invention-synergy: 193 85% 43%;
     --colonion-night: 230 45% 12%;
     --colonion-wood: 28 35% 22%;

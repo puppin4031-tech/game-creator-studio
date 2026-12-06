@@ -50,7 +50,7 @@ export default function WanderingShamanModal({
   onOpenObjectives,
   onReplayTutorial,
 }: Props) {
-  const { tShaman, tTut } = useLanguage();
+  const { lang, tShaman, tTut } = useLanguage();
   const [tab, setTab] = useState<'quests' | 'journey'>('quests');
 
   if (!open) return null;
@@ -114,41 +114,37 @@ export default function WanderingShamanModal({
         </div>
       </div>
 
-      {/* Shaman Quick Action Shortcuts Row */}
-      <div className="flex gap-1.5 border-b-2 border-border bg-card/60 px-3 py-2">
+      {/* Compact, single-row shaman navigation */}
+      <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-card/60 px-3 py-1">
         {onOpenShamanQuest && (
           <Button
             type="button"
             size="sm"
             onClick={onOpenShamanQuest}
-            className="pixel-btn min-h-11 h-auto w-full bg-primary hover:bg-primary/90 text-primary-foreground py-1.5 px-1.5 text-[11px] sm:text-xs font-bold whitespace-normal leading-tight shadow-sm"
+            className="pixel-btn h-11 shrink-0 px-2 text-[11px] font-bold whitespace-nowrap"
           >
-            {tShaman('shaman.promoteBtn')}
+            {lang === 'ko' ? '승급' : tShaman('shaman.promoteBtn')}
           </Button>
         )}
 
-      </div>
-
-      {onOpenEraResearch && <div className="px-3 py-2"><Button variant="outline" className="pixel-btn min-h-11 w-full text-xs" onClick={onOpenEraResearch}>{tShaman('shaman.eraResearchBtn')}</Button></div>}
-      {/* Mode Tabs */}
-      <div className="grid grid-cols-2 gap-1 border-b border-border bg-background px-3 py-2">
+        {onOpenEraResearch && <Button variant="outline" className="pixel-btn h-11 shrink-0 px-2 text-[11px] whitespace-nowrap" onClick={onOpenEraResearch}>{lang === 'ko' ? '유물' : tShaman('shaman.eraResearchBtn')}</Button>}
         <Button
           type="button"
           size="sm"
           variant={tab === 'quests' ? 'default' : 'outline'}
           onClick={() => setTab('quests')}
-          className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs font-bold whitespace-normal min-h-11"
+          className="pixel-btn h-11 shrink-0 px-2 text-[11px] font-bold whitespace-nowrap"
         >
-          {tShaman('shaman.tabQuests')}
+          {lang === 'ko' ? '퀘스트' : tShaman('shaman.tabQuests')}
         </Button>
         <Button
           type="button"
           size="sm"
           variant={tab === 'journey' ? 'default' : 'outline'}
           onClick={() => setTab('journey')}
-          className="pixel-btn h-auto min-h-0 py-1.5 px-2.5 text-xs font-bold whitespace-normal min-h-11"
+          className="pixel-btn h-11 shrink-0 px-2 text-[11px] font-bold whitespace-nowrap"
         >
-          {tShaman('shaman.tabJourney')}
+          {lang === 'ko' ? '문명·히든' : tShaman('shaman.tabJourney')}
         </Button>
       </div>
 

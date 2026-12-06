@@ -1,4 +1,11 @@
-import type { VillageBuildingId } from '@/lib/survival/village';
+import { customBuildingArtKey } from '@/lib/survival/buildingPresentation';
+import custom_arrow_tower from '@/assets/survival/buildings/custom_arrow_tower.webp.asset.json';
+import custom_healing_shelter from '@/assets/survival/buildings/custom_healing_shelter.webp.asset.json';
+import custom_reinforced_storage from '@/assets/survival/buildings/custom_reinforced_storage.webp.asset.json';
+import custom_beacon_tower from '@/assets/survival/buildings/custom_beacon_tower.webp.asset.json';
+import custom_weatherproof_hut from '@/assets/survival/buildings/custom_weatherproof_hut.webp.asset.json';
+import custom_spiked_barrier from '@/assets/survival/buildings/custom_spiked_barrier.webp.asset.json';
+import type { PlacedVillageBuilding, VillageBuildingId } from '@/lib/survival/village';
 import woodPillar from '@/assets/survival/building-icons/wood_pillar.webp.asset.json';
 import branchFence from '@/assets/survival/building-icons/branch_fence.webp.asset.json';
 import logPalisade from '@/assets/survival/building-icons/log_palisade.webp.asset.json';
@@ -54,16 +61,28 @@ const BUILDING_ICONS: Record<VillageBuildingId, { url: string }> = {
   custom_intent_building: buildWorkshop,
 };
 
+const CUSTOM_ICONS: Record<string, { url: string }> = {
+  custom_arrow_tower,
+  custom_healing_shelter,
+  custom_reinforced_storage,
+  custom_beacon_tower,
+  custom_weatherproof_hut,
+  custom_spiked_barrier,
+};
+
 interface BuildingIconProps {
+  placed?: PlacedVillageBuilding;
   buildingId: VillageBuildingId;
   className?: string;
 }
 
 /** Visual-only artwork; building identity and construction rules stay unchanged. */
-export default function BuildingIcon({ buildingId, className = 'h-7 w-7' }: BuildingIconProps) {
+export default function BuildingIcon({ buildingId, placed, className = 'h-7 w-7' }: BuildingIconProps) {
+  const customKey = placed ? customBuildingArtKey(placed) : null;
+  const art = customKey ? CUSTOM_ICONS[customKey] ?? BUILDING_ICONS[buildingId] : BUILDING_ICONS[buildingId];
   return (
     <img
-      src={BUILDING_ICONS[buildingId].url}
+      src={art.url}
       alt=""
       aria-hidden="true"
       draggable={false}
