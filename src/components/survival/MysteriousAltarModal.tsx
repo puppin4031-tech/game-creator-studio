@@ -10,6 +10,8 @@ import SpriteAnimator from '@/components/survival/SpriteAnimator';
 import altarArt from '@/assets/mysterious/mysterious-altar.webp.asset.json';
 import { useSpriteAnimations } from '@/hooks/useSpriteAnimations';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useTracker } from '@/contexts/TrackerContext';
+import { PinGoalButton } from '@/components/survival/PinGoalButton';
 
 const RUST = { bg: '#2c1e1a', rust: '#5e3222', iron: '#3a3a3c', spark: '#38bdf8' };
 
@@ -44,6 +46,7 @@ function Rivets() {
 }
 
 function CostLine({ cost, owned, tContent, tItem }: { cost: Stack[]; owned: Stack[]; tContent: (k: string) => string; tItem: (id: string, fallback?: string) => string }) {
+  const { inspectMaterial } = useTracker();
   return (
     <div className="flex flex-wrap gap-1">
       {cost.map(c => {
@@ -55,9 +58,15 @@ function CostLine({ cost, owned, tContent, tItem }: { cost: Stack[]; owned: Stac
               ? tContent('mysterious.recipe.mystic_stone.name')
               : tItem(c.itemId, ITEMS[c.itemId]?.name ?? c.itemId);
         return (
-          <span key={c.itemId} className={`rounded-sm px-1.5 py-0.5 text-[10px] ${n >= c.count ? 'text-stone-200' : 'text-red-300'}`} style={{ background: RUST.iron }}>
+          <button
+            key={c.itemId}
+            type="button"
+            onClick={() => inspectMaterial(c.itemId)}
+            className={`rounded-sm px-1.5 py-0.5 text-[10px] underline-offset-2 hover:underline ${n >= c.count ? 'text-stone-200' : 'text-red-300'}`}
+            style={{ background: RUST.iron }}
+          >
             {itemLabel} {n}/{c.count}
-          </span>
+          </button>
         );
       })}
     </div>
@@ -169,9 +178,22 @@ export default function MysteriousAltarModal(p: Props) {
                         <p className="i18n-card-text text-sm font-bold text-stone-100 truncate">{tContent(`mysterious.recipe.${r.id}.name`)}</p>
                         <p className="i18n-card-text text-[11px] text-stone-400 leading-snug line-clamp-2">{tContent(`mysterious.recipe.${r.id}.desc`)}</p>
                       </div>
-                      <button type="button" disabled={done || locked} className={`${btn} shrink-0`} style={btnStyle} onClick={() => run(() => p.onCraft(r.id))}>
-                        {done ? tContent('mysterious.owned') : locked ? '🔒' : tContent('mysterious.assemble')}
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!done && (
+                          <PinGoalButton
+                            compact
+                            goal={{
+                              id: `myst:${r.id}`,
+                              title: tContent(`mysterious.recipe.${r.id}.name`),
+                              target: 'altar',
+                              ingredients: r.cost,
+                            }}
+                          />
+                        )}
+                        <button type="button" disabled={done || locked} className={`${btn} shrink-0`} style={btnStyle} onClick={() => run(() => p.onCraft(r.id))}>
+                          {done ? tContent('mysterious.owned') : locked ? '🔒' : tContent('mysterious.assemble')}
+                        </button>
+                      </div>
                     </div>
                     {!done && <div className="mt-1"><CostLine cost={r.cost} owned={p.owned} tContent={tContent} tItem={tItem} /></div>}
                   </div>

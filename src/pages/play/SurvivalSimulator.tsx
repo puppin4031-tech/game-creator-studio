@@ -112,6 +112,10 @@ import { useSurvivalPresence, type PeerEvent, type PeerPlayer } from '@/hooks/us
 import { EMOTES, PVP_BASE_DAMAGE, DUEL_MAX_DISTANCE_M, NEARBY_PLAYER_RADIUS_M } from '@/lib/survival/presence';
 import { NearbyPeerMarker } from '@/components/survival/NearbyPeerMarker';
 import { SafeZoneRing } from '@/components/survival/SafeZoneRing';
+import { TrackerProvider, useTracker, type PinnedGoalTarget } from '@/contexts/TrackerContext';
+import { PinnedTrackerHud } from '@/components/survival/PinnedTrackerHud';
+import { MaterialSourcePopover } from '@/components/survival/MaterialSourcePopover';
+import { PinGoalButton } from '@/components/survival/PinGoalButton';
 import { isInsideSafeZone, stepMobOutsideSafeZone } from '@/utils/safeZone';
 import { isSafeZoneExcludedMob } from '@/data/mobSpawnConfig';
 import { researchJobsOf } from '@/lib/survival/abilities';
@@ -184,6 +188,7 @@ function Sprite({ k, scale = 1, className = '' }: { k: SpriteKey; scale?: number
 
 function Stacks({ stacks, onUse, have }: { stacks: Stack[]; onUse?: (id: ItemId) => void; have?: Stack[] }) {
   const { tItem, tFac } = useLanguage();
+  const { inspectMaterial } = useTracker();
   if (!stacks?.length) return <p className="text-sm text-muted-foreground">{tFac('baseUp.empty')}</p>;
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -199,8 +204,8 @@ function Stacks({ stacks, onUse, have }: { stacks: Stack[]; onUse?: (id: ItemId)
         const short = have && countOf(have, s.itemId) < s.count;
         const usable = onUse && (it.food || it.heal || it.book);
         return (
-          <button key={s.itemId} type="button" disabled={!usable} onClick={() => usable && onUse(s.itemId)}
-            className={`pixel-frame flex min-h-11 items-center gap-1 bg-card px-1.5 py-1 text-xs ${short ? 'text-destructive' : ''} ${usable ? 'active:translate-y-0.5' : ''}`}>
+          <button key={s.itemId} type="button" onClick={() => (usable ? onUse(s.itemId) : inspectMaterial(s.itemId))}
+            className={`pixel-frame flex min-h-11 items-center gap-1 bg-card px-1.5 py-1 text-xs active:translate-y-0.5 hover:brightness-105 ${short ? 'text-destructive' : ''}`}>
             <Sprite k={it.sprite} scale={0.75} />
             <span>{tItem(s.itemId, it.name)}</span><b>×{s.count}</b>
           </button>
@@ -1651,8 +1656,37 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
     setSelPeerId(null);
   };
 
+  const handleGetOwnedCount = useCallback((itemId: ItemId) => {
+    const equippedUids = new Set(Object.values(s.equipped ?? {}).filter(Boolean));
+    const bagCount = countOf(s.backpack, itemId);
+    const storageCount = countOf(s.storage, itemId);
+    const unequippedGear = (s.gear ?? []).filter(gr => !equippedUids.has(gr.uid) && gr.itemId === itemId).length;
+    const storedGear = (s.storedGear ?? []).filter(gr => gr.itemId === itemId).length;
+    return bagCount + storageCount + unequippedGear + storedGear;
+  }, [s.backpack, s.storage, s.gear, s.storedGear, s.equipped]);
+
+  const handleNavigatePinnedTarget = useCallback((target: PinnedGoalTarget) => {
+    if (target === 'merc') {
+      setTribeInfoModalOpen(true);
+    } else if (target === 'craft') {
+      setBaseTab('craft');
+      setPanel('base');
+    } else if (target === 'build') {
+      setBaseTab('lab');
+      setPanel('base');
+    } else if (target === 'era') {
+      setBaseTab('village');
+      setPanel('base');
+    } else if (target === 'altar') {
+      setAltarOpen(true);
+    } else if (target === 'quest') {
+      setPanel('quests');
+    }
+  }, []);
+
   return (
     <ErrorBoundary fallbackTitle="선사시대 월드 시뮬레이터 (오류 방어)">
+      <TrackerProvider getOwnedCount={handleGetOwnedCount} onNavigateTarget={handleNavigatePinnedTarget}>
       {entryLoading && (
         <div role="status" aria-live="polite" className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-3 bg-background/95 px-6 text-center" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
@@ -3052,7 +3086,17 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     const nx = BASE_LEVELS[nextLv];
                     return (
                       <div className="pixel-frame bg-card p-2 text-xs">
-                        <b className="text-sm">{tFac('baseUp.title', { name: tFac(`baseUp.lv${nextLv}.name`) })}</b> — {tFac(`baseUp.lv${nextLv}.unlocks`)}
+                        <div className="flex items-center justify-between gap-1">
+                          <div><b className="text-sm">{tFac('baseUp.title', { name: tFac(`baseUp.lv${nextLv}.name`) })}</b> — {tFac(`baseUp.lv${nextLv}.unlocks`)}</div>
+                          <PinGoalButton
+                            goal={{
+                              id: `baseUp:lv${nextLv}`,
+                              title: tFac(`baseUp.lv${nextLv}.name`),
+                              target: 'build',
+                              ingredients: nx.cost,
+                            }}
+                          />
+                        </div>
                         <div className="my-1"><Stacks stacks={nx.cost} have={s.storage} /></div>
                         <button type="button" disabled={!g.inBase || !g.canAfford(nx.cost) || !actionReady || !!s.baseUpgrade || (s.base?.level === 1 && !s.techs.includes('hut_building'))} onClick={g.upgradeBase} className="pixel-btn h-11 w-full bg-primary text-primary-foreground disabled:opacity-40">{s.baseUpgrade ? tFac('baseUp.inProgress') : tFac('baseUp.startBtn', { hrs: BASE_UPGRADE_MS[nextLv] / 3_600_000 })}</button>
                       </div>
@@ -3094,7 +3138,22 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                         return (
                           <div key={r.id} className="pixel-frame flex items-center gap-2 bg-card p-2">
                             <Sprite k={it.sprite} />
-                            <div className="flex-1 text-xs"><b className="text-sm">{tItem(r.result, it.name)}</b>{r.baseLevel > 1 && tFac('craft.baseLvReq', { lv: r.baseLevel })}{!lvOk && tFac('craft.chiefLvReq', { lv: r.minLevel ?? 1 })}{effText && <p className="text-primary">{tFac('craft.effectPrefix', { effect: effText })}</p>}<div className="mt-1"><Stacks stacks={r.ingredients} have={s.storage} /></div></div>
+                            <div className="flex-1 text-xs">
+                              <div className="flex items-center justify-between gap-1">
+                                <span><b className="text-sm">{tItem(r.result, it.name)}</b>{r.baseLevel > 1 && tFac('craft.baseLvReq', { lv: r.baseLevel })}{!lvOk && tFac('craft.chiefLvReq', { lv: r.minLevel ?? 1 })}</span>
+                                <PinGoalButton
+                                  compact
+                                  goal={{
+                                    id: `craft:${r.id}`,
+                                    title: tItem(r.result, it.name),
+                                    target: 'craft',
+                                    ingredients: r.ingredients,
+                                  }}
+                                />
+                              </div>
+                              {effText && <p className="text-primary">{tFac('craft.effectPrefix', { effect: effText })}</p>}
+                              <div className="mt-1"><Stacks stacks={r.ingredients} have={s.storage} /></div>
+                            </div>
                             <button type="button" disabled={!ok} onClick={() => g.craft(r)} className="pixel-btn h-11 bg-primary px-3 text-primary-foreground disabled:opacity-40">{tFac('craft.btn')}</button>
                           </div>
                         );
@@ -3554,8 +3613,11 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
         onEquipSlot={g.equipModularSlot}
         onOpenSkillBench={() => setSkillTreeModalOpen(true)}
       />
+      <PinnedTrackerHud />
+      <MaterialSourcePopover />
     </div>
       </ContextThemeWrapper>
+      </TrackerProvider>
     </ErrorBoundary>
   );
 }

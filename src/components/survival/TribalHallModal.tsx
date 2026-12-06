@@ -31,8 +31,11 @@ import {
   type TribeState,
 } from '@/lib/survival/mercenaries';
 import { ITEMS, type ItemId } from '@/lib/survival/items';
-import { addStacks, hasAll } from '@/lib/survival/inventory';
+import { addStacks, countOf, hasAll } from '@/lib/survival/inventory';
 import type { GearInstance, Stack } from '@/lib/survival/types';
+import { toast } from 'sonner';
+import { useTracker } from '@/contexts/TrackerContext';
+import { PinGoalButton } from '@/components/survival/PinGoalButton';
 import type { Loadout } from '@/lib/survival/equipment';
 import { useLanguage } from '@/i18n/LanguageContext';
 
@@ -133,9 +136,11 @@ export default function TribalHallModal({
   onOpenExpedition, onOpenCivTech,
   expeditionBusy = false,
 }: Props) {
-  const { tShaman, tTut } = useLanguage();
+  const { t, tItem, tShaman, tTut } = useLanguage();
+  const { inspectMaterial, getOwnedCount } = useTracker();
   const [tab, setTab] = useState<TabKey>('dialogue');
   const [activeTopicId, setActiveTopicId] = useState<string>('status');
+  const [dismissConfirm, setDismissConfirm] = useState<{ id: TribeClassId; name: string } | null>(null);
   const now = Date.now();
 
   const count = tribe?.count ?? 0;
@@ -444,14 +449,41 @@ export default function TribalHallModal({
               </div>
               <div className="pixel-box bg-background p-2 text-xs">
                 {hireCost ? (
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span>
-                      필요 재료:{' '}
-                      <b className={canAffordHire ? 'text-primary' : 'text-destructive'}>
-                        {labelStacks(hireCost)}
-                      </b>
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">창고·배낭 합산 차감</span>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-bold text-[11px]">필요 재료:</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-muted-foreground">창고·배낭 합산</span>
+                        <PinGoalButton
+                          goal={{
+                            id: `merc:hire:${count + 1}`,
+                            title: `용병 영입 (${count + 1}/${maxTribe})`,
+                            target: 'merc',
+                            ingredients: hireCost,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {hireCost.map((c) => {
+                        const ownedCnt = getOwnedCount(c.itemId);
+                        const ok = ownedCnt >= c.count;
+                        return (
+                          <button
+                            key={c.itemId}
+                            type="button"
+                            onClick={() => inspectMaterial(c.itemId)}
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold underline-offset-2 hover:underline ${
+                              ok
+                                ? 'border-primary/40 bg-primary/10 text-primary'
+                                : 'border-destructive/40 bg-destructive/10 text-destructive'
+                            }`}
+                          >
+                            {tItem(c.itemId, ITEMS[c.itemId]?.name ?? c.itemId)} {ownedCnt}/{c.count}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 ) : (
                   <span className="text-primary font-bold">
@@ -514,7 +546,7 @@ export default function TribalHallModal({
                     </div>
 
                     {/* Hire & Dismiss Action Buttons */}
-                    <div className="pt-1 flex gap-1.5">
+                    <div className="pt-1 flex flex-wrap gap-1.5 items-center">
                       <Button
                         type="button"
                         disabled={!hireCost || !canAffordHire}
@@ -527,15 +559,37 @@ export default function TribalHallModal({
                             ? '재료 부족 (영입 불가)'
                             : `${cls.icon} ${cls.name} 영입하기`}
                       </Button>
+                      {hireCost && (
+                        <PinGoalButton
+                          compact
+                          goal={{
+                            id: `merc:${cls.id}`,
+                            title: `${cls.name} 영입`,
+                            target: 'merc',
+                            ingredients: hireCost,
+                          }}
+                          className="h-9 px-2"
+                        />
+                      )}
                       {classCount > 0 && count > 1 && onDismissTribe && (
                         <Button
                           type="button"
                           variant="outline"
-                          onClick={() => onDismissTribe(cls.id)}
-                          className="pixel-btn py-2 px-2.5 text-xs font-bold border-destructive/50 text-destructive hover:bg-destructive/10 shrink-0"
-                          title="부족민 제대 / 환급: 구운 고기 3, 가죽 2, 부싯돌 3, 조개 5개 거점 창고 지급"
+                          onClick={() => {
+                            if (expeditionBusy) {
+                              toast.warning(t('merc.dismissExpeditionBlocked'));
+                              return;
+                            }
+                            setDismissConfirm({ id: cls.id, name: cls.name });
+                          }}
+                          className={`pixel-btn py-2 px-2.5 text-xs font-bold shrink-0 ${
+                            expeditionBusy
+                              ? 'border-muted-foreground/40 text-muted-foreground opacity-60'
+                              : 'border-destructive/60 text-destructive hover:bg-destructive/10'
+                          }`}
+                          title={expeditionBusy ? t('merc.dismissExpeditionBlocked') : t('merc.dismissBtn')}
                         >
-                          제대·환급
+                          {t('merc.dismissBtn')}
                         </Button>
                       )}
                     </div>
@@ -758,6 +812,51 @@ export default function TribalHallModal({
           </div>
         )}
       </div>
+
+      {/* Carved-Wood Mercenary Dismissal Confirmation Modal */}
+      {dismissConfirm && (
+        <div
+          className="fixed inset-0 z-[2400] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setDismissConfirm(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('merc.dismissConfirmTitle')}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="pixelated w-full max-w-[310px] rounded-2xl border-4 border-[#2b1d14] bg-[#3a2518] text-amber-100 shadow-[4px_4px_0_0_#1a110b] overflow-hidden font-pixel"
+          >
+            <div className="border-b-3 border-[#2b1d14] bg-[#8b5a2b] px-3.5 py-2 text-xs font-extrabold text-amber-50">
+              {t('merc.dismissConfirmTitle')}
+            </div>
+            <div className="p-3.5 space-y-3">
+              <p className="text-xs leading-relaxed text-amber-100">
+                {t('merc.dismissConfirmDesc', { name: dismissConfirm.name })}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDismissConfirm(null)}
+                  className="pixelated flex-1 rounded-lg border-2 border-[#2b1d14] bg-[#5c3a1d] py-2 text-xs font-bold text-amber-100 hover:bg-[#734824]"
+                >
+                  {t('merc.dismissCancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = dismissConfirm.id;
+                    setDismissConfirm(null);
+                    onDismissTribe?.(targetId);
+                  }}
+                  className="pixelated flex-1 rounded-lg border-2 border-[#2b1d14] bg-rose-700 py-2 text-xs font-extrabold text-white hover:bg-rose-600"
+                >
+                  {t('merc.dismissConfirmOk')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

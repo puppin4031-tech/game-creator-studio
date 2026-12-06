@@ -1341,42 +1341,47 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   }, [setS, flushSave]);
   const dismissTribe = useCallback((classId?: TribeClassId) => {
     const p = ref.current;
+    // Safety Guard 1: Block dismissal while an expedition is active
+    if (p.observedExpedition || p.expedition) {
+      toast.warning(tRef.current('merc.dismissExpeditionBlocked'));
+      return false;
+    }
     const count = p.tribe?.count ?? 0;
     if (count <= 1) {
-      toast.warning('최소 1명의 동반 부족민(암바초)은 마을에 남아 있어야 합니다.');
+      toast.warning(tRef.current('merc.dismissMinOne'));
       return false;
     }
     const targetClass = classId ?? p.tribe?.classId ?? 'tank';
     const prevCounts = p.tribe?.classCounts ?? {};
     const curClassCount = prevCounts[targetClass] ?? 0;
     const finalClass = curClassCount > 0 ? targetClass : (Object.keys(prevCounts).find(k => (prevCounts[k as TribeClassId] ?? 0) > 0) as TribeClassId ?? 'tank');
-
-    // Refund resources: food, leather, flint, and shells into base storage
-    const refund: Stack[] = [
-      { itemId: 'cooked_meat', count: 3 },
-      { itemId: 'leather', count: 2 },
-      { itemId: 'flint', count: 3 },
-      { itemId: 'shell', count: 5 },
-    ];
+    const nextClassCounts: Partial<Record<TribeClassId, number>> = {
+      ...prevCounts,
+      [finalClass]: Math.max(0, (prevCounts[finalClass] ?? 1) - 1),
+    };
+    const nextCount = Math.max(1, count - 1);
+    const maxTribe = 10;
+    // Refresh active representative classId if the dismissed class dropped to 0
+    const nextActiveClass: TribeClassId =
+      (nextClassCounts[p.tribe?.classId ?? finalClass] ?? 0) > 0
+        ? (p.tribe?.classId ?? finalClass)
+        : ((Object.keys(nextClassCounts).find(k => (nextClassCounts[k as TribeClassId] ?? 0) > 0) as TribeClassId) ?? 'gatherer');
 
     setS({
       ...p,
-      storage: addStacks(p.storage, refund),
       tribe: {
         ...p.tribe,
-        count: Math.max(1, count - 1),
-        classCounts: {
-          ...prevCounts,
-          [finalClass]: Math.max(0, (prevCounts[finalClass] ?? 1) - 1),
-        },
+        count: nextCount,
+        classId: nextActiveClass,
+        classCounts: nextClassCounts,
       },
+      mercenary: p.mercenary ? { ...p.mercenary, classId: nextActiveClass } : p.mercenary,
+      expeditionLogs: appendLog(p, `${getTribeClass(finalClass).icon} ${getTribeClass(finalClass).name} 방출 · ${nextCount}/${maxTribe}명`, Date.now()),
     });
     setTimeout(flushSave, 0);
 
     const cls = getTribeClass(finalClass);
-    toast.success(`${cls.icon} ${cls.name} 부족민을 명예 제대/환급 처리했습니다.`, {
-      description: `환급 자원: 구운 고기 3 · 가죽 2 · 부싯돌 3 · 조개 5 (거점 창고 지급)`,
-    });
+    toast.success(tRef.current('merc.dismissSuccess', { name: `${cls.icon} ${cls.name}`, cur: nextCount, max: maxTribe }));
     return true;
   }, [setS, flushSave]);
   const trainTribe = useCallback(() => {

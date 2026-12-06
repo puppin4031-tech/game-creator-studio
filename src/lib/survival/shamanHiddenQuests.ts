@@ -5,7 +5,7 @@ import { addStacks, hasAll } from './inventory';
 import type { PermanentStats } from './levelGrowth';
 
 export interface JourneyEvidence { hunts: Record<string, number>; minerals: number }
-export const journeyEvidence = (s: ShamanJourney): JourneyEvidence => ({ hunts: { ...s.personalHunts }, minerals: ['obsidian', 'jade', 'iron_ore', 'copper_ore'].reduce((n, id) => n + (s.gathered?.[id] ?? 0), 0) });
+export const journeyEvidence = (s: ShamanJourney): JourneyEvidence => ({ hunts: { ...s.personalHunts }, minerals: ['obsidian', 'jade', 'magnetite', 'copper_ore'].reduce((n, id) => n + (s.gathered?.[id] ?? 0), 0) });
 
 export type ShamanQuestRecord = Record<string, 'accepted' | 'claimed'>;
 export interface ShamanJourney {

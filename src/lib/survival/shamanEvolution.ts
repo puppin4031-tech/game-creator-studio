@@ -118,7 +118,7 @@ export const BASE_SHAMAN_CLASSES: Record<'ENGINEER' | 'MAGE' | 'NECROMANCER' | '
         recipeOrSkillName: '증기 압력 망치',
         ingredients: [
           { itemId: 'bronze_ingot', name: '청동 주괴', count: 5 },
-          { itemId: 'hard_wood', name: '통나무', count: 15 },
+          { itemId: 'log', name: '통나무', count: 15 },
         ],
         effectDesc: '거점 40m 내 야생 짐승 자동 요격 / 망치 타격 시 광역 기절',
       },
@@ -266,7 +266,7 @@ export const BASE_SHAMAN_CLASSES: Record<'ENGINEER' | 'MAGE' | 'NECROMANCER' | '
         buildingName: '맹독 가마솥',
         recipeOrSkillName: '약화 저주 / 맹독 코팅제',
         ingredients: [
-          { itemId: 'granite', name: '화강암', count: 15 },
+          { itemId: 'limestone', name: '석회석', count: 15 },
           { itemId: 'bitumen', name: '역청', count: 5 },
         ],
         effectDesc: '보스 공격력 -40% 저주 / 무기 타격 시 최대체력 3% 중독',
@@ -345,7 +345,7 @@ export const BASE_SHAMAN_CLASSES: Record<'ENGINEER' | 'MAGE' | 'NECROMANCER' | '
         buildingName: '고대 교역소',
         recipeOrSkillName: '활력의 만찬',
         ingredients: [
-          { itemId: 'hard_wood', name: '통나무', count: 20 },
+          { itemId: 'log', name: '통나무', count: 20 },
           { itemId: 'copper_ore', name: '구리 원석', count: 5 },
         ],
         effectDesc: '기초 재료를 희귀 광물로 교환 / 탐험대 공격력 +25% 버프 요리',
@@ -355,7 +355,7 @@ export const BASE_SHAMAN_CLASSES: Record<'ENGINEER' | 'MAGE' | 'NECROMANCER' | '
         buildingName: '부족 대집회소',
         recipeOrSkillName: '선별 교배술',
         ingredients: [
-          { itemId: 'granite', name: '화강암', count: 25 },
+          { itemId: 'limestone', name: '석회석', count: 25 },
           { itemId: 'gold_ore', name: '금광석', count: 2 },
         ],
         effectDesc: '거점 수호 펫 배치 한도 3마리 → 4마리 확장 / 전원 최대 HP +25%',
@@ -365,7 +365,7 @@ export const BASE_SHAMAN_CLASSES: Record<'ENGINEER' | 'MAGE' | 'NECROMANCER' | '
         buildingName: '태양의 거대 토템',
         recipeOrSkillName: '족장의 황금 예복',
         ingredients: [
-          { itemId: 'marble', name: '대리석', count: 20 },
+          { itemId: 'quartz', name: '석영', count: 20 },
           { itemId: 'gold_ore', name: '금광석', count: 5 },
         ],
         effectDesc: '거점 반경 50m → 100m 확장 / 모든 제작 재료 소모 -20% 영구 절감',

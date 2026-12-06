@@ -7,6 +7,8 @@ import { ITEMS } from '@/lib/survival/items';
 import { addStacks, countOf, hasAll } from '@/lib/survival/inventory';
 import type { Stack } from '@/lib/survival/types';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useTracker } from '@/contexts/TrackerContext';
+import { PinGoalButton } from '@/components/survival/PinGoalButton';
 import hut from '@/assets/survival/base-hut.png';
 import fire from '@/assets/survival/base-campfire.png';
 import storageArt from '@/assets/survival/buildings/storage.png';
@@ -49,6 +51,7 @@ function YieldLine({ yields, tContent }: { yields: Partial<BaseYields>; tContent
 
 export default function EraCivilizationModal({ open, onClose, progress, storage, backpack, ready, onDevelop, onBuild }: Props) {
   const { t, tContent, tItem } = useLanguage();
+  const { inspectMaterial } = useTracker();
   const [tab, setTab] = useState<'artifacts' | 'buildings'>('artifacts');
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -62,11 +65,20 @@ export default function EraCivilizationModal({ open, onClose, progress, storage,
   const bldName = (id: string) => tContent(`building.${id}.name`);
   const bldEffect = (id: string) => tContent(`building.${id}.effect`);
   const costs = (cost: Stack[]) => (
-    <div className="flex flex-wrap gap-x-2 gap-y-1 text-[10px] leading-relaxed">
+    <div className="flex flex-wrap gap-1.5 text-[10px] leading-relaxed">
       {cost.map(s => (
-        <span key={s.itemId} className={countOf(pool, s.itemId) >= s.count ? 'text-muted-foreground' : 'text-destructive'}>
+        <button
+          key={s.itemId}
+          type="button"
+          onClick={() => inspectMaterial(s.itemId)}
+          className={`rounded border px-1.5 py-0.5 underline-offset-2 hover:underline ${
+            countOf(pool, s.itemId) >= s.count
+              ? 'border-border bg-secondary/40 text-muted-foreground'
+              : 'border-destructive/40 bg-destructive/10 text-destructive font-bold'
+          }`}
+        >
           {tItem(s.itemId, ITEMS[s.itemId].name)} {countOf(pool, s.itemId)}/{s.count}
-        </span>
+        </button>
       ))}
     </div>
   );
@@ -138,7 +150,19 @@ export default function EraCivilizationModal({ open, onClose, progress, storage,
                     <article key={a.id} className="rounded border border-border bg-card p-3">
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="i18n-card-text text-xs font-bold line-clamp-2">{artName(a.id)}</h4>
-                        {developed && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {!developed && !locked && (
+                            <PinGoalButton
+                              goal={{
+                                id: `eraArt:${a.id}`,
+                                title: artName(a.id),
+                                target: 'era',
+                                ingredients: cost,
+                              }}
+                            />
+                          )}
+                          {developed && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                        </div>
                       </div>
                       <p className="my-2 text-[11px] text-muted-foreground leading-snug">
                         {a.blueprints.length
@@ -181,11 +205,24 @@ export default function EraCivilizationModal({ open, onClose, progress, storage,
                             <h4 className="i18n-card-text text-xs font-bold truncate">{bldName(b.id)}</h4>
                             {level > 0 && <span className="text-[10px] text-primary whitespace-nowrap">Lv.{level}</span>}
                           </div>
-                          {b.timeless && (
-                            <span className="shrink-0 inline-flex items-center gap-1 border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary whitespace-nowrap">
-                              <Hourglass className="h-3 w-3 shrink-0" />{tContent('eraUi.timeless')}
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {!locked && level < 3 && (
+                              <PinGoalButton
+                                compact
+                                goal={{
+                                  id: `eraBld:${b.id}:lv${level + 1}`,
+                                  title: bldName(b.id),
+                                  target: 'era',
+                                  ingredients: cost,
+                                }}
+                              />
+                            )}
+                            {b.timeless && (
+                              <span className="shrink-0 inline-flex items-center gap-1 border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary whitespace-nowrap">
+                                <Hourglass className="h-3 w-3 shrink-0" />{tContent('eraUi.timeless')}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="my-1 text-xs">
                           <YieldLine yields={Object.fromEntries(Object.entries(b.yields).map(([key, value]) => [key, (value ?? 0) * Math.max(1, level)]))} tContent={tContent} />
