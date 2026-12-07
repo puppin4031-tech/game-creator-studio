@@ -141,6 +141,12 @@ export interface VillageState {
 
 const S = (itemId: Stack['itemId'], count: number): Stack => ({ itemId, count });
 
+/** Visual tier of the village center: the higher of base level and civilization era (구석기 1 · 중석기 2 · 신석기+ 3). */
+export function centralVisualLevel(baseLevel: 1 | 2 | 3 = 1, era: number = 1): 1 | 2 | 3 {
+  const eraTier = era >= 3 ? 3 : era === 2 ? 2 : 1;
+  return Math.max(baseLevel, eraTier) as 1 | 2 | 3;
+}
+
 export function centralBaseDisplayName(baseLevel: 1 | 2 | 3 = 1): string {
   if (baseLevel >= 3) return '동굴 거처 (거점 중심)';
   if (baseLevel === 2) return '뼈 움막 (거점 중심)';

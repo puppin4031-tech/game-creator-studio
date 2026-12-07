@@ -12,6 +12,7 @@ import {
   buildingAtTile,
   buildingFootprintCells,
   centralBaseDisplayName,
+  centralVisualLevel,
   computeBuildingHarvestBubble,
   computeVillageBonuses,
   computeVillagePopulationCapacity,
@@ -1090,7 +1091,7 @@ export default function BaseVillageView({
                   <BuildingIcon
                     buildingId={buildingPopup.buildingId}
                     placed={buildingPopup}
-                    baseLevel={buildingPopup.buildingId === 'campfire' ? baseLevel : undefined}
+                    baseLevel={buildingPopup.buildingId === "campfire" ? centralVisualLevel(baseLevel, eraProgress.currentEra) : undefined}
                     className="h-9 w-9"
                   />
                 </span>
@@ -1098,7 +1099,7 @@ export default function BaseVillageView({
                   <b className="text-sm">
                     {buildingPopup.customName ??
                       (buildingPopup.buildingId === 'campfire'
-                        ? centralBaseDisplayName(baseLevel)
+                        ? centralBaseDisplayName(centralVisualLevel(baseLevel, eraProgress.currentEra))
                         : VILLAGE_BUILDINGS[buildingPopup.buildingId].name)}
                   </b>
                   <p className="text-[10px] text-primary">

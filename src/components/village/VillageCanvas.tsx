@@ -15,6 +15,7 @@ import {
   buildingFootprintCells,
   canPlaceVillageBuilding,
   centralBaseDisplayName,
+  centralVisualLevel,
   VILLAGE_BUILDINGS,
   wallConnections,
   type PlacedVillageBuilding,
@@ -906,12 +907,12 @@ export default function VillageCanvas({
             const imgKey = customBuildingArtKey(b) ?? eraArtKeyForUid(props.eraProgress, b.uid)
               ?? (b.customCategory === 'tower'
                 ? 'bld_watchtower'
-                : imageKeyForBuilding(b.buildingId, props.baseLevel, isCentralBase));
+                : imageKeyForBuilding(b.buildingId, centralVisualLevel(props.baseLevel, props.eraProgress?.currentEra), isCentralBase));
             const img = imgs[imgKey];
             const sprW = tileW * Math.max(0.85, bw * 0.78) * buildingDisplayScale(def, b.customCategory);
             const sprH =
               sprW *
-              (isCentralBase && props.baseLevel >= 2
+              (isCentralBase && centralVisualLevel(props.baseLevel, props.eraProgress?.currentEra) >= 2
                 ? 1.12
                 : b.buildingId === 'tribal_hall'
                   ? 1.25
@@ -958,7 +959,7 @@ export default function VillageCanvas({
             if (isSelected) {
               const labelText =
                 b.customName ??
-                (isCentralBase ? centralBaseDisplayName(props.baseLevel) : def.name);
+                (isCentralBase ? centralBaseDisplayName(centralVisualLevel(props.baseLevel, props.eraProgress?.currentEra)) : def.name);
               ctx.font = 'bold 11px sans-serif';
               const tw = ctx.measureText(labelText).width + 12;
               ctx.fillStyle = 'rgba(20, 14, 10, 0.92)';
@@ -1640,7 +1641,7 @@ export default function VillageCanvas({
                     selectedPlaced.buildingId === 'campfire' &&
                     (selectedPlaced.uid === 'starter-campfire' ||
                       vState.buildings.find(x => x.buildingId === 'campfire')?.uid === selectedPlaced.uid)
-                      ? baseLevel
+                      ? centralVisualLevel(baseLevel, eraProgress?.currentEra)
                       : undefined
                   }
                 />
@@ -1649,7 +1650,7 @@ export default function VillageCanvas({
                     (selectedPlaced.buildingId === 'campfire' &&
                     (selectedPlaced.uid === 'starter-campfire' ||
                       vState.buildings.find(x => x.buildingId === 'campfire')?.uid === selectedPlaced.uid)
-                      ? centralBaseDisplayName(baseLevel)
+                      ? centralBaseDisplayName(centralVisualLevel(baseLevel, eraProgress?.currentEra))
                       : VILLAGE_BUILDINGS[selectedPlaced.buildingId].name)}
                 </b>
                 <span className="text-[10px] text-amber-400/80">
