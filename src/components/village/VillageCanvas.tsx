@@ -14,6 +14,7 @@ import {
   buildingAtTile,
   buildingFootprintCells,
   canPlaceVillageBuilding,
+  centralBaseDisplayName,
   VILLAGE_BUILDINGS,
   wallConnections,
   type PlacedVillageBuilding,
@@ -172,9 +173,18 @@ function useFacilityArtOverrides(): Record<string, { url: string; frames: number
   return out;
 }
 
-function imageKeyForBuilding(id: VillageBuildingId): string {
+function imageKeyForBuilding(
+  id: VillageBuildingId,
+  baseLevel: 1 | 2 | 3 = 1,
+  isCentralBase = false
+): string {
   switch (id) {
     case 'campfire':
+      if (isCentralBase) {
+        if (baseLevel >= 3) return 'cave';
+        if (baseLevel === 2) return 'hut';
+      }
+      return 'campfire';
     case 'brazier':
       return 'campfire';
     case 'branch_fence':
@@ -890,11 +900,22 @@ export default function VillageCanvas({
             }
 
             // Upright Sprite (NEVER squished by CSS rotateX!)
+            const primaryCampfireUid = props.vState.buildings.find(x => x.buildingId === 'campfire')?.uid;
+            const isCentralBase =
+              b.buildingId === 'campfire' && (b.uid === 'starter-campfire' || b.uid === primaryCampfireUid);
             const imgKey = customBuildingArtKey(b) ?? eraArtKeyForUid(props.eraProgress, b.uid)
-              ?? (b.customCategory === 'tower' ? 'bld_watchtower' : imageKeyForBuilding(b.buildingId));
+              ?? (b.customCategory === 'tower'
+                ? 'bld_watchtower'
+                : imageKeyForBuilding(b.buildingId, props.baseLevel, isCentralBase));
             const img = imgs[imgKey];
             const sprW = tileW * Math.max(0.85, bw * 0.78) * buildingDisplayScale(def, b.customCategory);
-            const sprH = sprW * (b.buildingId === 'tribal_hall' ? 1.25 : 0.95);
+            const sprH =
+              sprW *
+              (isCentralBase && props.baseLevel >= 2
+                ? 1.12
+                : b.buildingId === 'tribal_hall'
+                  ? 1.25
+                  : 0.95);
 
             ctx.save();
             if (curHp <= 0) ctx.globalAlpha = 0.25;
@@ -935,7 +956,9 @@ export default function VillageCanvas({
 
             // Show Building Name Label ONLY when selected (eliminates permanent label clutter!)
             if (isSelected) {
-              const labelText = b.customName ?? def.name;
+              const labelText =
+                b.customName ??
+                (isCentralBase ? centralBaseDisplayName(props.baseLevel) : def.name);
               ctx.font = 'bold 11px sans-serif';
               const tw = ctx.measureText(labelText).width + 12;
               ctx.fillStyle = 'rgba(20, 14, 10, 0.92)';
@@ -1610,9 +1633,24 @@ export default function VillageCanvas({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <BuildingIcon buildingId={selectedPlaced.buildingId} placed={selectedPlaced} />
+                <BuildingIcon
+                  buildingId={selectedPlaced.buildingId}
+                  placed={selectedPlaced}
+                  baseLevel={
+                    selectedPlaced.buildingId === 'campfire' &&
+                    (selectedPlaced.uid === 'starter-campfire' ||
+                      vState.buildings.find(x => x.buildingId === 'campfire')?.uid === selectedPlaced.uid)
+                      ? baseLevel
+                      : undefined
+                  }
+                />
                 <b className="truncate text-amber-200">
-                  {selectedPlaced.customName ?? VILLAGE_BUILDINGS[selectedPlaced.buildingId].name}
+                  {selectedPlaced.customName ??
+                    (selectedPlaced.buildingId === 'campfire' &&
+                    (selectedPlaced.uid === 'starter-campfire' ||
+                      vState.buildings.find(x => x.buildingId === 'campfire')?.uid === selectedPlaced.uid)
+                      ? centralBaseDisplayName(baseLevel)
+                      : VILLAGE_BUILDINGS[selectedPlaced.buildingId].name)}
                 </b>
                 <span className="text-[10px] text-amber-400/80">
                   HP {simRef.current.buildingHpMap[selectedPlaced.uid] ?? selectedPlaced.hp}/

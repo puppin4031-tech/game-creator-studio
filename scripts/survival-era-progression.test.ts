@@ -32,14 +32,14 @@ describe('historical civilization progression',()=>{
   const s=fresh();expect(developEraArtifact(s,'handaxe')).toBeNull();expect(developEraArtifact(s,'iron_farm')).toBeNull();s.developedArtifacts=['handaxe'];expect(developEraArtifact(s,'handaxe')).toBeNull();expect(s.storage).toEqual([]);
  });
  test('a linked blueprint requires its artifact, then places and upgrades one actual tile',()=>{
-  const s=fresh();s.storage=[{itemId:'branch',count:100},{itemId:'hide',count:100}];expect(buildEraBuilding(s,'lean_to','x')).toBeNull();s.developedArtifacts=['handaxe'];
+  const s=fresh();s.storage=[{itemId:'branch',count:400},{itemId:'hide',count:400}];expect(buildEraBuilding(s,'lean_to','x')).toBeNull();s.developedArtifacts=['handaxe'];
   const n=buildEraBuilding(s,'lean_to','x');expect(n?.eraBuildings.lean_to).toEqual({level:1,uid:'x'});expect(n?.village.buildings.find(b=>b.uid==='x')?.customName).toBe('막집');
   if(!n)throw Error('build failed');const u=buildEraBuilding(n,'lean_to','unused');expect(u?.eraBuildings.lean_to).toEqual({level:2,uid:'x'});expect(u?.village.buildings.filter(b=>b.uid==='x')).toHaveLength(1);
   if(!u)throw Error('upgrade failed');const max=buildEraBuilding(u,'lean_to','unused');expect(max?.eraBuildings.lean_to.level).toBe(3);if(!max)throw Error('max failed');expect(buildEraBuilding(max,'lean_to','unused')).toBeNull();
  });
  test('full map construction is atomic and loses no materials',()=>{
-  const s=fresh();s.developedArtifacts=['handaxe'];s.storage=[{itemId:'branch',count:8},{itemId:'hide',count:2}];s.village.buildings=Array.from({length:144},(_,i)=>({uid:String(i),buildingId:'brazier',x:i%12,y:Math.floor(i/12),hp:100,maxHp:100}));
-  expect(buildEraBuilding(s,'lean_to','new')).toBeNull();expect(s.storage[0].count).toBe(8);
+  const s=fresh();s.developedArtifacts=['handaxe'];s.storage=[{itemId:'branch',count:32},{itemId:'hide',count:8}];s.village.buildings=Array.from({length:144},(_,i)=>({uid:String(i),buildingId:'brazier',x:i%12,y:Math.floor(i/12),hp:100,maxHp:100}));
+  expect(buildEraBuilding(s,'lean_to','new')).toBeNull();expect(s.storage[0].count).toBe(32);
  });
  test('timeless hearth/granary/brickworks/stoneworks/dolmen stack across all later eras',()=>{
   const eraBuildings=Object.fromEntries(['hearth','granary','brickworks','stoneworks','dolmen_temple'].map(id=>[id,{level:1,uid:id}]));

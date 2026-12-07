@@ -32,6 +32,8 @@ import goldenTotem from '@/assets/survival/building-icons/golden_totem.webp.asse
 import rexSkull from '@/assets/survival/building-icons/rex_skull.webp.asset.json';
 import flowerBed from '@/assets/survival/building-icons/flower_bed.webp.asset.json';
 import { TRADING_POST_PIXEL_ART_URL } from '@/assets/survival/tradingPostPixelArt';
+import hutImg from '@/assets/survival/base-hut.png';
+import caveImg from '@/assets/survival/base-cave.png';
 
 const BUILDING_ICONS: Record<VillageBuildingId, { url: string }> = {
   wood_pillar: woodPillar,
@@ -75,13 +77,24 @@ const CUSTOM_ICONS: Record<string, { url: string }> = {
 interface BuildingIconProps {
   placed?: PlacedVillageBuilding;
   buildingId: VillageBuildingId;
+  baseLevel?: 1 | 2 | 3;
   className?: string;
 }
 
 /** Visual-only artwork; building identity and construction rules stay unchanged. */
-export default function BuildingIcon({ buildingId, placed, className = 'h-7 w-7' }: BuildingIconProps) {
+export default function BuildingIcon({ buildingId, placed, baseLevel, className = 'h-7 w-7' }: BuildingIconProps) {
   const customKey = placed ? customBuildingArtKey(placed) : null;
-  const art = customKey ? CUSTOM_ICONS[customKey] ?? BUILDING_ICONS[buildingId] : BUILDING_ICONS[buildingId];
+  const centralUpgradeUrl =
+    buildingId === 'campfire' && baseLevel && baseLevel >= 2
+      ? baseLevel >= 3
+        ? caveImg
+        : hutImg
+      : null;
+  const art = customKey
+    ? CUSTOM_ICONS[customKey] ?? BUILDING_ICONS[buildingId]
+    : centralUpgradeUrl
+      ? { url: centralUpgradeUrl }
+      : BUILDING_ICONS[buildingId];
   return (
     <img
       src={art.url}

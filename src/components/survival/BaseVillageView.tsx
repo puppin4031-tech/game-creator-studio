@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import {
   buildingAtTile,
   buildingFootprintCells,
+  centralBaseDisplayName,
   computeBuildingHarvestBubble,
   computeVillageBonuses,
   computeVillagePopulationCapacity,
@@ -27,6 +28,10 @@ import {
   type VillageBuildingId,
   type VillageState,
 } from '@/lib/survival/village';
+import { BASE_LEVELS } from '@/lib/survival/bases';
+import { BASE_UPGRADE_MS, fmtRemaining, isReady, jobProgress, type TimedJob } from '@/lib/survival/homeActivities';
+import { PinGoalButton } from './PinGoalButton';
+import { ItemIcon } from './ItemIcon';
 import { countSpoiledFood, type ActiveFoodBuff, type CookingJob, type SmokehouseBatch } from '@/lib/survival/culinary';
 import { getSpeechStageInfo, type QuestState } from '@/lib/survival/quests';
 import { ITEMS, type ItemId } from '@/lib/survival/items';
@@ -159,6 +164,9 @@ interface Props {
   onToggleEscort?: () => void;
   onOpenBaseTab?: (tab: 'village' | 'lab' | 'craft' | 'storage' | 'expedition' | 'pets') => void;
   onOpenTradingPost?: () => void;
+  baseUpgrade?: TimedJob | null;
+  onUpgradeBase?: () => void;
+  onClaimBaseUpgrade?: () => void;
   focusBuildId?: VillageBuildingId | null;
   onClearFocusBuild?: () => void;
   onOpenObjectives?: () => void;
@@ -313,10 +321,13 @@ export default function BaseVillageView({
   onCookShamanDish,
   onClaimShamanCooking,
   onOpenTradingPost,
+  baseUpgrade,
+  onUpgradeBase,
+  onClaimBaseUpgrade,
   focusBuildId,
   onClearFocusBuild,
 }: Props) {
-  const { tContent, tFac } = useLanguage();
+  const { tContent, tFac, tItem } = useLanguage();
   const [showEraConsole, setShowEraConsole] = useState(false);
   const eraPerks = eraBenefits(eraProgress);
   const vState = useMemo(() => ensureVillageState(village, hasAltar), [village, hasAltar]);
@@ -802,6 +813,22 @@ export default function BaseVillageView({
         onToggleCollapsed={toggleHudCollapsed}
         totalReadyBubbles={totalReadyBubbles}
         onHarvestAllBubbles={onHarvestAllBubbles ? () => onHarvestAllBubbles() : undefined}
+        baseUpgradeStatus={
+          baseUpgrade ? (isReady(baseUpgrade, nowTick) ? 'ready' : 'working') : 'idle'
+        }
+        onOpenBaseUpgrade={
+          onUpgradeBase
+            ? () => {
+                const center =
+                  vState.buildings.find(b => b.uid === 'starter-campfire') ??
+                  vState.buildings.find(b => b.buildingId === 'campfire');
+                if (center) {
+                  setBuildMode(false);
+                  setBuildingPopup(center);
+                }
+              }
+            : undefined
+        }
       />
 
       <nav aria-label="거점 시설 바로가기" className="flex gap-1 overflow-x-auto overscroll-x-contain border-y border-border py-1">
@@ -1060,11 +1087,19 @@ export default function BaseVillageView({
             <div className="flex items-start justify-between gap-2 border-b-2 border-foreground pb-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center border-2 border-foreground bg-card text-xl">
-                  <BuildingIcon buildingId={buildingPopup.buildingId} placed={buildingPopup} className="h-9 w-9" />
+                  <BuildingIcon
+                    buildingId={buildingPopup.buildingId}
+                    placed={buildingPopup}
+                    baseLevel={buildingPopup.buildingId === 'campfire' ? baseLevel : undefined}
+                    className="h-9 w-9"
+                  />
                 </span>
                 <div>
                   <b className="text-sm">
-                    {buildingPopup.customName ?? VILLAGE_BUILDINGS[buildingPopup.buildingId].name}
+                    {buildingPopup.customName ??
+                      (buildingPopup.buildingId === 'campfire'
+                        ? centralBaseDisplayName(baseLevel)
+                        : VILLAGE_BUILDINGS[buildingPopup.buildingId].name)}
                   </b>
                   <p className="text-[10px] text-primary">
                     크기: {VILLAGE_BUILDINGS[buildingPopup.buildingId].footprintLabel} · 내구도{' '}
@@ -1134,6 +1169,126 @@ export default function BaseVillageView({
                     );
                   })}
                 </div>
+              </div>
+            )}
+
+            {/* Central Base Upgrade Section (`모닥불 야영지` Lv.1 -> `뼈 움막` Lv.2 -> `동굴 거처` Lv.3) */}
+            {buildingPopup.buildingId === 'campfire' && (
+              <div className="rounded-lg border-2 border-[#8b5a2b] bg-[#2b1d14] p-2.5 text-amber-100 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-bold text-amber-300/90">
+                      🏕️ 현재 거점 등급: Lv.{baseLevel} {BASE_LEVELS[baseLevel].name}
+                    </div>
+                    <div className="text-[10px] text-amber-200/75">
+                      안전 반경 {BASE_LEVELS[baseLevel].radiusM}m · 제작 슬롯 {BASE_LEVELS[baseLevel].queueSlots}개 · 회복 +{BASE_LEVELS[baseLevel].regenPerTick}/틱
+                    </div>
+                  </div>
+                </div>
+
+                {baseUpgrade ? (
+                  <div className="space-y-1.5 rounded border border-amber-500/40 bg-black/30 p-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-amber-200">
+                        🔨 {BASE_LEVELS[Number(baseUpgrade.id) as 2 | 3]?.name ?? '상위 거점'} 발전 공사
+                      </span>
+                      <span className="text-emerald-300">
+                        {isReady(baseUpgrade, nowTick)
+                          ? '완공 대기!'
+                          : fmtRemaining(baseUpgrade.readyAt - nowTick)}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded bg-stone-800">
+                      <div
+                        className="h-full bg-amber-500 transition-all"
+                        style={{ width: `${Math.round(jobProgress(baseUpgrade, nowTick) * 100)}%` }}
+                      />
+                    </div>
+                    {isReady(baseUpgrade, nowTick) && onClaimBaseUpgrade && (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          onClaimBaseUpgrade();
+                        }}
+                        className="pixel-btn min-h-10 w-full bg-emerald-500 text-xs font-extrabold text-black hover:bg-emerald-400"
+                      >
+                        ✨ {BASE_LEVELS[Number(baseUpgrade.id) as 2 | 3]?.name ?? '거점'} 발전 완료 수령!
+                      </Button>
+                    )}
+                  </div>
+                ) : baseLevel < 3 && onUpgradeBase ? (
+                  (() => {
+                    const nextLv = (baseLevel + 1) as 2 | 3;
+                    const nx = BASE_LEVELS[nextLv];
+                    const canAffordUpgrade = hasAll(ownedPool, nx.cost);
+                    const hrs = BASE_UPGRADE_MS[nextLv] / 3_600_000;
+                    return (
+                      <div className="space-y-2 rounded border border-amber-500/35 bg-black/25 p-2">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <div>
+                            <b className="text-xs text-amber-200">
+                              ⬆️ Lv.{nextLv} {nx.name}(으)로 거점 발전
+                            </b>
+                            <p className="text-[10px] text-amber-200/80">
+                              반경 {nx.radiusM}m · 제작 슬롯 {nx.queueSlots}개 · Lv.{nextLv} 건물 및 {nx.unlocks} 해금
+                            </p>
+                          </div>
+                          <PinGoalButton
+                            goal={{
+                              id: `baseUp:lv${nextLv}`,
+                              title: `${nx.name} 승급`,
+                              target: 'build',
+                              ingredients: nx.cost,
+                            }}
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap gap-1">
+                          {nx.cost.map(c => {
+                            const have = countOf(ownedPool, c.itemId);
+                            const ok = have >= c.count;
+                            const it = ITEMS[c.itemId];
+                            return (
+                              <span
+                                key={c.itemId}
+                                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                                  ok
+                                    ? 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200'
+                                    : 'border-rose-500/50 bg-rose-950/40 text-rose-200'
+                                }`}
+                              >
+                                {it?.sprite && <ItemIcon k={it.sprite} size={14} />}
+                                <span>{tItem(c.itemId, it?.name ?? c.itemId)}</span>
+                                <span>
+                                  {have}/{c.count}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+
+                        <Button
+                          type="button"
+                          disabled={!inBase || !ready || !canAffordUpgrade}
+                          onClick={() => {
+                            onUpgradeBase();
+                          }}
+                          className="pixel-btn min-h-10 w-full bg-amber-500 text-xs font-extrabold text-black hover:bg-amber-400 disabled:opacity-45"
+                        >
+                          {!inBase
+                            ? '거점 반경 안에서 발전 가능'
+                            : !canAffordUpgrade
+                              ? `재료 부족 (${nx.name} 발전)`
+                              : `🏕️ ${nx.name}(으)로 발전 시작 (${hrs}시간)`}
+                        </Button>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="rounded border border-emerald-500/40 bg-emerald-950/30 px-2 py-1 text-[11px] font-bold text-emerald-300">
+                    🏆 최고 등급 거점(Lv.3 동굴 거처) 달성 완료!
+                  </div>
+                )}
               </div>
             )}
 

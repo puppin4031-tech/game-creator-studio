@@ -2596,7 +2596,11 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const p = ref.current;
     if (!enabledRef.current || !p.base || distanceM(p.pos, p.base) > BASE_LEVELS[p.base.level].radiusM) return;
     if (!p.base || p.base.level >= 3) return;
-    if (p.base.level === 1 && !p.techs.includes('hut_building')) { toast.error('움집 기술을 먼저 연구하세요'); return; }
+    const hasHutTech =
+      p.techs.includes('hut_building') ||
+      shamanSkillLevel(p.village?.shamanSkills, 'wood_artisan') >= 1 ||
+      shamanSkillLevel(p.village?.shamanSkills, 'woodworking') >= 1;
+    if (p.base.level === 1 && !hasHutTech) { toast.error('움집 기술을 먼저 연구하세요'); return; }
     if (p.baseUpgrade) { toast.warning('이미 발전 공사 중입니다'); return; }
     const lv = (p.base.level + 1) as 2 | 3;
     const paid = payCost(p, BASE_LEVELS[lv].cost);
@@ -2604,8 +2608,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const left = paid.storage;
     const now = Date.now();
     setS({ ...p, storage: left, backpack: paid.backpack, baseUpgrade: { id: String(lv), startedAt: now, readyAt: now + BASE_UPGRADE_MS[lv] } });
+    setTimeout(flushSave, 0);
     toast.success(tRef.current('toast.upgradeStarted', { name: tFacRef.current(`baseUp.lv${lv}.name` as Parameters<typeof tFac>[0]) || BASE_LEVELS[lv].name }));
-  }, []);
+  }, [flushSave]);
   /** Completes a finished base upgrade (no GPS needed: it was paid on site). */
   const claimBaseUpgrade = useCallback(() => {
     const p = ref.current; const job = p.baseUpgrade;
@@ -2617,8 +2622,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       reason: 'upgrade_base',
     }).next;
     setS({ ...p, baseUpgrade: null, affinityState: aff, base: { ...p.base, level: lv } });
+    setTimeout(flushSave, 0);
     toast.success(tRef.current('toast.upgradeDone', { name: tFacRef.current(`baseUp.lv${lv}.name` as Parameters<typeof tFac>[0]) || BASE_LEVELS[lv].name }));
-  }, [setS]);
+  }, [setS, flushSave]);
 
   const research = useCallback((techId: string) => {
     const result = startResearch(ref.current, techId, enabledRef.current, Date.now());

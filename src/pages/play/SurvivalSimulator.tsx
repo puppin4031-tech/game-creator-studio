@@ -3078,6 +3078,9 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                       onOpenObjectives={() => setPanel('quests')}
                       onReplayTutorial={handleReplayTutorial}
                       onOpenTradingPost={() => setTradingPostOpen(true)}
+                      baseUpgrade={s.baseUpgrade}
+                      onUpgradeBase={g.upgradeBase}
+                      onClaimBaseUpgrade={g.claimBaseUpgrade}
                       focusBuildId={focusVillageBuildId}
                       onClearFocusBuild={() => setFocusVillageBuildId(null)}
                     />
@@ -3101,8 +3104,8 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                             }}
                           />
                         </div>
-                        <div className="my-1"><Stacks stacks={nx.cost} have={s.storage} /></div>
-                        <button type="button" disabled={!g.inBase || !g.canAfford(nx.cost) || !actionReady || !!s.baseUpgrade || (s.base?.level === 1 && !s.techs.includes('hut_building'))} onClick={g.upgradeBase} className="pixel-btn h-11 w-full bg-primary text-primary-foreground disabled:opacity-40">{s.baseUpgrade ? tFac('baseUp.inProgress') : tFac('baseUp.startBtn', { hrs: BASE_UPGRADE_MS[nextLv] / 3_600_000 })}</button>
+                        <div className="my-1"><Stacks stacks={nx.cost} have={[...s.backpack, ...s.storage]} /></div>
+                        <button type="button" disabled={!g.inBase || !g.canAfford(nx.cost) || !actionReady || !!s.baseUpgrade} onClick={g.upgradeBase} className="pixel-btn h-11 w-full bg-primary text-primary-foreground disabled:opacity-40">{s.baseUpgrade ? tFac('baseUp.inProgress') : tFac('baseUp.startBtn', { hrs: BASE_UPGRADE_MS[nextLv] / 3_600_000 })}</button>
                       </div>
                     );
                   })()}

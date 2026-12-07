@@ -35,6 +35,8 @@ interface VillageHUDProps {
   onToggleCollapsed: () => void;
   totalReadyBubbles: number;
   onHarvestAllBubbles?: () => void;
+  baseUpgradeStatus?: 'idle' | 'working' | 'ready';
+  onOpenBaseUpgrade?: () => void;
 }
 
 const PHASE_BADGE: Record<SimDayPhase, { icon: string; label: string; color: string }> = {
@@ -79,6 +81,8 @@ export default function VillageHUD({
   onToggleCollapsed,
   totalReadyBubbles,
   onHarvestAllBubbles,
+  baseUpgradeStatus = 'idle',
+  onOpenBaseUpgrade,
 }: VillageHUDProps) {
   const { lang, t, tFac } = useLanguage();
   const phaseMeta = PHASE_BADGE[phase];
@@ -113,6 +117,28 @@ export default function VillageHUD({
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
+          {onOpenBaseUpgrade && (baseLevel < 3 || baseUpgradeStatus !== 'idle') && (
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                onOpenBaseUpgrade();
+              }}
+              className={`pixel-btn rounded px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                baseUpgradeStatus === 'ready'
+                  ? 'animate-pulse bg-emerald-400 text-black hover:bg-emerald-300'
+                  : baseUpgradeStatus === 'working'
+                    ? 'border border-amber-400/70 bg-amber-900/70 text-amber-200'
+                    : 'border border-amber-400/60 bg-[#3b281c] text-amber-200 hover:bg-[#4e3525]'
+              }`}
+            >
+              {baseUpgradeStatus === 'ready'
+                ? '✨ 승급 완료!'
+                : baseUpgradeStatus === 'working'
+                  ? '🔨 승급 중'
+                  : `⬆️ ${baseLevel === 1 ? '뼈 움막' : '동굴 거처'}`}
+            </button>
+          )}
           {totalReadyBubbles > 0 && onHarvestAllBubbles && (
             <button
               type="button"
@@ -154,6 +180,25 @@ export default function VillageHUD({
           <b className="text-sm text-amber-200 truncate leading-tight">
             {t('village.title', { size: gridSize, level: baseLevel })}
           </b>
+          {onOpenBaseUpgrade && (baseLevel < 3 || baseUpgradeStatus !== 'idle') && (
+            <button
+              type="button"
+              onClick={onOpenBaseUpgrade}
+              className={`pixel-btn rounded px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                baseUpgradeStatus === 'ready'
+                  ? 'animate-pulse bg-emerald-400 text-black hover:bg-emerald-300'
+                  : baseUpgradeStatus === 'working'
+                    ? 'border border-amber-400/70 bg-amber-900/70 text-amber-200'
+                    : 'border border-emerald-400/60 bg-emerald-950/70 text-emerald-200 hover:bg-emerald-900/70'
+              }`}
+            >
+              {baseUpgradeStatus === 'ready'
+                ? '✨ 거점 발전 완료!'
+                : baseUpgradeStatus === 'working'
+                  ? '🔨 거점 발전 공사 중'
+                  : `⬆️ 거점 승급 (${baseLevel === 1 ? '뼈 움막' : '동굴 거처'})`}
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenCivTech}
