@@ -107,36 +107,35 @@ export function settleUpkeep(
     return { storage: left, starving: false, consumedCount: 0 };
   }
 
-  // 1~2 food items per resident per day (1.5 average)
-  // Calculate total food items needed for elapsed hours
-  let needed = Math.floor((residents * 1.5 * h) / 24);
-  if (needed <= 0 && h >= 16) needed = 1;
+  let needed = Math.max(1, Math.ceil((residents * 2.4 * h) / 24));
 
   let consumed = 0;
-  // Food priority: Cooked/preserved meats -> Cooked dishes -> Dried fruits -> Fresh fruits -> Raw meats
-  const PRIORITY_ORDER: Stack['itemId'][] = [
-    'cooked_meat',
-    'jerky',
-    'bone_stew',
-    'spice_roast',
-    'dino_tail_steak',
-    'sweet_fruit_skewers',
-    'dried_fruit',
-    'sacred_bread',
-    'apple',
-    'pear',
-    'berry',
-    'coconut',
-    'raw_meat',
+  // Food priority: Consume unpreserved raw foods FIRST (especially raw_meat at 4x volume since it's unpreserved & low-calorie!)
+  // so preserved `cooked_meat` & `jerky` are saved for long-term survival.
+  const PRIORITY_ORDER: { id: Stack['itemId']; unitsPerMeal: number }[] = [
+    { id: 'raw_meat', unitsPerMeal: 4 },
+    { id: 'berry', unitsPerMeal: 3 },
+    { id: 'apple', unitsPerMeal: 2 },
+    { id: 'pear', unitsPerMeal: 2 },
+    { id: 'coconut', unitsPerMeal: 2 },
+    { id: 'cooked_meat', unitsPerMeal: 1 },
+    { id: 'jerky', unitsPerMeal: 1 },
+    { id: 'dried_fruit', unitsPerMeal: 1 },
+    { id: 'sweet_fruit_skewers', unitsPerMeal: 1 },
+    { id: 'bone_stew', unitsPerMeal: 1 },
+    { id: 'spice_roast', unitsPerMeal: 1 },
+    { id: 'dino_tail_steak', unitsPerMeal: 1 },
+    { id: 'sacred_bread', unitsPerMeal: 1 },
   ];
 
-  for (const id of PRIORITY_ORDER) {
+  for (const { id, unitsPerMeal } of PRIORITY_ORDER) {
     if (needed <= 0) break;
     const st = left.find(s => s.itemId === id && s.count > 0);
     if (!st) continue;
-    const take = Math.min(st.count, needed);
+    const mealsCovered = Math.min(needed, Math.ceil(st.count / unitsPerMeal));
+    const take = Math.min(st.count, mealsCovered * unitsPerMeal);
     st.count -= take;
-    needed -= take;
+    needed -= mealsCovered;
     consumed += take;
   }
 

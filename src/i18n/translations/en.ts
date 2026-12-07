@@ -156,6 +156,12 @@ export const en: Record<TranslationKey, string> = {
   'market.errAlreadySold': 'Another chief already bought this listing.',
   'market.errListFailed': 'Failed to create listing.',
   'market.errActionFailed': 'Could not complete action.',
+  'bag.tabMaterials': 'Materials',
+  'bag.tabGear': 'Gear',
+  'bag.moveBtn': 'Move',
+  'bag.eatBtn': 'Eat',
+  'bag.discardBtn': 'Discard',
+  'bag.tapToEditQty': 'Tap number to type quantity',
   'hud.saved': 'Saved ✓',
   'hud.eggTitle': 'Dino Egg Hatch Progress · Tap to manage Pets',
 

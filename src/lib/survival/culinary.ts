@@ -24,8 +24,12 @@ export interface SmokehouseBatch {
 /** 3 minutes per smoking batch so players can experience auto-smoking quickly or finish immediately. */
 export const SMOKE_CURING_MS = 3 * 60_000;
 
-/** Freshness decays over 30 minutes of unpreserved storage before spoiling 1 raw food into `spoiled_food`. */
-export const FRESHNESS_SPOIL_INTERVAL_MS = 30 * 60_000;
+/**
+ * Freshness decays every 10 minutes for unpreserved raw foods (`raw_meat` & raw fruits).
+ * Preserved foods (`cooked_meat`, `jerky`, `dried_fruit`, tavern stews/roasts) NEVER spoil!
+ */
+export const FRESHNESS_SPOIL_INTERVAL_MS = 10 * 60_000;
+export const MAX_SPOILED_MOLD_STACK = 25;
 
 export function isPerishableFood(itemId: ItemId): boolean {
   return PERISHABLE_FOOD_IDS.includes(itemId);
@@ -37,10 +41,24 @@ export function countPerishables(stacks: Stack[]): number {
     .reduce((sum, s) => sum + s.count, 0);
 }
 
+function computeStackSpoilLoss(itemId: ItemId, count: number, cycles: number): number {
+  if (count <= 0 || cycles <= 0) return 0;
+  const cappedCycles = Math.min(cycles, 48);
+  // Raw meat rots rapidly (22% per 10m cycle, min 2/cycle) unless cooked or smoked into jerky!
+  if (itemId === 'raw_meat') {
+    const pctLoss = Math.ceil(count * (1 - Math.pow(0.78, cappedCycles)));
+    const minLoss = 2 * cappedCycles;
+    return Math.min(count, Math.max(pctLoss, minLoss));
+  }
+  // Raw fruits decay moderately (12% per 10m cycle, min 1/cycle) unless dried/cooked.
+  const pctLoss = Math.ceil(count * (1 - Math.pow(0.88, cappedCycles)));
+  return Math.min(count, Math.max(pctLoss, cappedCycles));
+}
+
 /**
  * Advances perishable food freshness across elapsed time.
- * If raw meat, apples, pears, or berries sit unpreserved past the spoil threshold,
- * a portion turns green (`spoiled_food`) and must be discarded.
+ * Unpreserved `raw_meat` and raw fruits decay proportionally each cycle (so huge raw meat hoards
+ * rapidly spoil unless preserved as `jerky` or `cooked_meat`), while capping `spoiled_food` clutter.
  */
 export function settleFoodSpoilage(
   backpack: Stack[],
@@ -84,21 +102,31 @@ export function settleFoodSpoilage(
   let nextBag = [...backpack];
   let nextStore = [...storage];
   let spoiled = 0;
-  const maxSpoil = Math.min(totalRaw, Math.max(1, Math.min(4, cycles)));
 
-  for (let i = 0; i < maxSpoil; i++) {
-    const targetInStore = nextStore.find(s => isPerishableFood(s.itemId) && s.count > 0);
-    if (targetInStore) {
-      nextStore = removeStacks(nextStore, [{ itemId: targetInStore.itemId, count: 1 }]) ?? nextStore;
-      nextStore = addStacks(nextStore, [{ itemId: 'spoiled_food', count: 1 }]);
-      spoiled++;
-      continue;
+  for (const s of storage) {
+    if (!isPerishableFood(s.itemId) || s.count <= 0) continue;
+    const loss = computeStackSpoilLoss(s.itemId, s.count, cycles);
+    if (loss > 0) {
+      nextStore = removeStacks(nextStore, [{ itemId: s.itemId, count: loss }]) ?? nextStore;
+      spoiled += loss;
     }
-    const targetInBag = nextBag.find(s => isPerishableFood(s.itemId) && s.count > 0);
-    if (targetInBag) {
-      nextBag = removeStacks(nextBag, [{ itemId: targetInBag.itemId, count: 1 }]) ?? nextBag;
-      nextBag = addStacks(nextBag, [{ itemId: 'spoiled_food', count: 1 }]);
-      spoiled++;
+  }
+
+  for (const s of backpack) {
+    if (!isPerishableFood(s.itemId) || s.count <= 0) continue;
+    const loss = computeStackSpoilLoss(s.itemId, s.count, cycles);
+    if (loss > 0) {
+      nextBag = removeStacks(nextBag, [{ itemId: s.itemId, count: loss }]) ?? nextBag;
+      spoiled += loss;
+    }
+  }
+
+  if (spoiled > 0) {
+    const curMold = countOf(nextBag, 'spoiled_food') + countOf(nextStore, 'spoiled_food');
+    const moldRoom = Math.max(0, MAX_SPOILED_MOLD_STACK - curMold);
+    const moldToAdd = Math.min(moldRoom, Math.min(spoiled, 6));
+    if (moldToAdd > 0) {
+      nextStore = addStacks(nextStore, [{ itemId: 'spoiled_food', count: moldToAdd }]);
     }
   }
 

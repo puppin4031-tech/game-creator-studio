@@ -21,7 +21,6 @@ import SpriteAnimator from '@/components/survival/SpriteAnimator';
 import { preloadCoreSprites, useSpriteAnimations } from '@/hooks/useSpriteAnimations';
 import { CombatImpact, CREATURE_RING_RADIUS_M, expeditionActorPoint, freshCombatHit, useExpeditionCombatSound, useMovementSound } from '@/components/survival/ExpeditionCombat';
 import type { ExpeditionFocus } from '@/lib/survival/expedition';
-import BackpackDiscard from '@/components/survival/BackpackDiscard';
 import InventoryMaterials from '@/components/survival/InventoryMaterials';
 import { BaseFortressOverlay } from '@/components/survival/BaseFortressOverlay';
 import PetSprite from '@/components/survival/PetSprite';
@@ -2942,10 +2941,6 @@ export default function SurvivalSimulator({ realGps = false }: { realGps?: boole
                     onEquip={g.equip}
                     onSell={g.sellItem}
                     icon={inventoryIcon}
-                  />
-                  <BackpackDiscard
-                    backpack={s.backpack}
-                    onDrop={g.dropItems}
                   />
                   <div className="space-y-2 border-t border-border pt-3">
                     <Button

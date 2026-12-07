@@ -456,6 +456,12 @@ export function migrateSaveData(raw: unknown, start: LatLng): WorldSave {
     parkCells: p.parkCells && typeof p.parkCells === 'object' ? p.parkCells : {},
     lastTickAt: typeof p.lastTickAt === 'number' ? p.lastTickAt : Date.now(),
     lastActiveAt: typeof p.lastActiveAt === 'number' ? p.lastActiveAt : Date.now(),
+    lastFreshnessCheckAt:
+      typeof p.lastFreshnessCheckAt === 'number'
+        ? p.lastFreshnessCheckAt
+        : typeof p.lastTickAt === 'number'
+          ? p.lastTickAt
+          : Date.now(),
   };
 
   const defaultAff = defaultAffinityState();
@@ -624,9 +630,21 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
   const [s, setState] = useState<WorldSave>(() => load(start, saveKey));
   const ref = useRef(s);
   ref.current = s;
+  const loadedSaveKeyRef = useRef(saveKey);
   registerInventions(s.inventions);
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
+
+  // CRITICAL: When auth finishes resolving (`guest` saveKey -> `member` saveKey),
+  // immediately reload the member's real localStorage snapshot before Cloud Sync runs!
+  useEffect(() => {
+    if (loadedSaveKeyRef.current === saveKey) return;
+    loadedSaveKeyRef.current = saveKey;
+    const diskSnapshot = load(ref.current.pos, saveKey);
+    ref.current = diskSnapshot;
+    setState(diskSnapshot);
+  }, [saveKey]);
+
   const setS = useCallback((next: WorldSave | ((previous: WorldSave) => WorldSave)) => {
     const prev = ref.current;
     const raw = typeof next === 'function' ? next(prev) : next;
@@ -660,6 +678,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const value: WorldSave = {
       ...raw,
       codex: nextCodex,
+      lastActiveAt: Date.now(),
     };
     ref.current = value;
     setState(value);
@@ -795,7 +814,9 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
 
   const lastRoutineSaveAtRef = useRef<number>(0);
 
-  // Debounced Save (3000ms) for routine state updates; also guarantees a throttled checkpoint
+  const cloudSyncFnRef = useRef<((force?: boolean) => void) | null>(null);
+
+  // Debounced Save (800ms) for routine state updates; also guarantees a throttled checkpoint
   // every 5s during continuous expedition movement without churning localStorage every second.
   useEffect(() => {
     const nowAt = Date.now();
@@ -807,20 +828,21 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     saveTimeoutRef.current = setTimeout(() => {
       lastRoutineSaveAtRef.current = Date.now();
       performWrite(s, false);
-    }, 3000);
+    }, 800);
 
     return () => {
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     };
   }, [s, performWrite]);
 
-  // Immediate Save (flush) function
+  // Immediate Save (flush) function: writes BOTH localStorage AND Supabase Cloud immediately!
   const flushSave = useCallback(() => {
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     performWrite(ref.current, true);
+    cloudSyncFnRef.current?.(true);
   }, [performWrite]);
 
-  // Flush on browser tab close / hide / visibilitychange
+  // Flush on browser tab close / hide / visibilitychange AND React Router SPA unmount!
   useEffect(() => {
     const handleFlush = () => {
       flushSave();
@@ -842,6 +864,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       document.removeEventListener('visibilitychange', handleVisibility);
       if (indicatorTimeoutRef.current) clearTimeout(indicatorTimeoutRef.current);
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+      flushSave();
     };
   }, [flushSave]);
 
@@ -868,7 +891,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     }
   }, [setS]);
 
-  // Cloud sync: on login, restore the newer save (cloud vs this device); then keep uploading changes.
+  // Cloud sync: on login, restore the newer save (cloud vs real disk saveKey); then keep uploading changes.
   const cloudReadyRef = useRef(false);
   const [cloudReady, setCloudReady] = useState(false);
   const skipNextUploadRef = useRef(false);
@@ -880,66 +903,89 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       if (cancelled) return;
       if (error) { console.error('[survival] cloud load failed', error); cloudReadyRef.current = true; setCloudReady(true); return; }
       const remote = data?.payload as Partial<WorldSave> | undefined;
-      const local = ref.current;
+
+      // Always read the actual member `saveKey` from disk so pre-auth blank memory never tricks `localFresh`!
+      const diskLocal = load(ref.current.pos, saveKey);
+      const memLocal = loadedSaveKeyRef.current === saveKey ? ref.current : diskLocal;
+      const local = !isFreshOrEmptySave(diskLocal) && preferSnapshot(diskLocal, memLocal) ? diskLocal : memLocal;
+      if (local !== ref.current && !isFreshOrEmptySave(local)) {
+        ref.current = local;
+        setState(local);
+      }
 
       const remoteFresh = isFreshOrEmptySave(remote);
       const localFresh = isFreshOrEmptySave(local);
 
-      // Determine which save has actual higher progress
+      // Determine which save has actual higher / more recent progress
       let useRemote = false;
       if (remote && !remoteFresh) {
         if (localFresh) {
-          // Local is completely blank (e.g. newly opened browser), remote has real progress: ALWAYS restore remote!
           useRemote = true;
-        } else useRemote = preferSnapshot(remote, local);
+        } else {
+          useRemote = preferSnapshot(remote, local);
+        }
       }
 
       if (remote && useRemote) {
         skipNextUploadRef.current = true;
-        setS(migrateSaveData(remote, local.pos));
+        const restored = migrateSaveData(remote, local.pos);
+        ref.current = restored;
+        setState(restored);
+        performWrite(restored, true);
         toast.success(tRef.current('toast.cloudRestored'));
       } else if (!localFresh) {
-        // Only upload to cloud if local is NOT a blank/empty save (prevents accidental wiping on blank browser)
-        const { error: upErr } = await supabase.from('survival_saves').upsert({ user_id: userId, payload: local as unknown as Json, updated_at: new Date().toISOString() });
+        const payloadToSave = {
+          ...pruneWorldSave(local, Date.now()),
+          saveVersion: CURRENT_SAVE_VERSION,
+          lastActiveAt: local.lastActiveAt ?? Date.now(),
+        };
+        const { error: upErr } = await supabase
+          .from('survival_saves')
+          .upsert({ user_id: userId, payload: payloadToSave as unknown as Json, updated_at: new Date().toISOString() });
         if (upErr) console.error('[survival] cloud save failed', upErr);
       }
       cloudReadyRef.current = true;
       setCloudReady(true);
     })();
     return () => { cancelled = true; };
-  }, [userId, setS]);
+  }, [userId, saveKey, setS, performWrite]);
 
   const syncToCloud = useCallback((force = false) => {
     if (!userId || !cloudReadyRef.current) return;
     const nowAt = Date.now();
-    if (!force && nowAt - lastCloudUploadAtRef.current < 15_000) return;
+    if (!force && nowAt - lastCloudUploadAtRef.current < 3_000) return;
     const pruned = pruneWorldSave(ref.current, nowAt);
     if (isFreshOrEmptySave(pruned)) return;
     const { lastActiveAt: _a, saveVersion: _v, ...core } = pruned;
     const coreJson = JSON.stringify(core);
-    if (coreJson === lastCloudCoreJsonRef.current) return;
+    if (!force && coreJson === lastCloudCoreJsonRef.current) return;
     lastCloudCoreJsonRef.current = coreJson;
     lastCloudUploadAtRef.current = nowAt;
+    const payloadToSave = {
+      ...pruned,
+      saveVersion: CURRENT_SAVE_VERSION,
+      lastActiveAt: pruned.lastActiveAt ?? nowAt,
+    };
     void supabase
       .from('survival_saves')
-      .upsert({ user_id: userId, payload: pruned as unknown as Json, updated_at: new Date(nowAt).toISOString() })
+      .upsert({ user_id: userId, payload: payloadToSave as unknown as Json, updated_at: new Date(nowAt).toISOString() })
       .then(({ error }) => {
         if (error) console.error('[survival] cloud save failed', error);
       });
   }, [userId]);
+  cloudSyncFnRef.current = syncToCloud;
 
   useEffect(() => {
     if (!userId || !cloudReadyRef.current) return;
     if (skipNextUploadRef.current) { skipNextUploadRef.current = false; return; }
     const t = setTimeout(() => {
       syncToCloud(false);
-    }, 12_000);
+    }, 2_500);
     return () => clearTimeout(t);
   }, [s, userId, syncToCloud]);
 
-  // Push important state changes (expedition end, skill upgrades) to the cloud right away
-  // so a quick exit/reload never restores a stale expedition or skill level.
-  const importantKey = `${!!s.observedExpedition}|${JSON.stringify(s.skillLevels ?? {})}|${JSON.stringify(s.modularSkills ?? null)}`;
+  // Push important state changes (expeditions, skills, village buildings, jobs, shell trades) to cloud immediately!
+  const importantKey = `${!!s.observedExpedition}|${JSON.stringify(s.skillLevels ?? {})}|${JSON.stringify(s.modularSkills ?? null)}|${(s.village?.buildings ?? []).length}|${(s.researchJobs ?? []).length}|${!!s.baseUpgrade}|${(s.cookingJobs ?? []).length}|${(s.smokeBatches ?? []).length}|${countOf(s.backpack, 'shell') + countOf(s.storage, 'shell')}`;
   const importantKeyRef = useRef(importantKey);
   useEffect(() => {
     if (importantKeyRef.current === importantKey) return;
@@ -966,13 +1012,17 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     [s.backpack, s.storage, s.lastFreshnessCheckAt, now]
   );
   useEffect(() => {
+    if (s.lastFreshnessCheckAt == null) {
+      setS(p => (p.lastFreshnessCheckAt != null ? p : { ...p, lastFreshnessCheckAt: p.lastTickAt || Date.now() }));
+      return;
+    }
     if (freshnessInfo.spoiledCount <= 0) return;
     setS(p => {
       const settled = settleFoodSpoilage(p.backpack, p.storage, p.lastFreshnessCheckAt, Date.now());
       if (settled.spoiledCount <= 0) return p;
       toast.warning(`🤢 보관하지 않은 생식량 ${settled.spoiledCount}개가 초록색 곰팡이가 피며 상했습니다!`, {
         id: 'food-spoiled-notice',
-        description: '원시 훈제소에서 훈연 보관하거나 상한 음식을 폐기하세요.',
+        description: '구운 고기나 말린 고기로 가공하지 않은 날고기·생과일은 빠르게 부패합니다.',
       });
       return {
         ...p,
@@ -981,7 +1031,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         lastFreshnessCheckAt: settled.nextCheckAt,
       };
     });
-  }, [freshnessInfo.spoiledCount, setS]);
+  }, [s.lastFreshnessCheckAt, freshnessInfo.spoiledCount, setS]);
   const expeditionLevelInfo = useMemo(
     () =>
       computeExpeditionLevel(
@@ -1824,14 +1874,16 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         gear: p.gear.filter(x => x.uid !== uid),
         backpack: addStacks(p.backpack, [{ itemId: 'shell', count: price }]),
       });
+      setTimeout(flushSave, 0);
       toast.success(`${ITEMS[itemId].name}을(를) 판매하여 조개 ${price}개를 획득했습니다!`);
       return;
     }
     const left = removeStacks(p.backpack, [{ itemId, count: 1 }]);
     if (!left) return;
     setS({ ...p, backpack: addStacks(left, [{ itemId: 'shell', count: price }]) });
+    setTimeout(flushSave, 0);
     toast.success(`${ITEMS[itemId].name}을(를) 판매하여 조개 ${price}개를 획득했습니다!`);
-  }, [setS]);
+  }, [setS, flushSave]);
 
   // ── Trading Post (`장터`) & Wandering Merchant Brothers Actions ──
   const acceptMerchantIntro = useCallback(() => {
@@ -2455,7 +2507,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     return true;
   }, [best, weapon, armor, capacity, options.indoor]);
 
-  const eat = useCallback((itemId: ItemId) => {
+  const eat = useCallback((itemId: ItemId, count = 1) => {
     const it = ITEMS[itemId];
     const p = ref.current;
     const from = p.backpack.some((x) => x.itemId === itemId) ? 'backpack' : 'storage';
@@ -2465,11 +2517,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       const read = readSkillBook(p[from], itemId, p.techs);
       if (!read) return;
       setS(learn({ ...p, [from]: read.remaining }, [read.tech]));
+      setTimeout(flushSave, 0);
       return;
     }
-    const left = removeStacks(p[from], [{ itemId, count: 1 }]);
+    const owned = countOf(p[from], itemId);
+    const qty = Math.max(1, Math.min(owned, Math.floor(count) || 1));
+    const left = removeStacks(p[from], [{ itemId, count: qty }]);
     if (!left) return;
-    const hpGain = it.food?.hp ?? it.heal ?? 0;
+    const hpGain = (it.food?.hp ?? it.heal ?? 0) * qty;
+    const hungerGain = (it.food?.hunger ?? 0) * qty;
     const nowAt = Date.now();
 
     // Check if this food has an active special buff defined in Shaman Cuisine
@@ -2512,14 +2568,15 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     setS({
       ...p,
       [from]: left,
-      hunger: Math.min(100, p.hunger + (it.food?.hunger ?? 0)),
+      hunger: Math.min(100, p.hunger + hungerGain),
       hp: Math.max(1, Math.min(maxHpOf(p), p.hp + hpGain)),
       activeBuffs,
       affinityState: eatAff,
       lastAteAt: nowAt,
     });
-    toast(`${it.name} 섭취 완료 (허기 +${it.food?.hunger ?? 0} · 체력 +${hpGain})`);
-  }, [setS]);
+    setTimeout(flushSave, 0);
+    toast(`${it.name}${qty > 1 ? ` ×${qty}` : ''} 섭취 완료 (허기 +${hungerGain} · 체력 +${hpGain})`);
+  }, [setS, flushSave]);
 
   const placeBase = useCallback(() => {
     if (!enabledRef.current) return;
@@ -3565,12 +3622,18 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     setTimeout(flushSave, 0);
     toast.success('창고가 비워졌습니다.');
   }, [setS, flushSave]);
-  const withdraw = useCallback((itemId: ItemId) => {
+  const withdraw = useCallback((itemId: ItemId, count = 1) => {
     const p = ref.current;
     if (!enabledRef.current || !atWorkshop(p)) { toast.warning('거점 안에서만 꺼낼 수 있습니다'); return; }
-    const storage = removeStacks(p.storage, [{ itemId, count: 1 }]);
-    if (!storage || stackWeight(p.backpack) + ITEMS[itemId].weight > capacity) return;
-    setS({ ...p, storage, backpack: addStacks(p.backpack, [{ itemId, count: 1 }]), packedItems: [...new Set([...(p.packedItems ?? []), itemId])] });
+    const owned = countOf(p.storage, itemId);
+    const maxByWeight = ITEMS[itemId].weight > 0
+      ? Math.floor(Math.max(0, capacity - stackWeight(p.backpack)) / ITEMS[itemId].weight)
+      : owned;
+    const qty = Math.max(1, Math.min(owned, maxByWeight, Math.floor(count) || 1));
+    if (maxByWeight <= 0) { toast.warning(tRef.current('toast.bagTooHeavy')); return; }
+    const storage = removeStacks(p.storage, [{ itemId, count: qty }]);
+    if (!storage) return;
+    setS({ ...p, storage, backpack: addStacks(p.backpack, [{ itemId, count: qty }]), packedItems: [...new Set([...(p.packedItems ?? []), itemId])] });
     setTimeout(flushSave, 0);
   }, [capacity, setS, flushSave]);
 
@@ -4097,9 +4160,10 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     const hasPal = nextV.buildings.some(b => VILLAGE_BUILDINGS[b.buildingId].category === 'wall');
     const hasAlt = p.altar || buildingId === 'ancient_altar';
     setS({ ...paid, village: nextV, palisade: p.palisade || hasPal, altar: hasAlt, lastTickAt: Date.now() });
+    setTimeout(flushSave, 0);
     toast.success(`${def.icon} ${def.name} 배치 완료!`);
     return true;
-  }, [setS, options.indoor]);
+  }, [setS, flushSave, options.indoor]);
 
   const placeCustomVillageTile = useCallback((params: {
     name: string;
@@ -4740,7 +4804,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
     setS({
       ...paid,
       smokeBatches: [...(paid.smokeBatches ?? []), batch],
-      lastFreshnessCheckAt: nowAt,
+      lastFreshnessCheckAt: paid.lastFreshnessCheckAt ?? nowAt,
       lastTickAt: nowAt,
     });
     toast.success(`♨️ ${ITEMS[itemId].name} ×${n} 훈연 보관 시작! (부패 방지)`);
@@ -4766,7 +4830,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       ...paid,
       storage: addStacks(paid.storage, [{ itemId: outId, count: 1 }]),
       crafted,
-      lastFreshnessCheckAt: Date.now(),
+      lastFreshnessCheckAt: paid.lastFreshnessCheckAt ?? Date.now(),
       lastTickAt: Date.now(),
     });
     toast.success(`🔥 ${ITEMS[outId].name} ×1 즉시 가공 완료! (창고 보관)`);
@@ -4800,7 +4864,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       ...p,
       backpack: nextBag,
       storage: nextStore,
-      lastFreshnessCheckAt: Date.now(),
+      lastFreshnessCheckAt: p.lastFreshnessCheckAt ?? Date.now(),
       lastTickAt: Date.now(),
     });
     toast.success('🗑️ 초록 곰팡이가 핀 상한 음식을 모두 안전하게 폐기했습니다.');
@@ -4829,7 +4893,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
         storage: addStacks(paid.storage, [{ itemId: r.result, count: 1 }]),
         crafted,
         affinityState: fireAff,
-        lastFreshnessCheckAt: Date.now(),
+        lastFreshnessCheckAt: paid.lastFreshnessCheckAt ?? Date.now(),
         lastTickAt: Date.now(),
       },
       r.xp
@@ -4900,7 +4964,7 @@ export function useSurvivalWorld(start: LatLng, options: { enabled?: boolean; sa
       hp: nextHp,
       affinityState: fireAff,
       lastTickAt: nowAt,
-      lastFreshnessCheckAt: nowAt,
+      lastFreshnessCheckAt: paid.lastFreshnessCheckAt ?? nowAt,
     });
 
     toast.success(`🍽️ ${r.name} 완성! (${r.tagline})`);

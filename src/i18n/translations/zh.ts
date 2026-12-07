@@ -156,6 +156,12 @@ export const zh: Record<TranslationKey, string> = {
   'market.errAlreadySold': '该物品已被其他族长抢先买走。',
   'market.errListFailed': '上架失败，请稍后重试。',
   'market.errActionFailed': '操作未能完成。',
+  'bag.tabMaterials': '材料',
+  'bag.tabGear': '装备',
+  'bag.moveBtn': '转移',
+  'bag.eatBtn': '食用',
+  'bag.discardBtn': '丢弃',
+  'bag.tapToEditQty': '点击数字可直接输入数量',
   'hud.saved': '已保存 ✓',
   'hud.eggTitle': '恐龙蛋孵化进度 · 点击管理宠物',
 

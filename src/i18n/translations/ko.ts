@@ -154,6 +154,12 @@ export const ko = {
   'market.errAlreadySold': '이미 다른 족장이 거래 완료한 물품입니다.',
   'market.errListFailed': '물품 등록에 실패했습니다.',
   'market.errActionFailed': '요청을 처리하지 못했습니다.',
+  'bag.tabMaterials': '재료',
+  'bag.tabGear': '장비',
+  'bag.moveBtn': '옮기기',
+  'bag.eatBtn': '먹기',
+  'bag.discardBtn': '버리기',
+  'bag.tapToEditQty': '숫자를 탭해 수량 직접 입력',
   'hud.saved': '저장됨 ✓',
   'hud.eggTitle': '공룡 알 부화 진행도 · 클릭하여 펫 관리',
 

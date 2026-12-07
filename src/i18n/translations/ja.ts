@@ -156,6 +156,12 @@ export const ja: Record<TranslationKey, string> = {
   'market.errAlreadySold': 'すでに他の族長が取引完了した品物です。',
   'market.errListFailed': '出品に失敗しました。',
   'market.errActionFailed': '処理できませんでした。',
+  'bag.tabMaterials': '素材',
+  'bag.tabGear': '装備',
+  'bag.moveBtn': '移動',
+  'bag.eatBtn': '食べる',
+  'bag.discardBtn': '捨てる',
+  'bag.tapToEditQty': '数字をタップして数量入力',
   'hud.saved': '保存済み ✓',
   'hud.eggTitle': '恐竜の卵の孵化状況 · タップでペット管理',
 
